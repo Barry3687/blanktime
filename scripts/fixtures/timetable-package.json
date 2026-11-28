@@ -1,0 +1,36 @@
+{
+  "format": "blanktime.schedule/v1",
+  "courses": [
+    {
+      "id": "qa-code-sun",
+      "code": "CS3012",
+      "title": "課表驗收：程式設計",
+      "professor": "測試教授",
+      "room": "測試教室203",
+      "linkedCourseId": "",
+      "weekday": 0,
+      "start": "09:00",
+      "end": "10:00",
+      "from": "2026-11-01",
+      "to": "2026-12-31",
+      "exceptions": [],
+      "skipHolidays": true
+    },
+    {
+      "id": "qa-code-mon",
+      "code": "CS3012",
+      "title": "課表驗收：程式設計",
+      "professor": "測試教授",
+      "room": "測試教室203",
+      "linkedCourseId": "",
+      "weekday": 1,
+      "start": "10:00",
+      "end": "12:00",
+      "from": "2026-11-01",
+      "to": "2026-12-31",
+      "exceptions": [],
+      "skipHolidays": true
+    }
+  ],
+  "events": []
+}

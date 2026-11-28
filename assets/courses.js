@@ -12,7 +12,7 @@
     const makeup=state.events.find(e=>e.id===context.makeupId),date=makeup?.date||context.date;
     $('course-detail-date').value=date;$('course-detail-date').disabled=context.locked;
     const info=$('course-detail-info');info.replaceChildren();
-    for(const [label,value] of [['課名',c.title],['授課教授',c.professor||'尚未填寫'],['教室',c.room||'尚未填寫'],['固定上課','週'+['日','一','二','三','四','五','六'][c.weekday]+' '+c.start+'–'+c.end],['學期',c.from+' — '+c.to],...(makeup?[['本次補課',makeup.date+' '+makeup.start+'–'+makeup.end]]:[])])info.append(el('dt',label),el('dd',value));
+    for(const [label,value] of [['課名',c.title],['課號',c.code||'尚未填寫'],['授課教授',c.professor||'尚未填寫'],['教室',c.room||'尚未填寫'],['固定上課','週'+['日','一','二','三','四','五','六'][c.weekday]+' '+c.start+'–'+c.end],['學期',c.from+' — '+c.to],...(makeup?[['本次補課',makeup.date+' '+makeup.start+'–'+makeup.end]]:[])])info.append(el('dt',label),el('dd',value));
     linkedOptions($('course-detail-link'),c.linkedCourseId);const pkg=D.library().courses[c.linkedCourseId],at=state.deadlines?.[c.linkedCourseId]?.at;
     $('course-detail-learn').hidden=!pkg;$('course-detail-deadline').textContent=pkg?(at?'考試／複習期限：'+new Date(at).toLocaleString('zh-TW')+'・'+app.deadlineLabel(at):'這門教材尚未設定考試／複習期限。'):'可以選擇綁定已匯入的教材。';
     const history=$('course-detail-history');history.replaceChildren();
@@ -33,11 +33,11 @@
   $('course-detail-edit').onclick=()=>{const c=course();$('course-detail-dialog').close();app.editCourse(c);};
   $('course-detail-remove').onclick=async()=>{await app.remove(context.id);if(!course())$('course-detail-dialog').close();};
   function render(){
-    const courses=app.read().courses,host=$('course-list');host.replaceChildren();const grid=el('div',undefined,'timetable');grid.setAttribute('role','group');grid.setAttribute('aria-label','每週固定課表');
+    const courses=app.read().courses,host=$('course-list');host.replaceChildren();const grid=el('div',undefined,'timetable');grid.style.setProperty('--tt-hour',P.TIMETABLE_HOUR+'px');grid.setAttribute('role','group');grid.setAttribute('aria-label','每週固定課表');
     const corner=el('div','時間','tt-corner');grid.append(corner);for(let i=0;i<7;i++){const h=el('div','週'+['日','一','二','三','四','五','六'][i],'tt-heading'+([0,6].includes(i)?' weekend':''));h.style.gridColumn=i+2;grid.append(h);}
-    const scale=el('div',undefined,'tt-scale');for(let hour=8;hour<=22;hour++){const t=el('span',String(hour).padStart(2,'0')+':00');t.style.top=(hour-8)*60+'px';scale.append(t);}grid.append(scale);
+    const scale=el('div',undefined,'tt-scale');for(let hour=8;hour<=22;hour++){const t=el('span',String(hour).padStart(2,'0')+':00');t.style.top=(hour-8)*P.TIMETABLE_HOUR+'px';scale.append(t);}grid.append(scale);
     for(let i=0;i<7;i++){const col=el('div',undefined,'tt-day'+([0,6].includes(i)?' weekend':''));col.style.gridColumn=i+2;col.dataset.weekday=i;grid.append(col);}
-    for(const p of P.timetable(courses)){const c=courses.find(x=>x.id===p.id),b=button('',()=>open(c.id));b.className='tt-course';b.append(el('strong',c.title),el('span',c.start+'–'+c.end));b.title=c.title+' '+c.start+'–'+c.end;Object.assign(b.style,{top:p.top+'px',height:Math.max(p.height,22)+'px',left:(p.lane/p.lanes*100)+'%',width:(100/p.lanes)+'%'});grid.querySelector('[data-weekday="'+c.weekday+'"]').append(b);}
+    for(const p of P.timetable(courses)){const c=courses.find(x=>x.id===p.id),b=button('',()=>open(c.id));b.className='tt-course';b.dataset.fixedCourseId=c.id;b.append(el('strong',c.title));if(c.code)b.append(el('span',c.code,'tt-code'));if(c.professor)b.append(el('span','教授：'+c.professor,'tt-professor'));if(c.room)b.append(el('span','地點：'+c.room,'tt-room'));b.append(el('span',c.start+'–'+c.end,'tt-time'));b.title=P.courseSummary(c);b.setAttribute('aria-label',P.courseSummary(c)+'；查看課程詳細內容');Object.assign(b.style,{top:p.top+'px',height:Math.max(p.height,22)+'px',left:(p.lane/p.lanes*100)+'%',width:(100/p.lanes)+'%'});grid.querySelector('[data-weekday="'+c.weekday+'"]').append(b);}
     host.append(grid);const outside=courses.filter(c=>P.minutes(c.end)<=480||P.minutes(c.start)>=1320);for(const c of outside)host.append(button('08–22 時段外：'+c.title+' '+c.start+'–'+c.end,()=>open(c.id)));if(!courses.length)host.append(el('p','尚未加入固定課表。可手動新增，或先用 ChatGPT／Gemini 整理截圖再匯入。','bt-muted'));
   }
   $('timetable-add').onclick=()=>$('new-course').click();$('timetable-import').onclick=()=>$('planner-import').click();

@@ -2,6 +2,7 @@
   'use strict';
   const values=scope.BlanktimeValue||(typeof module!=='undefined'?require('./value.js'):null);
   const TYPES=['task','assignment','report','exam','meeting','study','rest','flex','holiday','class'];
+  const TIMETABLE_HOUR=168;
   const IMPORTANT=['task','assignment','report','exam','meeting'];
   function dateKey(date){return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;}
   function day(value){if(!/^\d{4}-\d{2}-\d{2}$/.test(value))throw Error('日期格式錯誤');const [y,m,d]=value.split('-').map(Number),date=new Date(y,m-1,d);if(dateKey(date)!==value)throw Error('日期不存在');return date;}
@@ -27,6 +28,7 @@
     }
     for(const c of state.courses){if(!Number.isInteger(c.weekday)||c.weekday<0||c.weekday>6)throw Error('課表星期錯誤');day(c.from);day(c.to);if(c.to<c.from)throw Error('課表結束日期早於開始');const a=minutes(c.start),b=minutes(c.end);if(a>=b||a%5||b%5)throw Error('課程時間錯誤');if(!Array.isArray(c.exceptions))throw Error('停課日期格式錯誤');c.exceptions.forEach(day);}
     for(const c of state.courses)for(const k of ['professor','room','linkedCourseId'])if(c[k]!==undefined&&(typeof c[k]!=='string'||c[k].length>200))throw Error('課程詳細資料格式錯誤');
+    for(const c of [...state.courses,...state.events])if(c.code!==undefined&&(typeof c.code!=='string'||c.code.length>80))throw Error('課號須為 80 字元以內的字串');
     const p=state.prefs;if(!p||!Number.isInteger(p.dayStart)||!Number.isInteger(p.dayEnd)||p.dayStart<0||p.dayEnd>1439||p.dayStart>=p.dayEnd||!Number.isInteger(p.maxStudyMinutes)||p.maxStudyMinutes<30||p.maxStudyMinutes>720||p.maxStudyMinutes%30)throw Error('讀書時段設定錯誤');
     if(state.deadlines!==undefined&&(!state.deadlines||typeof state.deadlines!=='object'||Array.isArray(state.deadlines)))throw Error('各科期限格式錯誤');
     for(const d of Object.values(state.deadlines||{}))if(!d||d.at!==null&&!Number.isFinite(Date.parse(d.at))||!Number.isFinite(d.updatedAt))throw Error('各科期限格式錯誤');
@@ -124,7 +126,7 @@
     const out=JSON.parse(JSON.stringify(state)),course=out.courses.find(c=>c.id===id);
     if(!course||!forDay(out,original).some(c=>c.source==='course'&&c.id===id+'@'+original))throw Error('原日期沒有這門課，請確認星期或停課紀錄');
     day(date);course.exceptions.push(original);course.updatedAt=now;
-    out.events.push({id:newId,title:course.title+'（調課）',professor:course.professor||'',room:course.room||'',linkedCourseId:course.linkedCourseId||'',type:'class',source:'user',date,start,end,importance:0,includeCalendar:false,includeMatrix:false,completed:false,updatedAt:now,rescheduledFrom:{courseId:id,date:original}});
+    out.events.push({id:newId,title:course.title+'（調課）',code:course.code||'',professor:course.professor||'',room:course.room||'',linkedCourseId:course.linkedCourseId||'',type:'class',source:'user',date,start,end,importance:0,includeCalendar:false,includeMatrix:false,completed:false,updatedAt:now,rescheduledFrom:{courseId:id,date:original}});
     return validate(out);
   }
   function layoutMatrix(items,width,height,now=Date.now()){
@@ -157,9 +159,10 @@
   function deadlineEvents(state,courses={}){return Object.entries(state.deadlines||{}).filter(([id,d])=>d.at&&courses[id]).map(([id,d])=>({id:'deadline:'+id,courseId:id,title:courses[id].title+'・考試／複習期限',date:dateKey(new Date(d.at)),type:'exam',source:'deadline',deadline:d.at,deadlineOnly:true,importance:95,includeCalendar:true,completed:false}));}
   function fullForDay(state,date,courses={}){const rows=forDay(state,date),ids=new Set(rows.map(e=>e.id));return [...rows,...calendarForDay(state,date,courses).filter(e=>!ids.has(e.id))];}
   function weekStart(date){return addDays(date,-day(date).getDay());}
+  function courseSummary(c){return [c.code||'未填課號',c.title,c.professor||'未填教授',c.room||'未填地點','週'+['日','一','二','三','四','五','六'][c.weekday]+' '+c.start+'–'+c.end].join('｜');}
   function timetable(courses){
-    const out=[];for(const c of courses){const start=Math.max(480,minutes(c.start)),end=Math.min(1320,minutes(c.end));if(end>start)out.push({id:c.id,day:c.weekday,top:start-480,height:end-start,lane:0,lanes:1});}
+    const out=[];for(const c of courses){const start=Math.max(480,minutes(c.start)),end=Math.min(1320,minutes(c.end));if(end>start)out.push({id:c.id,day:c.weekday,top:(start-480)*TIMETABLE_HOUR/60,height:(end-start)*TIMETABLE_HOUR/60,lane:0,lanes:1});}
     for(let d=0;d<7;d++){const rows=out.filter(x=>x.day===d).sort((a,b)=>a.top-b.top);let group=[],end=-1;const finish=()=>{const lanes=Math.max(1,...group.map(x=>x.lane+1));group.forEach(x=>x.lanes=lanes);};for(const row of rows){if(row.top>=end){finish();group=[];end=-1;}let lane=0;while(group.some(x=>x.lane===lane&&x.top+x.height>row.top))lane++;row.lane=lane;group.push(row);end=Math.max(end,row.top+row.height);}finish();}return out;
   }
-  const api={dateKey,day,addDays,minutes,time,blank,validate,forDay,isCalendarEvent,calendarForDay,status,retainPlan,priority,matrix,createPlan,merge,remainingMinutes,mergeDeadlines,reschedule,layoutMatrix,cancelClass,undoClassChange,markStudy,unfinished,deadlineEvents,fullForDay,weekStart,timetable};scope.BlanktimePlannerCore=api;if(typeof module!=='undefined')module.exports=api;
+  const api={TIMETABLE_HOUR,courseSummary,dateKey,day,addDays,minutes,time,blank,validate,forDay,isCalendarEvent,calendarForDay,status,retainPlan,priority,matrix,createPlan,merge,remainingMinutes,mergeDeadlines,reschedule,layoutMatrix,cancelClass,undoClassChange,markStudy,unfinished,deadlineEvents,fullForDay,weekStart,timetable};scope.BlanktimePlannerCore=api;if(typeof module!=='undefined')module.exports=api;
 })(typeof window==='undefined'?globalThis:window);
