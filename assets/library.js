@@ -4,21 +4,14 @@
   const $ = id => document.getElementById(id), data = window.BlanktimeData;
   let pending = null;
   const text = (tag, value) => { const n = document.createElement(tag); n.textContent = value; return n; };
-  function status(message) { $('library-status').textContent = message; }
+  function status(message) { window.BlanktimeLearningUI.toast(message); }
   function refreshCourses() {
-    const courses = Object.values(data.library().courses), select = $('course-select');
-    select.replaceChildren();
-    if (!courses.length) { const o = text('option', '尚未匯入教材'); o.value = ''; select.append(o); }
-    for (const pkg of courses) { const o = text('option', pkg.title); o.value = pkg.courseId; select.append(o); }
+    const courses = Object.values(data.library().courses);
     if (!courses.some(p => p.courseId === data.activeId()) && courses.length) data.select(courses[0].courseId);
-    select.value = data.activeId(); select.disabled = !courses.length;$('course-delete').disabled=!courses.length;
     renderStudy();
+    window.BlanktimeLearningUI.refresh();
   }
-  function reloadLearning() { $('learning-frame').src = 'modules/learning/index.html?v=fouc1'; }
-  $('course-select').onchange = () => {
-    try { data.select($('course-select').value); reloadLearning(); renderStudy(); }
-    catch (e) { status(e.message); }
-  };
+  function reloadLearning() { window.BlanktimeLearningUI.home(); }
   function invalidate() { pending = null; $('package-confirm').hidden = true; $('package-preview').replaceChildren(); }
   $('package-text').addEventListener('input', invalidate);
   $('package-file').onchange = async () => {
@@ -50,7 +43,7 @@
     if (!pending) return;
     try {
       data.importPackage(pending); data.select(pending.courseId);
-      $('package-text').value='';$('package-file').value='';invalidate(); refreshCourses(); reloadLearning();
+      $('package-text').value='';$('package-file').value='';invalidate(); refreshCourses(); reloadLearning(); $('material-import-dialog').close();
       status('教材已匯入。可以開始學習，讀書計畫也會顯示章節。');
     } catch (e) { $('package-preview').textContent = '未完成匯入：' + e.message + '。原教材仍保留。'; }
   };
@@ -89,9 +82,7 @@
         info.append(text('span', ({A:'複習重點與進階應用',B:'整理筆記並練習表達',C:'例題練習與弱點補強',F:'從基礎觀念重新建立'})[grade] || '先學習，再評估熟悉程度'));
         const go = text('button', count ? '接續學習' : '開始學習'); go.type = 'button';
         go.onclick = () => {
-          data.select(pkg.courseId); refreshCourses();
-          $('learning-frame').src = 'modules/learning/chapters/lesson.html?chapter=' + encodeURIComponent(lesson.id) + '&v=fouc1#' + (lesson.concepts.find(c => !completed.includes(c.id)) || lesson.concepts[0]).id;
-          document.querySelector('[data-page="materials"]').click();
+          data.openConcept(pkg.courseId,(lesson.concepts.find(c => !completed.includes(c.id)) || lesson.concepts[0]).id);
         };
         item.append(select, info, go); list.append(item);
       }
@@ -99,13 +90,6 @@
     }
     host.append(text('p', '讀書進度與章節熟悉度分開記錄，答對一題不會自動升級。可在上方預覽一週規則排程，確認後加入每日安排。'));
   }
-  $('library-export').onclick=()=>window.BlanktimeSettings.open('backup');
-  $('course-delete').onclick=async()=>{
-    const pkg=data.active();if(!pkg)return;
-    if(await BlanktimeDialogs.ask('將「'+pkg.title+'」移至垃圾桶？保留 30 天，進度與熟悉度會保留。')){
-      try{data.lifecycle(pkg.courseId,'trash');refreshCourses();reloadLearning();status('已移至垃圾桶，可在設定內還原。');}catch(e){status(e.message);}
-    }
-  };
   $('copy-prompt').onclick = async () => {
     const prompt = '請使用留白日程教材教練 Skill，依我提供的教材製作繁體中文逐觀念教學。每個觀念提供來源頁碼、白話解釋、公式與推導、考試精簡寫法及一道四選一驗證題，輸出 blanktime.study-package/v1 JSON。格式與 Skill：' + new URL('skills/blanktime-study-coach/SKILL.md',location.href).href + '；格式範例：' + new URL('skills/blanktime-study-coach/examples/minimal-package.json',location.href).href + '。先確認教材範圍與無法辨識的部分。';
     try { await navigator.clipboard.writeText(prompt); $('prompt-status').textContent = '已複製，貼到 ChatGPT／Gemini 並附上教材即可。'; }

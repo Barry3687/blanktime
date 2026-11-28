@@ -11,3 +11,5 @@ body{font-variant-numeric:tabular-nums;}
 
 /* Preserve diagram geometry while keeping labels and strokes readable in light themes. */
 .lesson-figure svg text{fill:var(--ink);}.lesson-figure svg [stroke="#333333"]{stroke:var(--line-strong);}.lesson-figure svg :is([stroke="#888888"],[stroke="#aaaaaa"],[stroke="#bbbbbb"]){stroke:var(--muted);}.lesson-figure svg :is([stroke="#eeeeee"],[stroke="#ddd"]){stroke:var(--ink);}.lesson-figure svg [stroke="#cccccc"]{stroke:var(--accent);}.lesson-figure svg :is([fill="#eeeeee"],[fill="#ddd"]){fill:var(--ink);}.lesson-figure svg [fill="#aaaaaa"]{fill:var(--muted);}.lesson-figure svg [fill="#cccccc"]{fill:var(--accent);}.lesson-figure svg [fill="#111111"]{fill:var(--surface);}
+
+.standalone-course-overview main{max-width:none;margin:0;padding:28px;}

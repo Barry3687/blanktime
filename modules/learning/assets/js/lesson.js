@@ -1,13 +1,16 @@
+(function(){
 "use strict";
+function createLessonView(view,spa=false){
 const core = window.LectureCore;
 let savedProgress;
 try { savedProgress = core.storage(window.BlanktimeStore || localStorage); }
 catch { savedProgress = core.storage(null); }
-const target = document.querySelector("#lesson-content");
+const target = view.querySelector("#lesson-content");
 let lesson;
 let catalog;
 let currentIndex = 0;
 let renderToken = 0;
+let mathQueue=Promise.resolve();
 const drafts = new Map();
 const answerImages = new Map();
 const quizStates = new Map();
@@ -30,16 +33,17 @@ async function getJSON(path) {
 function refreshProgress() {
   const ids = lesson.concepts.map(c => c.id);
   const count = ids.filter(id => savedProgress.completed.includes(id)).length;
-  document.querySelector("#progress").max = Math.max(ids.length, 1);
-  document.querySelector("#progress").value = count;
-  document.querySelector("#progress-label").textContent = `${count} / ${ids.length} 個觀念已理解`;
-  document.querySelector("#reset-progress").disabled = !savedProgress.completed.length;
-  if (!savedProgress.available) document.querySelector("#storage-note").textContent = "瀏覽器無法保存進度，本次仍可閱讀。";
-  const nav = document.querySelector("#concept-nav");
+  view.querySelector("#progress").max = Math.max(ids.length, 1);
+  view.querySelector("#progress").value = count;
+  view.querySelector("#progress-label").textContent = `${count} / ${ids.length} 個觀念已理解`;
+  view.querySelector("#reset-progress").disabled = !savedProgress.completed.length;
+  if (!savedProgress.available) view.querySelector("#storage-note").textContent = "瀏覽器無法保存進度，本次仍可閱讀。";
+  const nav = view.querySelector("#concept-nav");
   nav.replaceChildren();
   lesson.concepts.forEach((concept, index) => {
     const item = element("a", `${savedProgress.completed.includes(concept.id) ? "✓ " : ""}${index + 1}. ${concept.title}`);
     item.href = `#${concept.id}`;
+    if(spa)item.onclick=e=>{e.preventDefault();navigate(index);};
     if (index === currentIndex) item.setAttribute("aria-current", "step");
     nav.append(item);
   });
@@ -51,7 +55,7 @@ function renderBlock(block, host) {
     const figure = element("figure", undefined, "lesson-figure");
     if (block.type === "image") {
       const image = element("img");
-      image.src = "../" + block.src; image.alt = block.alt;
+      image.src = (spa?"modules/learning/":"../") + block.src; image.alt = block.alt;
       image.addEventListener("error", () => { image.replaceWith(element("p", "圖片無法載入，請查看圖說或回報此教材問題。")); });
       figure.append(image);
     } else {
@@ -189,7 +193,7 @@ function renderConcept() {
       continueButton.textContent = "本章已完成 ✓";
       const nextChapter = catalog.chapters[catalog.chapters.findIndex(c => c.id === lesson.id) + 1];
       if (nextChapter && !controls.querySelector("a")) {
-        const link = element("a", "前往下一章 →", "action-button"); link.href = "../" + nextChapter.path; controls.append(link);
+        const link = element("a", "前往下一章 →", "action-button"); link.href = "../" + nextChapter.path; if(spa)link.onclick=e=>{e.preventDefault();window.BlanktimeLearningUI.openConcept(BlanktimeData.activeId(),nextChapter.concepts[0].id);}; controls.append(link);
       }
     }
   });
@@ -199,27 +203,44 @@ function renderConcept() {
   renderMath(target, token);
 }
 function renderMath(host, token = renderToken) {
-  if (!window.MathJax?.startup?.promise) return;
-  window.MathJax.startup.promise.then(() => {
-    if (token === renderToken && host.isConnected) return window.MathJax.typesetPromise([host]);
-  }).catch(() => {});
+  if(!/\\[([]/.test(host.textContent))return;
+  window.ensureLocalMathJax().then(() => {
+    mathQueue=mathQueue.catch(()=>{}).then(()=>{if(token===renderToken&&host.isConnected)return window.MathJax.typesetPromise([host]);});return mathQueue;
+  }).catch(() => { if(token===renderToken&&host.isConnected&&!host.querySelector('.math-load-note'))host.append(element('p','公式暫時以原始算式顯示，可稍後重試。','math-load-note')); });
 }
-function navigate(index) { location.hash = lesson.concepts[index].id; }
+function navigate(index) { if(spa){currentIndex=index;renderConcept();view.querySelector('.learning-reading-area').scrollTop=0;}else location.hash=lesson.concepts[index].id; }
 function selectHash() {
   const index = lesson.concepts.findIndex(c => `#${c.id}` === location.hash);
   currentIndex = index >= 0 ? index : 0;
   renderConcept();
-  document.querySelector("#sidebar").classList.remove("is-open");
-  document.querySelector("#menu-toggle").setAttribute("aria-expanded", "false");
+  view.querySelector("#sidebar").classList.remove("is-open");
+  view.querySelector("#menu-toggle").setAttribute("aria-expanded", "false");
   window.scrollTo({ top: 0, behavior: "auto" });
 }
-document.querySelector("#menu-toggle").addEventListener("click", e => {
+view.querySelector("#menu-toggle").addEventListener("click", e => {
   const open = e.currentTarget.getAttribute("aria-expanded") !== "true";
-  e.currentTarget.setAttribute("aria-expanded", String(open)); document.querySelector("#sidebar").classList.toggle("is-open", open);
+  e.currentTarget.setAttribute("aria-expanded", String(open)); view.querySelector("#sidebar").classList.toggle("is-open", open);
 });
-document.querySelector("#reset-progress").addEventListener("click", async () => {
+view.querySelector("#reset-progress").addEventListener("click", async () => {
   if (await BlanktimeDialogs.ask("要重設這門課程的理解進度嗎？登入時會同步到其他裝置。")) { savedProgress.reset(); quizStates.clear(); renderConcept(); }
 });
+function open(pkg,conceptId){
+  const changed=currentCourseId!==pkg.courseId;
+  if(changed){quizStates.clear();drafts.clear();answerImages.clear();}
+  catalog=core.validateCatalog(BlanktimeData.catalog());
+  const chapter=catalog.chapters.find(c=>c.concepts.some(x=>x.id===conceptId));
+  if(!chapter)throw Error('找不到對應觀念');
+  lesson=core.validateLesson(pkg.lessons.find(l=>l.id===chapter.id),chapter);
+  // The course identity is kept separately from package data (never mutate imported JSON).
+  currentCourseId=pkg.courseId;
+  savedProgress=core.storage(window.BlanktimeStore||localStorage);
+  currentIndex=lesson.concepts.findIndex(c=>c.id===conceptId);
+  view.querySelector('#chapter-name').textContent=chapter.title;
+  renderConcept();
+}
+let currentCourseId=null;
+function syncProgress(){if(lesson){refreshProgress();const c=lesson.concepts[currentIndex],b=target.querySelector('.lesson-controls button:last-child'),q=quizStates.get(c.id);if(b)b.disabled=!(q?.revealed||savedProgress.completed.includes(c.id));}}
+if(!spa){
 (async () => {
   try {
     catalog = core.validateCatalog(await getJSON("../content/catalog.json"));
@@ -227,7 +248,7 @@ document.querySelector("#reset-progress").addEventListener("click", async () => 
     if (!chapter) throw Error("這個章節尚未加入教材。請先回首頁查看已開放的章節。");
     lesson = core.validateLesson(await getJSON(`../content/${chapter.id}/lesson.json`), chapter);
     if (!lesson.concepts.length) throw Error("本章尚未加入觀念。");
-    document.querySelector("#chapter-name").textContent = chapter.title;
+    view.querySelector("#chapter-name").textContent = chapter.title;
     if (!location.hash) {
       const resume = core.resumeConcept([chapter], savedProgress.completed, savedProgress.lastId);
       history.replaceState(null, "", `#${resume.concept.id}`);
@@ -235,10 +256,18 @@ document.querySelector("#reset-progress").addEventListener("click", async () => 
     window.addEventListener("hashchange", selectHash); selectHash();
   } catch (error) {
     target.replaceChildren(element("h1", "教材準備中"), element("p", error.message));
-    document.querySelector("#progress-label").textContent = "尚未開放";
-    document.querySelector("#reset-progress").disabled = true;
+    view.querySelector("#progress-label").textContent = "尚未開放";
+    view.querySelector("#reset-progress").disabled = true;
   }
 })();
 
 
-window.addEventListener("blanktime:store-change", event=>{if(event.detail.source === "remote" && lesson)refreshProgress();});
+}
+return {open,syncProgress,invalidate(){renderToken++;quizStates.clear();drafts.clear();lesson=null;currentCourseId=null;},get courseId(){return currentCourseId;},get conceptId(){return lesson?.concepts[currentIndex]?.id;}};
+}
+window.BlanktimeLessonView={create:createLessonView};
+if(!document.querySelector('#learning-reader')){
+  const standalone=createLessonView(document,false);
+  window.addEventListener('blanktime:store-change',e=>{if(e.detail.source==='remote')standalone.syncProgress();});
+}
+})();

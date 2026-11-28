@@ -9,8 +9,6 @@
   function cacheAppearance(p){try{localStorage.setItem('blanktime:appearance:v1',JSON.stringify({theme:window.BlanktimeThemes.get(p.theme).id,font:p.font==='large'?'large':'standard',reduced:p.reduced===true}));}catch{}}
   function apply(){
     const p=preferences();window.BlanktimeThemes.apply(document,p.theme);document.documentElement.classList.toggle('reduce-motion',p.reduced);document.documentElement.classList.toggle('reading-large',p.font==='large');cacheAppearance(p);
-    const layout=document.querySelector('.bt-learning-layout');layout.classList.toggle('import-collapsed',p.importCollapsed);$('import-panel').hidden=p.importCollapsed;$('import-toggle').setAttribute('aria-expanded',String(!p.importCollapsed));$('import-toggle').textContent=(p.importCollapsed?'展開':'收合')+'教材匯入與原始預覽';
-    try{const doc=$('learning-frame').contentDocument;window.BlanktimeThemes.apply(doc,p.theme);doc.documentElement.classList.toggle('reading-large',p.font==='large');doc.documentElement.classList.toggle('reduce-motion',p.reduced);}catch{}
     $('import-storage-note').textContent=window.BlanktimeCloudSession?.signedIn?'整理後的教材與進度會同步至雲端帳號；原始教材不上傳。':'訪客資料僅存於此瀏覽器；原始教材不上傳。';
   }
   function renderTrash(){
@@ -39,8 +37,6 @@
   $('pref-theme').onchange=()=>{try{S.setItem(prefKey,JSON.stringify({...preferences(),theme:$('pref-theme').value}));apply();status('外觀已保存。');}catch(e){status(e.message);}};
   $('settings-open').onclick=()=>open();$('settings-close').onclick=()=>$('settings-dialog').close();
   document.querySelectorAll('[data-setting]').forEach(b=>b.onclick=()=>open(b.dataset.setting));
-  $('import-toggle').onclick=()=>{S.setItem(prefKey,JSON.stringify({...preferences(),importCollapsed:!preferences().importCollapsed}));apply();};
-  $('learning-frame').addEventListener('load',apply);
   $('preferences-form').onsubmit=e=>{e.preventDefault();try{const prefs={dayStart:P.minutes($('pref-day-start').value),dayEnd:P.minutes($('pref-day-end').value),maxStudyMinutes:Number($('pref-max').value)};const check=P.blank();check.prefs=prefs;P.validate(check);window.BlanktimePlanner.setPreferences(prefs);$('plan-day-start').value=P.time(prefs.dayStart);$('plan-day-end').value=P.time(prefs.dayEnd);$('plan-max').value=prefs.maxStudyMinutes;S.setItem(prefKey,JSON.stringify({...preferences(),font:$('pref-font').value,reduced:$('pref-reduced').checked}));apply();status('已儲存偏好。');}catch(error){status(error.message);}};
   $('settings-export').onclick=()=>{try{D.expire();const data=snapshot();B.validate(data,window.BlanktimeValidate);const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='blanktime-backup-v2.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);status('已匯出完整備份。請妥善保存私人教材。');}catch(e){status('備份失敗：'+e.message);}};
   $('settings-backup-file').onchange=()=>{restoreDraft=null;$('settings-restore-confirm').hidden=true;};

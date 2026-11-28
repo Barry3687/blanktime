@@ -10,7 +10,7 @@
 
 ## 視覺、佈景主題與互動規範
 
-滿版、資訊密集但層次清楚，先突出當下所需，其餘展開查看。預設採用「暮光紫藤（Muted Dusk Violet）」，並在 `⚙ 設定` 提供 **7 套非綠色可切換佈景主題**（4 深 3 淺），主站、所有彈窗、自訂確認視窗、週日～週六課表及學習頁 iframe（`modules/learning/assets/css/integration.css`）同步跟隨目前主題與對應的 `color-scheme: dark`／`light`；原版番茄鐘風景與樣式維持不動。
+滿版、資訊密集但層次清楚，先突出當下所需，其餘展開查看。預設採用「暮光紫藤（Muted Dusk Violet）」，並在 `⚙ 設定` 提供 **7 套非綠色可切換佈景主題**（4 深 3 淺），主站、所有彈窗、自訂確認視窗、週日～週六課表及學習原生視圖與相容獨立頁（`modules/learning/assets/css/integration.css`）同步跟隨目前主題與對應的 `color-scheme: dark`／`light`；原版番茄鐘風景與樣式維持不動。
 
 - **深色系**：
   1. 暮光紫藤（預設）：背景 `#13111B`，表面 `#1B1826`／`#242033`／`#2E2942`，文字 `#F2EFF7`／`#A9A0BC`／`#7B7291`，強調 `#C7A6EB`（深字 `#161121`），課表條 `#8DA8D6`，警告／未完成 `#E0987C`（字 `#F3B9A2`）
@@ -38,11 +38,11 @@
   - 行事曆下方提供視覺化的週日～週六（08:00–22:00）課表網格；課表色塊外層只顯示簡潔課名與起訖時間，每日安排與行事曆的課程卡片上不放佔版面的「調課」按鈕。
   - 點擊任一處的課程名稱／卡片即開啟「課程詳細內容」視窗：顯示日期（從某天點入鎖定該日，從週日～週六總覽點入可選日期）、課名、授課教授（`professor`）、教室（`room`）、可選綁定的教材與該科考試期限（「前往此科教材學習 →」），底部提供 `調課`（原日期入 `exceptions` 並新增 5 分鐘單位補課事件）與 `停課`（不補課，僅寫入 `exceptions` 釋出時段）兩項操作，並列出既有停課／調課紀錄供撤銷，以及編輯與移除功能。
   - 課表截圖與停課／調課公告可交給 ChatGPT／Gemini 整理成 `blanktime.schedule/v1` JSON，經預覽核對後整合匯入。
-- **四象限與讀書排程**：四象限橫軸向右越緊急、縱軸向上越重要，僅放使用者新增／核對事項，附重要程度滑桿、低中高快捷鈕與點位避讓。每門已匯入教材有獨立考試／複習 Deadline（存在 `schedule.deadlines`），點即將到期中的各科期限可直接前往修改。一週規則排程先預覽再確認加入，依各科期限排序，重排時扣除已完成時段工時。讀書卡片以 `courseId`／`conceptId` 連結教材，點擊直接切換至對應課程與觀念（同時刷新課程下拉選單）；已完成觀念自動接續本章下一個未完成觀念。
+- **四象限與讀書排程**：四象限橫軸向右越緊急、縱軸向上越重要，僅放使用者新增／核對事項，附重要程度滑桿、低中高快捷鈕與點位避讓。每門已匯入教材有獨立考試／複習 Deadline（存在 `schedule.deadlines`），點即將到期中的各科期限可直接前往修改。一週規則排程先預覽再確認加入，依各科期限排序，重排時扣除已完成時段工時。讀書卡片以 `courseId`／`conceptId` 連結教材，點擊直接切換至對應課程與觀念（同步選定對應課程）；已完成觀念自動接續本章下一個未完成觀念。
 
 ## 教材與教學
 
-- 教材教練位於 `skills/blanktime-study-coach/`，產出 `blanktime.study-package/v1`。匯入先驗證與預覽再整批套用；教材 ID 穩定、同版本冪等、同版不同內容衝突或降版均拒絕，重新匯入保留學習進度，成功匯入後清空 JSON 輸入框。右側教材匯入／原始預覽側欄可收合並記憶，閱讀正文保持約 `68ch–74ch` 舒適行寬置中。
+- 教材教練位於 `skills/blanktime-study-coach/`，產出 `blanktime.study-package/v1`。匯入先驗證與預覽再整批套用；教材 ID 穩定、同版本冪等、同版不同內容衝突或降版均拒絕，重新匯入保留學習進度，成功匯入後清空 JSON 輸入框。教材匯入與原始預覽集中於「加入教材」彈窗，不保留工具列、課程下拉或常駐右側欄。課程總覽使用全寬大卡片，觀念閱讀正文保持約 `68ch–74ch` 舒適行寬置中。
 - 教學依序為白話理解、公式應用（符號、適用條件與來源簡述）、四選一驗證題。長推導預設收合。提交選擇題後，不論答對或答錯立即顯示正確答案與全部選項解析（作答前隱藏）；仍須由使用者手動按理解確認，不得因單題答對自動升為 A。章節熟悉度為 A／B／C／F，初始未評估為 `null`。
 - 解題批改採預設收合的一鍵複製區：草稿存於帳號本機快取，一鍵複製題目、選項、答案、步驟、相關公式與來源頁碼交給 ChatGPT／Gemini 批改；不呼叫任何 `/api/status` 或 `/api/review` 後端端點。
 - **純本地 MathJax**：自託管 MathJax 3.2.2 `tex-svg.js` 與 `LICENSE`（位於 `modules/learning/assets/vendor/mathjax/`），`lesson.html` 載入本地檔且 `lesson.js` 不得覆寫 `window.MathJax` 或動態載入任何外部 CDN。公式區、題幹、選項與即時解析均須驗證離線正常排版且零外部請求。
@@ -76,4 +76,17 @@ Google／Supabase 只同步整理後的課程、理解進度、熟悉度、垃�
 
 主站與學習首頁、章節、匯入說明頁的 head 最前方（charset 後）必須有同步主題 bootstrap，先讀同源父頁主題與閱讀／減少動態類別；獨立頁面退回目前儲存介面或白名單外觀快取，不讀取認證 token。共用阻擋繪製的 assets/themes.css 由 assets/themes.js 七套色票產生；執行 node scripts/sync-theme-bootstrap.cjs 同步四份 inline 與 CSS，避免色票分岔。延後載入的 themes.js 不得重設已初始化的主題。帳號確認期間保留最近外觀，確認後套用該帳號偏好。
 
-學習內部 index.html／getting-started.html 連結與動態章節路徑使用一致版號；更新時連同 core.js 路徑白名單與父頁 iframe src 更新。已在學習首頁點 a.nav-home[aria-current=page] 必須 preventDefault，只捲回頂端，減少動態時使用 auto。learning-frame 本身背景為 var(--bg)。回歸測試包含 node scripts/theme-bootstrap.test.cjs。
+學習內部 index.html／getting-started.html 連結與動態章節路徑使用一致版號；更新時連同 core.js 路徑白名單與相容獨立頁連結更新。已在學習首頁點 a.nav-home[aria-current=page] 必須 preventDefault，只捲回頂端，減少動態時使用 auto。主站不再存在 learning-frame；課程總覽與閱讀原地切換 hidden。回歸測試包含 node scripts/theme-bootstrap.test.cjs。
+
+
+## 原生教材工作空間（2026-11-29）
+
+正常入口的「教材與學習」使用主頁原生 SPA，只有原版番茄鐘保留 iframe。課程總覽與閱讀視圖在記憶體內原地切換，不導覽或重載；雲端課程／進度更新使用 library-refresh 局部更新，未變更教材時保留目前觀念 DOM、答題及草稿。切換帳號才重設閱讀與原始預覽，番茄鐘按既有帳號隔離重新初始化。
+
+我的課程全寬自適應大卡片顯示版本、章節與理解進度、各科期限倒數及教授／教室。右側 ＋ 開啟加入教材 dialog，整合 JSON 檔案／貼上、驗證預覽確認、Skill／範例／整理指令與僅在記憶體的原始預覽；成功清空輸入並關閉。狀態採 role=status 浮動提示。所有彈窗依七套主題、✕ 與遮罩關閉。
+
+課程卡片與閱讀側欄標題／觀念支援右鍵、480ms 長按（移動超過10px取消）及鍵盤 ContextMenu／Shift+F10；亦提供可見 ⋯ 入口。選單避讓視窗邊緣，外部點擊、捲動、Escape 關閉。可進入學習、開課程詳細資訊（分章進度與熟悉度、期限、warnings、重設理解）、加入更新教材、完整備份、刪至30天垃圾桶。返回課程選單與 openConcept 均原地切換，不改動同步 kind 或教材包格式。橋接介面 BlanktimeLearningUI 作為同頁控制 API，毋須跨 iframe。
+
+MathJax 由 assets/local-math.js 的 ensureLocalMathJax 單例在含公式的觀念顯示後才非阻塞載入純本地 tex-svg.js，整個工作階段重用；先顯示文字，渲染／離開競態以 token 保護。相容獨立章節頁共用渲染器與懶載入，獨立學習 CSS 的表面色皆使用主題變數。根目錄 learning.css 對教學樣式加作用範圍，不影響行事曆或番茄鐘。
+
+新增 node scripts/learning-ui.test.cjs 與本機瀏覽器 /scripts/learning-browser.test.html，後者從正常入口驗證 DOM 保留、公式與即時解析、七主題桌面／390px、直達、期限及垃圾桶還原，結束還原所用訪客資料。不可在正式登入環境執行會寫入測試教材的測試頁。

@@ -16,12 +16,13 @@ for(const t of themes){
   const child=boot({parentTheme:t.id,cached:{theme:'invalid'}});assert.equal(child.dataset.theme,t.id);assert.ok(child.classList.contains('reading-large'));
 }
 assert.equal(boot({prefs:{theme:'paper'}}).dataset.theme,'paper');assert.equal(boot({cached:{theme:'wrong'}}).dataset.theme,'dusk');assert.equal(boot({cached:{theme:'__proto__'}}).dataset.theme,'dusk');assert.equal(boot({cached:null}).dataset.theme,'dusk');assert.equal(boot({denied:true}).dataset.theme,'dusk');
-for(const file of files.slice(1))for(const m of read(file).matchAll(/href="([^"#]+)"/g))if(/(?:^|\/)(?:index|getting-started)\.html/.test(m[1]))assert.match(m[1],/\?v=fouc1$/);
+for(const file of files.slice(1))for(const m of read(file).matchAll(/href="([^"#]+)"/g))if(/(?:^|\/)(?:index|getting-started)\.html/.test(m[1]))assert.match(m[1],/[?&]v=learning-grid1$/);
 // Run the actual home handler, verifying navigation is cancelled, not just its text.
 const site=read('modules/learning/assets/js/site.js'),handler=site.slice(site.indexOf('document.querySelector'),site.indexOf('const chapterList'));
 let listener,prevented=0,scroll=null;const html=makeRoot();vm.runInNewContext(handler,{document:{querySelector:s=>{assert.equal(s,'a.nav-home[aria-current="page"]');return {addEventListener:(type,fn)=>{listener=fn;}};},documentElement:html},window:{scrollTo:o=>scroll=o}});
 listener({preventDefault(){prevented++;}});assert.equal(prevented,1);assert.equal(scroll.behavior,'smooth');assert.equal(scroll.top,0);html.classList.toggle('reduce-motion',true);listener({preventDefault(){}});assert.equal(scroll.behavior,'auto');
-assert.match(read('assets/site.css'),/#learning-frame\{background:var\(--bg\);\}/);
+assert.ok(!read('index.html').includes('id="learning-frame"'));
+assert.match(read('assets/learning.css'),/\.learning-reader/);
 assert.ok(!read('assets/themes.js').includes("let id='dusk'"),'deferred theme must not reset the early theme');
 console.log('PASS: seven themes before CSS/paint, inherited iframe theme and reading/motion preferences, blocked storage, no auth reads, versioned home links and home click without iframe reload.');
 

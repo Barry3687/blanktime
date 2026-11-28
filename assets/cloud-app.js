@@ -20,10 +20,9 @@
   function savePending(){try{store.setItem(pendingKey,JSON.stringify(pending),'internal');}catch{note('本機空間不足，變更尚未同步，請先備份。');}}
   function repository(){return connection.repository;}
   function notifyChanges(){window.dispatchEvent(new Event('blanktime:library-refresh'));}
-  function framesReload(){
-    $('learning-frame').src='modules/learning/index.html?v=fouc1';
-    $('pomodoro-frame').src='modules/pomodoro/index.html?v=cloud1';
-    window.LectureWorkspace?.resetMaterials?.();
+  function framesReload(identityChanged=false){
+    if(identityChanged)$('pomodoro-frame').src='modules/pomodoro/index.html?v=cloud1';
+    if(identityChanged){window.LectureWorkspace?.resetMaterials?.();window.BlanktimeLearningUI?.home();}
     notifyChanges();
   }
   function apply(row){
@@ -39,8 +38,7 @@
         const old=C.documents(window.BlanktimeData.library())[row.document_id];
         if(!window.BlanktimeValue.equal(old,row.payload)) {
           window.BlanktimeData.putDocument(row.payload,'remote');
-          $('learning-frame').src='modules/learning/index.html?v=fouc1';
-        }
+              }
       }
       if(row.kind==='progress') {
         if(purged(row.document_id)){store.removeItem(pk(row.document_id),'remote');store.removeItem(pk(row.document_id)+':last','remote');return;}
@@ -138,13 +136,13 @@ return C.resolve(remote,item.payload,item.baseCourse);
   });
   async function activate(session){
     const token=++epoch;identityResolved=false;ready=false;user=null;pending={};flushing=false;pulling=false;timerBusy=0;
-    store.setOwner(null);framesReload();
+    store.setOwner(null);framesReload(true);
     repository().documents.clear();
     if(!session){identityResolved=true;store.setOwner(null);$('account-name').textContent='尚未登入';$('account-logout').hidden=true;$('account-migrate').hidden=true;note('訪客模式・僅存於此瀏覽器');framesReload();return;}
     note('正在確認帳號');
     const verified=await connection.client.auth.getUser();if(token!==epoch)return;
     if(verified.error||!verified.data.user){identityResolved=true;note('登入已失效，請重新登入');return;}
-    user=verified.data.user;store.setOwner(user.id);identityResolved=true;
+    user=verified.data.user;store.setOwner(user.id);identityResolved=true;framesReload(true);
     connection.repository=new api.Repository({owner:user.id,uuid:()=>crypto.randomUUID(),rpc:async(name,args)=>{
       if(token!==epoch)throw Error('帳號已切換');
       const result=await connection.client.rpc(name,args);
