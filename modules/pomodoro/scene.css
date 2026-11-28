@@ -146,7 +146,10 @@ body[data-period=night] .timer{filter:brightness(.94) drop-shadow(1px 5px 4px #1
 /* Preserve the native 3:2 artwork ratio instead of squeezing it into desk height. */
 .workspace{left:50%;width:clamp(400px,28vw,560px);height:auto;aspect-ratio:1.5;bottom:0;transform:translateX(-50%)}
 .painted-work{inset:auto;left:50%;bottom:0;width:100%;height:auto;aspect-ratio:1.5;background-size:contain;background-position:center bottom;transform:translateX(-50%)!important}
-.writing-work{width:108%;bottom:calc(-1 * var(--writing-lower,0px))}
+.writing-work{width:108%;bottom:0}
 .laptop-work{width:108%;height:auto;top:auto;bottom:0}
 body[data-period=sunset] .moving-clouds{filter:brightness(.72) sepia(1) saturate(2.3) hue-rotate(325deg);mix-blend-mode:soft-light;opacity:.5}
 body[data-period=sunset][data-weather=rain] .moving-clouds{filter:brightness(.58) sepia(.8) saturate(1.4) hue-rotate(325deg);opacity:.35}
+
+/* Keep the complete 3:2 hand artwork within the viewport, including short screens. */
+.workspace{left:50%;width:var(--work-width,28vw);height:auto;aspect-ratio:1.5;bottom:var(--work-bottom,12px);transform:translateX(-50%);}.writing-work,.laptop-work{width:100%;height:auto;bottom:0;aspect-ratio:1.5;}.timer .screen-top{font-size:11px;letter-spacing:0;color:#263c2a;}.timer .progress-info{font-size:11px;letter-spacing:0;color:#263c2a;gap:5px;}.timer .key{font-size:12px;line-height:1.25;}.timer .timer-foot{font-size:10px;color:#51402d;letter-spacing:.3px;}#openSettings{width:44px;height:44px;color:#302b25;background:#fff5df;border:1px solid #665c4b;box-shadow:0 2px 8px #21170e33;}#openSettings svg{width:22px;height:22px;stroke-width:2;}

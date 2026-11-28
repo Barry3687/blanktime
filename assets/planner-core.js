@@ -2,7 +2,7 @@
   'use strict';
   const values=scope.BlanktimeValue||(typeof module!=='undefined'?require('./value.js'):null);
   const TYPES=['task','assignment','report','exam','meeting','study','rest','flex','holiday','class'];
-  const TIMETABLE_HOUR=168;
+  const TIMETABLE_HOUR=60;
   const IMPORTANT=['task','assignment','report','exam','meeting'];
   function dateKey(date){return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;}
   function day(value){if(!/^\d{4}-\d{2}-\d{2}$/.test(value))throw Error('日期格式錯誤');const [y,m,d]=value.split('-').map(Number),date=new Date(y,m-1,d);if(dateKey(date)!==value)throw Error('日期不存在');return date;}

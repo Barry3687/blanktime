@@ -33,11 +33,11 @@ async function getJSON(path) {
 function refreshProgress() {
   const ids = lesson.concepts.map(c => c.id);
   const count = ids.filter(id => savedProgress.completed.includes(id)).length;
-  view.querySelector("#progress").max = Math.max(ids.length, 1);
-  view.querySelector("#progress").value = count;
-  view.querySelector("#progress-label").textContent = `${count} / ${ids.length} 個觀念已理解`;
-  view.querySelector("#reset-progress").disabled = !savedProgress.completed.length;
-  if (!savedProgress.available) view.querySelector("#storage-note").textContent = "瀏覽器無法保存進度，本次仍可閱讀。";
+  if(view.querySelector("#progress"))view.querySelector("#progress").max = Math.max(ids.length, 1);
+  if(view.querySelector("#progress"))view.querySelector("#progress").value = count;
+  if(view.querySelector("#progress-label"))view.querySelector("#progress-label").textContent = `${count} / ${ids.length} 個觀念已理解`;
+  if(view.querySelector("#reset-progress"))view.querySelector("#reset-progress").disabled = !savedProgress.completed.length;
+  if (!savedProgress.available && view.querySelector("#storage-note")) view.querySelector("#storage-note").textContent = "瀏覽器無法保存進度，本次仍可閱讀。";
   const nav = view.querySelector("#concept-nav");
   nav.replaceChildren();
   lesson.concepts.forEach((concept, index) => {
@@ -221,7 +221,7 @@ view.querySelector("#menu-toggle").addEventListener("click", e => {
   const open = e.currentTarget.getAttribute("aria-expanded") !== "true";
   e.currentTarget.setAttribute("aria-expanded", String(open)); view.querySelector("#sidebar").classList.toggle("is-open", open);
 });
-view.querySelector("#reset-progress").addEventListener("click", async () => {
+view.querySelector("#reset-progress")?.addEventListener("click", async () => {
   if (await BlanktimeDialogs.ask("要重設這門課程的理解進度嗎？登入時會同步到其他裝置。")) { savedProgress.reset(); quizStates.clear(); renderConcept(); }
 });
 function open(pkg,conceptId){
@@ -256,8 +256,8 @@ if(!spa){
     window.addEventListener("hashchange", selectHash); selectHash();
   } catch (error) {
     target.replaceChildren(element("h1", "教材準備中"), element("p", error.message));
-    view.querySelector("#progress-label").textContent = "尚未開放";
-    view.querySelector("#reset-progress").disabled = true;
+    if(view.querySelector("#progress-label"))view.querySelector("#progress-label").textContent = "尚未開放";
+    if(view.querySelector("#reset-progress"))view.querySelector("#reset-progress").disabled = true;
   }
 })();
 

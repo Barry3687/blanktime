@@ -8,3 +8,7 @@ header .top-right{position:static;}.settings-head small{display:none;}
  .workspace{left:0!important;width:58%!important;}.top-right .live-clock{display:none!important;}header{top:16px;right:16px;}
  dialog{font-size:16px;}.field,.check,.volume-label{font-size:14px;}.hint{font-size:13px;}
 }
+
+/* Artwork stays fully inside its own area; preserve the original scenery and audio. */
+.workspace{width:var(--work-width,28vw)!important;bottom:var(--work-bottom,12px)!important;left:50%!important;}.writing-work,.laptop-work{bottom:0;width:100%;}
+@media(max-width:760px){.workspace{left:74%!important;bottom:280px!important;}.journal{width:175px!important;}.timer .screen-top,.timer .progress-info{font-size:11px!important;}.timer .key{font-size:12px!important;}}

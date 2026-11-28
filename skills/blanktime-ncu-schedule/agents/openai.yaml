@@ -1,0 +1,4 @@
+interface:
+  display_name: "中大課表查詢與匯入"
+  short_description: "查核中大課程時段與教室，整理多節次課表並匯入留白日程"
+  default_prompt: "使用 $blanktime-ncu-schedule 查核我的中大選課截圖，忽略姓名學號，整理為留白日程課表 JSON。"

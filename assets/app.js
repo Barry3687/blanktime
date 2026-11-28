@@ -60,7 +60,7 @@
       const label = t.status === 'running' ? '正在' + phase : t.status === 'paused' ? phase + '已暫停' : '準備' + phase;
       root.querySelectorAll('[data-timer-value]').forEach(n => n.textContent = time);
       root.querySelectorAll('[data-timer-state]').forEach(n => n.textContent = label);
-      root.querySelector('[data-timer-toggle]').textContent = t.status === 'running' ? '暫停' : t.status === 'paused' ? '繼續' : '開始';
+      root.querySelector('[data-timer-toggle]').textContent = t.status === 'running' ? '⏸ 暫停' : t.status === 'paused' ? '▶ 繼續' : '▶ 開始';
     }
     setInterval(renderTimer, 250);
     frame.addEventListener('load', renderTimer);

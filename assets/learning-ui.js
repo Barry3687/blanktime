@@ -21,9 +21,15 @@
     $('learning-reader').hidden=false;$('learning-overview').hidden=true;$('learning-course-title').textContent=pkg.title;
     $('learning-course-title').dataset.courseId=id;$('learning-chapter-nav').replaceChildren();
     for(const lesson of pkg.lessons){const b=button(lesson.title,()=>openConcept(id,(lesson.concepts.find(c=>!D.progress(id).includes(c.id))||lesson.concepts[0]).id));b.setAttribute('aria-current',String(lesson.concepts.some(c=>c.id===conceptId)));$('learning-chapter-nav').append(b);}
-    lastPackage=pkg;reader.open(pkg,conceptId);$('sidebar').classList.remove('is-open');$('menu-toggle').setAttribute('aria-expanded','false');$('learning-reader').querySelector('.learning-reading-area').scrollTop=0;
+    let history=[];try{history=JSON.parse(S.getItem('blanktime:recent-courses:v1')||'[]');}catch{}try{S.setItem('blanktime:recent-courses:v1',JSON.stringify([id,...C.recent(history,D.library().courses).filter(x=>x!==id)]));}catch{toast('最近課程順序無法保存，仍可繼續閱讀。');}
+    lastPackage=pkg;reader.open(pkg,conceptId);renderRecent();$('sidebar').classList.remove('is-open');$('menu-toggle').setAttribute('aria-expanded','false');$('learning-reader').querySelector('.learning-reading-area').scrollTop=0;
+  }
+  function renderRecent(){
+    const courses=D.library().courses;let ids=[];try{ids=JSON.parse(S.getItem('blanktime:recent-courses:v1')||'[]');}catch{}if(!Array.isArray(ids))ids=[];
+    for(const name of ['overview-recent','reader-recent']){const host=$(name);host.replaceChildren();for(const id of C.recent(ids,courses)){const b=button(courses[id].title,()=>openCourse(id));b.dataset.courseId=id;b.setAttribute('aria-current',String(reader?.courseId===id));host.append(b);}if(!host.children.length)host.append(node('p','加入教材後，可在這裡快速切換課程。'));}
   }
   function renderOverview(){
+    renderRecent();
     const host=$('learning-course-grid'),rows=overview();$('learning-count').textContent=rows.length+' 門課程 · 點選課程接續學習';
     // Progress notifications must not replace a focused card or interrupt a gesture.
     const signature=JSON.stringify(rows);if(host.dataset.signature===signature)return;host.dataset.signature=signature;host.replaceChildren();
@@ -57,7 +63,7 @@
   $('material-import-close').onclick=()=>$('material-import-dialog').close();$('material-course-close').onclick=()=>$('material-course-dialog').close();
   window.BlanktimeLearningUI=Object.freeze({overview,home,openConcept,openCourse,importMaterial,details,removeCourse,backup:()=>window.BlanktimeSettings.open('backup'),toast,refresh});
   const menu=window.BlanktimeCourseMenu.bind(document.querySelector('[data-panel="materials"]'),target=>{const card=target.closest('[data-course-id]');if(card)return {id:card.dataset.courseId,element:card};if(target.closest('#concept-nav')&&reader?.courseId)return {id:reader.courseId,element:$('learning-course-title')};return null;},id=>[['進入學習',()=>openCourse(id)],['課程詳細資訊',()=>details(id)],['加入／更新教材',importMaterial],['完整備份',()=>window.BlanktimeSettings.open('backup')],['刪除課程',()=>removeCourse(id)]]);
-  $('learning-add').onclick=importMaterial;$('learning-back').onclick=()=>{home();$('learning-add').focus();};$('learning-course-menu').onclick=()=>{const b=$('learning-course-menu'),r=b.getBoundingClientRect();menu.show(reader.courseId,r.left,r.bottom,b);};
+  $('learning-add').onclick=importMaterial;$('learning-home').onclick=home;$('learning-overview-menu').onclick=()=>{const b=$('learning-overview-menu'),open=b.getAttribute('aria-expanded')!=='true';b.setAttribute('aria-expanded',String(open));$('overview-recent').classList.toggle('is-open',open);};$('learning-back').onclick=()=>{home();$('learning-add').focus();};$('learning-course-menu').onclick=()=>{const b=$('learning-course-menu'),r=b.getBoundingClientRect();menu.show(reader.courseId,r.left,r.bottom,b);};
   window.addEventListener('blanktime:page',()=>menu.close());
   renderOverview();if(new URLSearchParams(location.search).get('learn')==='import'){document.querySelector('[data-page=materials]').click();importMaterial();}
   window.addEventListener('blanktime:store-change' ,e=>{if(/^(blanktime:library:|blanktime:planner:|blanktime:learning:|blanktime:mastery:)/.test(e.detail.key))refresh();});

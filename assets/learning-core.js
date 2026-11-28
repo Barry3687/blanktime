@@ -15,5 +15,6 @@
   }
   function position(x,y,width,height,vw,vh){return {left:Math.max(8,Math.min(x,vw-width-8)),top:Math.max(8,Math.min(y,vh-height-8))};}
   function moved(start,point){return Math.hypot(point.x-start.x,point.y-start.y)>10;}
-  const api={summary,next,position,moved};if(typeof module!=='undefined')module.exports=api;else scope.BlanktimeLearningCore=api;
+  function recent(ids,courses){if(!Array.isArray(ids))ids=[];return [...new Set([...ids,...Object.keys(courses)])].filter(id=>Object.hasOwn(courses,id));}
+  const api={summary,next,position,moved,recent};if(typeof module!=='undefined')module.exports=api;else scope.BlanktimeLearningCore=api;
 })(typeof window==='undefined'?globalThis:window);

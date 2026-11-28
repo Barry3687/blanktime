@@ -1,0 +1,36 @@
+{
+  "format": "blanktime.schedule/v1",
+  "courses": [
+    {
+      "id": "ncu-1151-51007-1",
+      "code": "EE2001-B",
+      "title": "自編範例：電路觀念",
+      "professor": "範例教師",
+      "room": "範例教室",
+      "linkedCourseId": "",
+      "weekday": 1,
+      "start": "09:00",
+      "end": "12:00",
+      "from": "2026-09-07",
+      "to": "2027-01-15",
+      "exceptions": [],
+      "skipHolidays": true
+    },
+    {
+      "id": "ncu-1151-51007-2",
+      "code": "EE2001-B",
+      "title": "自編範例：電路觀念",
+      "professor": "範例教師",
+      "room": "範例教室",
+      "linkedCourseId": "",
+      "weekday": 3,
+      "start": "13:00",
+      "end": "15:00",
+      "from": "2026-09-07",
+      "to": "2027-01-15",
+      "exceptions": [],
+      "skipHolidays": true
+    }
+  ],
+  "events": []
+}

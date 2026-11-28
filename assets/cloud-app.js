@@ -21,7 +21,7 @@
   function repository(){return connection.repository;}
   function notifyChanges(){window.dispatchEvent(new Event('blanktime:library-refresh'));}
   function framesReload(identityChanged=false){
-    if(identityChanged)$('pomodoro-frame').src='modules/pomodoro/index.html?v=cloud1';
+    if(identityChanged)$('pomodoro-frame').src='modules/pomodoro/index.html?v=workspace-refine1';
     if(identityChanged){window.LectureWorkspace?.resetMaterials?.();window.BlanktimeLearningUI?.home();}
     notifyChanges();
   }
