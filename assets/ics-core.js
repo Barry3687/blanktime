@@ -14,10 +14,11 @@
    const dates=[...except].filter(d=>d>=first&&d<=c.to&&P.day(d).getDay()===c.weekday).sort();if(dates.length)lines.push('EXDATE;TZID=Asia/Taipei:'+dates.map(d=>compact(d+'T'+c.start)+'00').join(','));meta(c);lines.push('END:VEVENT');}
   const legacy=P.deadlineEvents(state,courses);
   for(const e of [...state.events,...legacy]){if(['rest','flex','holiday'].includes(e.type)||!(e.type==='class'||e.type==='study'||P.isCalendarEvent(e)))continue;
+   const separateDeadline=!!(e.deadline&&e.start&&Date.parse(e.deadline)!==Date.parse(e.date+'T'+e.start+':00+08:00'));
    const add=(id,due=false)=>{start(id,e.title+(due?'（截止）':''));if(due||!e.start&&e.deadline){const at=e.deadline;const date=new Date(at),local=new Date(date.getTime()+28800000).toISOString().slice(0,19);lines.push('DTSTART;TZID=Asia/Taipei:'+compact(local),'DTEND;TZID=Asia/Taipei:'+compact(new Date(date.getTime()+29100000).toISOString().slice(0,19)));}
     else if(e.start)lines.push('DTSTART;TZID=Asia/Taipei:'+compact(e.date+'T'+e.start)+'00','DTEND;TZID=Asia/Taipei:'+compact(e.date+'T'+e.end)+'00');else lines.push('DTSTART;VALUE=DATE:'+compact(e.date),'DTEND;VALUE=DATE:'+compact(P.addDays(e.date,1)));
-    meta(e);if(['exam','assignment','report'].includes(e.type)&&!e.completed)alarm();lines.push('END:VEVENT');};
-   add(e.id);if(e.deadline&&e.start&&e.deadline.slice(0,16)!==e.date+'T'+e.start)add(e.id+'-due',true);
+    meta(e);if(['exam','assignment','report'].includes(e.type)&&!e.completed&&(!separateDeadline||due))alarm();lines.push('END:VEVENT');};
+   add(e.id);if(separateDeadline)add(e.id+'-due',true);
   }
   lines.push('END:VCALENDAR');return lines.map(fold).join('\r\n')+'\r\n';
  }

@@ -103,18 +103,17 @@
     return groups;
   }
   const overlaps=(a,b)=>a.start<b.end&&a.end>b.start;
-  function createPlan(state,tasks,from,days=7,now=Date.now(),courseId=null){
+  function createPlan(state,tasks,from,days=7,now=Date.now(),courseId=null,options={}){
     validate(state);day(from);if(days<1||days>14)throw Error('請規劃 1–14 天');
     const unique=new Set();for(const t of tasks){if(!t.id||unique.has(t.id)||!Number.isInteger(t.minutes)||t.minutes<=0||!Array.isArray(t.prerequisites))throw Error('讀書任務資料錯誤');unique.add(t.id);}
     const remaining=new Map(tasks.map(t=>[t.id,{...t,left:Math.ceil(remainingMinutes(state,t.id,t.minutes)/30)*30}]));
     const scheduled=new Set([...remaining.values()].filter(t=>t.left===0).map(t=>t.id)),events=[],warnings=[];
     for(let index=0;index<days;index++){
-      const date=addDays(from,index),p=state.prefs;
+      const date=addDays(from,index),p=state.prefs,limit=Math.min(p.dayEnd,1440+p.dayStart);
       const nextDate=addDays(date,1);
-      const existing=[...forDay(state,date).map(e=>({...e,offset:0})),...(p.dayEnd>1440?forDay(state,nextDate).map(e=>({...e,offset:1440})):[])].filter(e=>e.start&&(e.source!=='plan'||retainPlan(e,now)||courseId&&e.courseId!==courseId)).map(e=>({start:minutes(e.start)+e.offset,end:minutes(e.end)+e.offset,type:e.type}));
+      const existing=[...forDay(state,date).map(e=>({...e,offset:0})),...(p.dayEnd>1440?forDay(state,nextDate).map(e=>({...e,offset:1440})):[])].filter(e=>e.start&&(e.source!=='plan'||options.preservePlans||retainPlan(e,now)||courseId&&e.courseId!==courseId)).map(e=>({start:minutes(e.start)+e.offset,end:minutes(e.end)+e.offset,type:e.type})).filter(e=>e.start<limit&&e.end>p.dayStart).map(e=>({...e,start:Math.max(e.start,p.dayStart),end:Math.min(e.end,limit)}));
       // The legacy event format has no 24:00. Reserve the midnight seam instead of shortening a formal rest.
       const busy=[...existing,...events.filter(e=>e.date===date||p.dayEnd>1440&&e.date===nextDate).map(e=>({start:minutes(e.start)+(e.date===nextDate?1440:0),end:minutes(e.end)+(e.date===nextDate?1440:0),type:e.type})),{start:1435,end:1440,type:'boundary'}];
-      const limit=Math.min(p.dayEnd,1440+p.dayStart);
       const put=(type,start,end,title)=>{const event={id:`plan-${date}-${start}-${type}`,title,date:addDays(date,Math.floor(start/1440)),start:time(start%1440),end:time(end%1440),type,source:'plan',importance:0,includeMatrix:false,completed:false};if(courseId)event.courseId=courseId;events.push(event);busy.push({start,end,type});return event;};
       // Meal breaks are never inserted over fixed events.
       for(const [start,end,title] of [[720,780,'午餐與休息'],[1080,1140,'晚餐與休息']])if(start>=p.dayStart&&end<=p.dayEnd&&stamp(date,end)>now&&!busy.some(b=>overlaps({start,end},b)))put('rest',start,end,title);
@@ -213,5 +212,20 @@
     for(let d=0;d<7;d++){const rows=out.filter(x=>x.day===d).sort((a,b)=>a.top-b.top);let group=[],end=-1;const finish=()=>{const lanes=Math.max(1,...group.map(x=>x.lane+1));group.forEach(x=>x.lanes=lanes);};for(const row of rows){if(row.top>=end){finish();group=[];end=-1;}let lane=0;while(group.some(x=>x.lane===lane&&x.top+x.height>row.top))lane++;row.lane=lane;group.push(row);end=Math.max(end,row.top+row.height);}finish();}return out;
   }
   function dayEnd(start,end){const n=minutes(end);return n<=start&&n<=360?n+1440:n;}
-  const api={dayEnd,normalizeCourseCode,mergeSetting,DEFAULT_IMPORTANCE,eventDeadline,courseDeadline,groupAgenda,applyCoursePlan,TIMETABLE_HOUR,courseSummary,dateKey,day,addDays,minutes,time,blank,validate,forDay,isCalendarEvent,calendarForDay,status,retainPlan,priority,matrix,createPlan,merge,remainingMinutes,mergeDeadlines,reschedule,layoutMatrix,cancelClass,undoClassChange,markStudy,unfinished,deadlineEvents,fullForDay,weekStart,timetable};scope.BlanktimePlannerCore=api;if(typeof module!=='undefined')module.exports=api;
+  function weeklyLayout(items,startMin=480,endMin=1320){
+    const timed=[],outside=[];
+    for(const item of items){if(!item.start||!item.end||item.deadlineOnly){outside.push(item);continue;}const a=minutes(item.start),b=minutes(item.end);if(a<startMin||b>endMin)outside.push(item);const start=Math.max(startMin,a),end=Math.min(endMin,b);if(end<=start)continue;timed.push({item,id:item.id,date:item.date,top:(start-startMin)*TIMETABLE_HOUR/60,height:(end-start)*TIMETABLE_HOUR/60,lane:0,lanes:1});}
+    for(const date of new Set(timed.map(r=>r.date))){const rows=timed.filter(r=>r.date===date).sort((a,b)=>a.top-b.top||b.height-a.height||a.id.localeCompare(b.id));let group=[],end=-1;const finish=()=>{const lanes=Math.max(1,...group.map(r=>r.lane+1));for(const row of group)row.lanes=lanes;};for(const row of rows){if(row.top>=end){finish();group=[];end=-1;}let lane=0;while(group.some(r=>r.lane===lane&&r.top+r.height>row.top))lane++;row.lane=lane;group.push(row);end=Math.max(end,row.top+row.height);}finish();}
+    return {timed,outside};
+  }
+  function weeklyFreeSlots(state,from){
+    validate(state);day(from);const out=[];
+    for(let i=0;i<7;i++){const date=addDays(from,i),p=state.prefs,end=Math.min(p.dayEnd,1440+p.dayStart),busy=[{start:1435,end:1440}];
+      for(const offset of [0,1440])if(offset===0||end>1440)for(const e of forDay(state,addDays(date,offset/1440)))if(e.start)busy.push({start:minutes(e.start)+offset,end:minutes(e.end)+offset});
+      const clipped=busy.filter(e=>e.start<end&&e.end>p.dayStart).map(e=>({start:Math.max(e.start,p.dayStart),end:Math.min(e.end,end)})).sort((a,b)=>a.start-b.start),gaps=[];let cursor=p.dayStart;
+      for(const b of clipped){if(b.start>cursor)gaps.push({start:cursor,end:b.start});cursor=Math.max(cursor,b.end);}if(cursor<end)gaps.push({start:cursor,end});
+      const slots=gaps.map(g=>({date:addDays(date,Math.floor(g.start/1440)),start:time(g.start%1440),end:time(g.end%1440),minutes:g.end-g.start}));out.push({date,slots,minutes:slots.reduce((n,x)=>n+x.minutes,0)});
+    }return out;
+  }
+  const api={weeklyLayout,weeklyFreeSlots,dayEnd,normalizeCourseCode,mergeSetting,DEFAULT_IMPORTANCE,eventDeadline,courseDeadline,groupAgenda,applyCoursePlan,TIMETABLE_HOUR,courseSummary,dateKey,day,addDays,minutes,time,blank,validate,forDay,isCalendarEvent,calendarForDay,status,retainPlan,priority,matrix,createPlan,merge,remainingMinutes,mergeDeadlines,reschedule,layoutMatrix,cancelClass,undoClassChange,markStudy,unfinished,deadlineEvents,fullForDay,weekStart,timetable};scope.BlanktimePlannerCore=api;if(typeof module!=='undefined')module.exports=api;
 })(typeof window==='undefined'?globalThis:window);

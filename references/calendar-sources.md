@@ -6,7 +6,7 @@
 
 - [TaiwanCalendar 原始資料](https://github.com/ruyut/TaiwanCalendar)：資料取自政府行政機關辦公日曆。先讀 GitHub data 年度清單，再下載 `https://cdn.jsdelivr.net/gh/ruyut/TaiwanCalendar/data/{year}.json`。只採 isHoliday 為 true 且 description 非空的列，不把所有週末列為節日。已公告年度自動可用；未公告年度不猜官方連假。
 - [Nager.Date 官方來源](https://github.com/nager/Nager.Date/tree/main/src/Nager.Date/HolidayProviders)：先以 `https://date.nager.at/api/v3/AvailableCountries` 檢查 TW，再查 `https://date.nager.at/api/v3/PublicHolidays/{year}/TW`。目前官方 provider 清單沒有 Taiwan；因此不能承諾提供2000–2016或2028以後台灣補假。未支援、無資料、逾時均保留離線基本年表，不假裝同步成功。
-- 年度資料快取 `blanktime:holiday-cache:v1` 僅存本機，24小時後可重新同步；同個頁面失敗年度不反覆請求，仍可手動重試。公開節日請求不附登入資訊或私人資料。
+- 年度資料快取 `blanktime:holiday-cache:v1` 僅存本機，24小時後可重新同步；失敗年度15分鐘內不反覆請求，之後可背景重試；手動重試會刷新來源清單，年度資料與清單24小時到期更新。公開節日請求不附登入資訊或私人資料。
 
 ## 內建2000–2035基本年表
 
