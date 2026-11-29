@@ -65,7 +65,7 @@ Google／Supabase 只同步整理後的課程、理解進度、熟悉度、垃�
 
 ## 實作相容性補充
 
-七套色票的單一來源是 `assets/themes.js`；主題存在帳號隔離的本機 `preferences.theme`，並由備份 v2 攜帶。主題偏好目前不另建雲端 kind。手動未完成採選填 `manualIncomplete` 搭配原有 `completed`；補課以 `rescheduledFrom.courseId`／`date` 關聯原課程，撤銷時使用既有 tombstones 同步刪除補課。舊資料與 v1／v2 備份保持可讀。
+七套色票的單一來源是 `assets/themes.js`；主題存在帳號隔離的本機 `preferences.theme`，並由備份 v2 攜帶。主題與閱讀偏好透過既有 schedule.uiPrefs 同步，不另建雲端 kind。手動未完成採選填 `manualIncomplete` 搭配原有 `completed`；補課以 `rescheduledFrom.courseId`／`date` 關聯原課程，撤銷時使用既有 tombstones 同步刪除補課。舊資料與 v1／v2 備份保持可讀。
 
 回歸檢查須包含 `node scripts/workspace.test.cjs` 與正常教材入口；本機離線資源驗收可用 `python scripts/preview-offline.py` 封鎖外部資源，不能只以獨立 MathJax fixture 宣稱整個 lesson 路徑無 CDN。`cloud/schema.sql` 維持原檔不變；番茄鐘僅依已授權項目修改控制與版面，素材、聲音與計時資料機制保留。
 
@@ -138,7 +138,7 @@ schedule.events新增選填courseId（≤200字元）、note（≤500字元）�
 
 本輪從858ec9d延伸，仍為純免費原生SPA與本地MathJax 3.2.2；SQL五種kind及CHECK不動。課表維持60px/小時、minmax(110px,1fr)、min-width:840px；色塊container query按寬度把課名／課號及教授／教室／時間橫向排列，窄欄或超長內容可內捲。課號尾端-*與空白自動正規化；真實班別保留，既有資料渲染即生效，匯入／手動儲存／補課採同一函式。NCU Skill、範例與驗證器同步：無分班輸出純課號，查實校曆可選填academicMarks。
 
-月曆今天有獨立高亮；內建2026–2027台灣基本國定假日及明確補假離線標註，來源見references/calendar-sources.md，不呼叫外部API。同日同類手動假日優先去重。academicMarks保存winterStart/winterEnd/summerStart/summerEnd及updatedAt，calendarPrefs保存showTaiwanHolidays與updatedAt，皆為schedule既有kind的選填資料，經validate、版本merge、CAS衝突、備份v2與schedule/v1匯入保留；舊資料預設顯示節日。寒暑假與內建節日只作標註、不合成停課例外；固定課表skipHolidays仍只依使用者／核對匯入的holiday事件，避免不同學校停課規則混用。可在行事曆或設定開寒暑假與節日視窗，清除日期也可同步。
+月曆今天有獨立高亮；內建2000–2035基本節日及2026–2027已核對補假，並可免費背景同步線上已公告資料；來源與支援限制見references/calendar-sources.md。同日同類手動假日優先去重。academicMarks保存winterStart/winterEnd/summerStart/summerEnd及updatedAt，calendarPrefs保存showTaiwanHolidays與updatedAt，皆為schedule既有kind的選填資料，經validate、版本merge、CAS衝突、備份v2與schedule/v1匯入保留；舊資料預設顯示節日。寒暑假與內建節日只作標註、不合成停課例外；固定課表skipHolidays仍只依使用者／核對匯入的holiday事件，避免不同學校停課規則混用。可在行事曆或設定開寒暑假與節日視窗，清除日期也可同步。
 
 今天新增4格摘要（手機2×2）：依所選日期的可完成事項進度、最近未完成考試／作業、全科理解進度、唯讀番茄鐘今日與近7天完成次數；不推測專注分鐘數或寫入timer。讀書計畫新增全學期各科理解條、章節熟悉度分布、本週週日～週六規劃／完成讀書分鐘與完成率，保留下方一週排程及各科管理。A+／A／B／C／F／未評估全鏈支援教材、備份、同步、下拉、教練Skill與排程，A+權重25，C/F維持60分鐘；不得自動由單題答對升級。
 
@@ -147,3 +147,22 @@ schedule.events新增選填courseId（≤200字元）、note（≤500字元）�
 所有dialog靜態HTML關閉鈕即為44px ✕、aria-label關閉，保留遮罩／Esc與自訂確認；相鄰按鈕群組≥10px間距與8×14px內距。學習更多按鈕樣式限定learning-more-btn，不影響新增考試；本科頁標題、進度與接續閱讀有14px節奏及主按鈕內距。番茄鐘僅依授權調整桌面work-bottom=0、刪timer-foot及置中高對比24px/2.2齒輪；手機沿用道具避讓。18份風景素材、聲音、城市日夜天氣、設定選項、統計與window-seat-pomodoro-v1格式／單一計時控制不改。
 
 新增scripts/semester.test.cjs，涵蓋正規化／Skill、節點與假日去重、停課隔離、merge／備份、A+全鏈、唯讀紀錄、統計、搜尋排序與快捷鍵防干擾；雲端協調測試追加academicMarks/calendarPrefs及A+雙客戶端模擬同步。390px與合成觸控為桌面瀏覽器模擬，本輪未新增真實雙裝置／第二Google帳號驗收。
+
+
+## 先有課程的工作空間與免費資料同步（2026-11-29）
+
+本輪從 main 48ed8dd 延伸，保留既有五種 Supabase kind、CAS、垃圾桶、防復活、七套主題、零閃爍與本地 MathJax。新增 schedule.studyCourses（手動空白課程）與 uiPrefs（theme/font/reduced/updatedAt），不更動 SQL。uiPrefs 以新版時間合併，套用後更新帳號隔離的 preferences 與首屏 appearance 快取；備份 v2 保留，v1 仍可還原。不把假日／天氣快取同步到雲端。
+
+我的課程整合固定課表、空白課程、教材包；固定課表依 linkedCourseId → 正規化課號 → 課名合併多時段。空白課明示「尚未放入教材」，可先管理考試／作業／報告與範圍備註、期限、搜尋及排序。側欄與頁首均可新增課程。教材匯入可指定本科：以本機批次寫入綁定全部時段、遷移原課程識別碼的事項與期限；遇到不同期限時另保留為複習事項，避免覆蓋遺失。雲端沿用各文件 CAS，跨文件不是資料庫交易；衝突仍保留本機待處理資料。刪教材仍保留課表，還原／永久清除規則不變。
+
+dayEnd 支援至1800（隔日06:00），30分鐘步進，作息總長不超過24小時。time欄以00:00–06:00且不晚於開始時間判定隔日，畫面明示隔天。排程映射為實際次日日期，避讓次日課表／事項／已保留排程；舊格式沒有24:00，午夜23:55–00:00保留為不可安排邊界，不把正式休息切成不足30分鐘的碎片，不壓縮30／60分鐘讀書單位，排不下列為待安排。末日凌晨以外的既有計畫不會被套用範圍刪除。
+
+節日背景同步預設開啟；先查已公告年份清單再讀 TaiwanCalendar，Nager.Date 先檢查 AvailableCountries 支援 TW 才查年度，避免不支援來源的404。Nager.Date目前官方來源沒有台灣provider，不能宣稱它能提供所有未公告年度。離線／封鎖測試停用外連；基本年表2000–2035含精確農曆與清明，並保留2026–2027核對補假。基本節日不代表歷史／未來各年法定放假，官方公告優先。顯示來源、時間與開關，手動同類節日去重；節日與寒暑假均改日期標題膠囊，不合成停課例外。來源見 references/calendar-sources.md。
+
+番茄鐘新增選配auto天氣：Open-Meteo免Key、非商業免費；東京／紐約／首爾座標固定，30分鐘本機快取，WMO>=51雨天。有效天氣僅sunny/rain；離線安靜退回晴天。網路回應不寫計時狀態或完成紀錄；原版風景、音效、雨滴、城市光影、設定及唯一window-seat-pomodoro-v1不變。外部服務無可用性保證，無付費替代或自動升級。
+
+新增匯出blanktime-calendar.ics：UTF-8、CRLF、75 octets折行、文字跳脫、Asia/Taipei；固定課表RRULE與停課EXDATE、教授／課號／LOCATION，單次調課與重要事項／讀書排程，考試作業報告附提前一天／一小時VALARM。可匯入Google／Apple行事曆；提醒由行事曆權限與匯入設定決定，不宣稱網站關閉後自行推播。
+
+新增 node scripts/campus.test.cjs 及 /scripts/campus-browser.test.html（僅本機），並擴充雙客戶端協調測試：課程合併、無教材考試、定向匯入／期限遷移、凌晨合法排程、偏好新版合併與快取、離線服務零請求、天氣快取及ICS規格。既有與新增Node測試、NCU範例、PGlite、離線MathJax及正常入口瀏覽器測試均通過。七主題×桌面／390px模擬無整頁橫向溢出、離線CSP無Console錯誤；人工正常入口另檢查空白課程與手機排版。390px及觸控事件為桌面模擬，不是實體手機；本輪沒有新增真實雙裝置Google登入或手機系統提醒驗收。線上資料服務另依實際連線結果呈現，不將mock測試等同即時天氣正確性驗證。
+
+本輪另於一般本機入口實際連線驗證 TaiwanCalendar 2026 年度立即同步、Open-Meteo 東京晴天回應與原倒數不變；成功下載 blanktime-calendar.ics。這不等同未來年度已公告、氣象觀測精度、實體手機匯入或系統通知送達驗收。

@@ -7,7 +7,9 @@
   const status=text=>{$('settings-status').textContent=text;};let restoreDraft=null,restoreBase=null;
   function preferences(){let raw=S.getItem(prefKey);if(!window.BlanktimeCloudSession?.resolved)try{raw=localStorage.getItem('blanktime:appearance:v1')||raw;}catch{}return {font:'standard',reduced:false,importCollapsed:false,theme:'dusk',...JSON.parse(raw||'{}')};}
   function cacheAppearance(p){try{localStorage.setItem('blanktime:appearance:v1',JSON.stringify({theme:window.BlanktimeThemes.get(p.theme).id,font:p.font==='large'?'large':'standard',reduced:p.reduced===true}));}catch{}}
-  function apply(){
+  function syncAppearance(){try{const u=window.BlanktimePlanner?.read()?.uiPrefs,local=JSON.parse(S.getItem(prefKey)||'{}');if(u&&u.updatedAt>(local.updatedAt||0)){S.setItem(prefKey,JSON.stringify({...local,...u}),'remote');cacheAppearance(u);}}catch{}}
+  function saveAppearance(changes){const value={...preferences(),...changes,updatedAt:Math.max(Date.now(),(window.BlanktimePlanner.read().uiPrefs?.updatedAt||0)+1)};const state=window.BlanktimePlanner.read();state.uiPrefs={theme:value.theme,font:value.font,reduced:value.reduced,updatedAt:value.updatedAt};P.validate(state);window.BlanktimePlanner.replace(state);S.setItem(prefKey,JSON.stringify(value));apply();}
+  function apply(){syncAppearance();
     const p=preferences();window.BlanktimeThemes.apply(document,p.theme);document.documentElement.classList.toggle('reduce-motion',p.reduced);document.documentElement.classList.toggle('reading-large',p.font==='large');cacheAppearance(p);
     $('import-storage-note').textContent=window.BlanktimeCloudSession?.signedIn?'整理後的教材與進度會同步至雲端帳號；原始教材不上傳。':'訪客資料僅存於此瀏覽器；原始教材不上傳。';
   }
@@ -15,7 +17,7 @@
     const rows=Object.values(D.library().trash);$('trash-count').textContent=rows.length;const host=$('trash-list');host.replaceChildren();
     if(!rows.length)host.append(node('p','垃圾桶是空的。'));
     for(const doc of rows){const box=document.createElement('article');box.className='trash-item';box.append(node('h3',doc.title),node('p','刪除於 '+new Date(doc.deletedAt).toLocaleDateString('zh-TW')+'・剩餘 '+Math.max(0,Math.ceil((doc.purgeAt-Date.now())/C.DAY))+' 天'));
-      box.append(action('還原課程',()=>{try{D.lifecycle(doc.courseId,'restore');status('課程、進度與熟悉度已還原。');}catch(e){status(e.message);}}),action('立即永久刪除',async()=>{if(!await BlanktimeDialogs.ask('永久清除「'+doc.title+'」及其理解進度、熟悉度？此操作無法還原。'))return;try{D.lifecycle(doc.courseId,'purge');status('已永久清除；登入時會同步清除標記。');}catch(e){status(e.message);}}));host.append(box);
+      const actions=node('div','');actions.className='dialog-actions';box.append(actions);actions.append(action('還原課程',()=>{try{D.lifecycle(doc.courseId,'restore');status('課程、進度與熟悉度已還原。');}catch(e){status(e.message);}}),action('立即永久刪除',async()=>{if(!await BlanktimeDialogs.ask('永久清除「'+doc.title+'」及其理解進度、熟悉度？此操作無法還原。'))return;try{D.lifecycle(doc.courseId,'purge');status('已永久清除；登入時會同步清除標記。');}catch(e){status(e.message);}}));host.append(box);
     }
   }
   function syncInfo(){const cloud=window.BlanktimeCloudSession;$('settings-account').textContent=cloud?.signedIn?'登入帳號：'+cloud.email:'訪客模式';$('settings-sync-time').textContent='最後同步：'+(cloud?.lastSync?new Date(cloud.lastSync).toLocaleString('zh-TW'):'尚未同步');$('settings-cache').textContent='此帳號有 '+S.keys().length+' 個本機快取項目。訪客資料與各帳號分開保存；原始教材只在頁面記憶體預覽。';}
@@ -23,7 +25,7 @@
     D.expire();renderTrash();syncInfo();apply();
     for(const b of document.querySelectorAll('[data-setting]'))b.setAttribute('aria-selected',String(b.dataset.setting===tab));
     for(const panel of document.querySelectorAll('[data-settings-panel]'))panel.hidden=panel.dataset.settingsPanel!==tab;
-    const p=window.BlanktimePlanner.read().prefs;$('pref-day-start').value=P.time(p.dayStart);$('pref-day-end').value=P.time(p.dayEnd);$('pref-max').value=p.maxStudyMinutes;$('pref-theme').value=preferences().theme;$('pref-font').value=preferences().font;$('pref-reduced').checked=preferences().reduced;
+    const p=window.BlanktimePlanner.read().prefs;$('pref-day-start').value=P.time(p.dayStart);$('pref-day-end').value=P.time(p.dayEnd%1440);$('pref-max').value=p.maxStudyMinutes;$('pref-theme').value=preferences().theme;$('pref-font').value=preferences().font;$('pref-reduced').checked=preferences().reduced;$('pref-day-end-note').textContent=p.dayEnd>=1440?'結束於隔天凌晨':'當日結束';
     if(!$('settings-dialog').open)$('settings-dialog').showModal();
   }
   function snapshot(){
@@ -34,10 +36,11 @@
   }
   function snapshotKey(){const b=snapshot();delete b.createdAt;return window.BlanktimeValue.canonical(b);}
   for(const t of window.BlanktimeThemes.themes){const o=node('option',t.name+'（'+(t.scheme==='dark'?'深色':'淺色')+'）');o.value=t.id;$('pref-theme').append(o);}
-  $('pref-theme').onchange=()=>{try{S.setItem(prefKey,JSON.stringify({...preferences(),theme:$('pref-theme').value}));apply();status('外觀已保存。');}catch(e){status(e.message);}};
+  $('pref-theme').onchange=()=>{try{saveAppearance({theme:$('pref-theme').value});status('外觀已保存。');}catch(e){status(e.message);}};
+  for(const id of ['pref-font','pref-reduced'])$(id).onchange=()=>{try{saveAppearance({font:$('pref-font').value,reduced:$('pref-reduced').checked});status('閱讀偏好已保存並準備同步。');}catch(e){status(e.message);}};
   $('settings-open').onclick=()=>open();$('settings-close').onclick=()=>$('settings-dialog').close();
   document.querySelectorAll('[data-setting]').forEach(b=>b.onclick=()=>open(b.dataset.setting));
-  $('preferences-form').onsubmit=e=>{e.preventDefault();try{const prefs={dayStart:P.minutes($('pref-day-start').value),dayEnd:P.minutes($('pref-day-end').value),maxStudyMinutes:Number($('pref-max').value)};const check=P.blank();check.prefs=prefs;P.validate(check);window.BlanktimePlanner.setPreferences(prefs);$('plan-day-start').value=P.time(prefs.dayStart);$('plan-day-end').value=P.time(prefs.dayEnd);$('plan-max').value=prefs.maxStudyMinutes;S.setItem(prefKey,JSON.stringify({...preferences(),font:$('pref-font').value,reduced:$('pref-reduced').checked}));apply();status('已儲存偏好。');}catch(error){status(error.message);}};
+  $('preferences-form').onsubmit=e=>{e.preventDefault();try{const prefs={dayStart:P.minutes($('pref-day-start').value),dayEnd:P.dayEnd(P.minutes($('pref-day-start').value),$('pref-day-end').value),maxStudyMinutes:Number($('pref-max').value)};const check=P.blank();check.prefs=prefs;P.validate(check);window.BlanktimePlanner.setPreferences(prefs);$('plan-day-start').value=P.time(prefs.dayStart);$('plan-day-end').value=P.time(prefs.dayEnd%1440);$('plan-max').value=prefs.maxStudyMinutes;saveAppearance({font:$('pref-font').value,reduced:$('pref-reduced').checked});status('已儲存偏好。');}catch(error){status(error.message);}};
   $('settings-export').onclick=()=>{try{D.expire();const data=snapshot();B.validate(data,window.BlanktimeValidate);const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='blanktime-backup-v2.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);status('已匯出完整備份。請妥善保存私人教材。');}catch(e){status('備份失敗：'+e.message);}};
   $('settings-backup-file').onchange=()=>{restoreDraft=null;$('settings-restore-confirm').hidden=true;};
   $('settings-restore-check').onclick=async()=>{restoreDraft=null;$('settings-restore-confirm').hidden=true;try{const file=$('settings-backup-file').files[0];if(!file||file.size>25*1024*1024)throw Error('請選擇 25 MB 以下的備份 JSON');const backup=JSON.parse(await file.text());restoreBase=snapshotKey();restoreDraft=B.merge(snapshot(),backup,window.BlanktimeValidate);$('settings-backup-preview').textContent='可合併 '+Object.keys(backup.library.courses).length+' 門課程。既有進度保留，垃圾桶與永久清除狀態不會被舊備份取消；番茄鐘只合併紀錄。';$('settings-restore-confirm').hidden=false;}catch(e){status('未還原：'+e.message);}};
@@ -55,6 +58,8 @@
   $('settings-material-prompt').onclick=()=>{$('copy-prompt').click();status('教材整理指令已複製；若剪貼簿受限可到教材匯入區查看文字。');};
   $('settings-course-prompt').onclick=()=>{$('planner-prompt').click();status('課表整理指令已複製；若剪貼簿受限可到課表匯入視窗查看文字。');};
   window.addEventListener('blanktime:library-refresh',()=>{renderTrash();apply();});window.addEventListener('blanktime:sync-state',()=>{syncInfo();apply();});
-  window.addEventListener('blanktime:store-change',e=>{if(e.detail.key===prefKey){try{cacheAppearance(JSON.parse(e.detail.newValue||'{}'));}catch{}apply();}});
+  window.addEventListener('blanktime:store-change',e=>{if(e.detail.key==='blanktime:planner:v1'){syncAppearance();apply();}if(e.detail.key===prefKey){try{cacheAppearance(JSON.parse(e.detail.newValue||'{}'));}catch{}apply();}});
+  const endNote=()=>{$('pref-day-end-note').textContent=P.dayEnd(P.minutes($('pref-day-start').value),$('pref-day-end').value)>=1440?'結束於隔天凌晨':'當日結束';};$('pref-day-start').addEventListener('change',endNote);$('pref-day-end').addEventListener('change',endNote);
+  window.addEventListener('blanktime:planner-updated',apply);
   window.BlanktimeSettings={open,snapshot};D.expire();apply();renderTrash();
 })();

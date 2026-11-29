@@ -1,9 +1,22 @@
 """Local-only preview with external resources blocked for offline regression QA."""
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from pathlib import Path
+import io
 from functools import partial
 
 class OfflineHandler(SimpleHTTPRequestHandler):
+    def send_head(self):
+        path = Path(self.translate_path(self.path))
+        if path.is_dir(): path = path / 'index.html'
+        if path.is_file() and path.suffix == '.html':
+            body = path.read_bytes().replace(b'<head>', b'<head><script>window.BlanktimeOfflinePreview=true;</script>', 1)
+            self.send_response(200)
+            self.send_header('Content-type', 'text/html; charset=utf-8')
+            self.send_header('Content-Length', str(len(body)))
+            self.end_headers()
+            return io.BytesIO(body)
+        return super().send_head()
+
     def end_headers(self):
         self.send_header('Content-Security-Policy', "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; font-src 'none'; object-src 'self' blob:; frame-src 'self' blob:")
         super().end_headers()

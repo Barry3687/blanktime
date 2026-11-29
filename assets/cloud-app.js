@@ -98,10 +98,10 @@ return C.resolve(remote,item.payload,item.baseCourse);
           }
           if(item.kind==='schedule') {
             const base=item.baseState||window.BlanktimePlannerCore.blank();
-            if(remote){for(const kind of ['events','courses'])for(const row of item.payload[kind]){const before=base[kind].find(x=>x.id===row.id),cloud=remote[kind].find(x=>x.id===row.id);if(before&&cloud&&!window.BlanktimeValue.equal(before,row)&&!window.BlanktimeValue.equal(before,cloud)&&!window.BlanktimeValue.equal(row,cloud))throw Error('同一事項在兩台裝置都有修改，請先核對。');}}
+            if(remote){for(const kind of ['events','courses','studyCourses'])for(const row of item.payload[kind]||[]){const before=(base[kind]||[]).find(x=>x.id===row.id),cloud=(remote[kind]||[]).find(x=>x.id===row.id);if(before&&cloud&&!window.BlanktimeValue.equal(before,row)&&!window.BlanktimeValue.equal(before,cloud)&&!window.BlanktimeValue.equal(row,cloud))throw Error('同一事項在兩台裝置都有修改，請先核對。');}}
             const merged=window.BlanktimePlannerCore.merge(item.payload,remote);
             if(remote&&!window.BlanktimeValue.equal(remote.prefs,base.prefs)){if(!window.BlanktimeValue.equal(item.payload.prefs,base.prefs)&&!window.BlanktimeValue.equal(item.payload.prefs,remote.prefs))throw Error('讀書時段設定有衝突，請先核對。');merged.prefs=remote.prefs;}
-            merged.deadlines=window.BlanktimePlannerCore.mergeDeadlines(item.payload,remote,base);for(const key of ['academicMarks','calendarPrefs']){const value=window.BlanktimePlannerCore.mergeSetting(item.payload,remote,key,base);if(value!==undefined)merged[key]=value;}return merged;
+            merged.deadlines=window.BlanktimePlannerCore.mergeDeadlines(item.payload,remote,base);for(const key of ['academicMarks','calendarPrefs','uiPrefs']){const value=window.BlanktimePlannerCore.mergeSetting(item.payload,remote,key,base);if(value!==undefined)merged[key]=value;}return merged;
           }
           return item.payload;
         });

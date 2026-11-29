@@ -33,7 +33,7 @@
     }
     if(backup.format==='blanktime.backup/v2'){
       out.schedule=P.merge(backup.schedule,out.schedule||P.blank());out.timerRecords=records([...(out.timerRecords||[]),...backup.timerRecords]);
-      out.preferences=copy(backup.preferences||out.preferences||{font:'standard',reduced:false});
+      out.preferences=copy(backup.preferences||out.preferences||{font:'standard',reduced:false});if(out.schedule.uiPrefs)out.preferences={...out.preferences,...out.schedule.uiPrefs};
     }
     return out;
   }

@@ -42,7 +42,7 @@
   $('package-confirm').onclick = () => {
     if (!pending) return;
     try {
-      data.importPackage(pending); data.select(pending.courseId);
+      data.importPackage(pending,$('material-target').value); data.select(pending.courseId);
       $('package-text').value='';$('package-file').value='';invalidate(); refreshCourses(); reloadLearning(); $('material-import-dialog').close();
       status('教材已匯入。可以開始學習，讀書計畫也會顯示章節。');
     } catch (e) { $('package-preview').textContent = '未完成匯入：' + e.message + '。原教材仍保留。'; }

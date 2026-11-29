@@ -14,7 +14,7 @@
     if (!Object.hasOwn(library().courses, id)) throw Error('找不到課程');
     store.setItem(ACTIVE, id);
   }
-  function importPackage(pkg) {
+  function importPackage(pkg, targetId='') {
     window.BlanktimeValidate(pkg);
     const next = library(), previous = next.courses[pkg.courseId];
     if(next.removed[pkg.courseId])throw Error('這個課程 ID 已永久清除，請以新的 courseId 建立課程');
@@ -26,7 +26,7 @@
     // One library write commits the validated package; progress has a separate key.
     next.courses = { ...next.courses, [pkg.courseId]: pkg };
     if(next.states[pkg.courseId])next.states[pkg.courseId].package=pkg;
-    store.setItem(KEY, JSON.stringify(next));
+    if(targetId){const schedule=window.BlanktimePlanner.read(),bound=window.BlanktimeLearningCore.bindMaterial(schedule,library().courses,targetId,pkg.courseId);store.batch([[KEY,JSON.stringify(next)],['blanktime:planner:v1',JSON.stringify(bound)]]);}else store.setItem(KEY, JSON.stringify(next));
     try { store.setItem(ACTIVE, pkg.courseId); } catch {}
     return pkg;
   }

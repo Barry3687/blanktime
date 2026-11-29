@@ -1,0 +1,8 @@
+(function(s){'use strict';const cities={tokyo:{name:'東京',latitude:35.6762,longitude:139.6503},newyork:{name:'紐約',latitude:40.7128,longitude:-74.0060},seoul:{name:'首爾',latitude:37.5665,longitude:126.9780}};
+ const weather=code=>Number.isInteger(code)&&code>=51?'rain':'sunny';
+ const allowed=()=>{try{return navigator.onLine!==false&&!s.BlanktimeOfflinePreview&&!s.parent.BlanktimeOfflinePreview;}catch{return false;}};
+ const api={cities,weather,allowed};if(typeof module!=='undefined'){module.exports=api;return;}s.BlanktimeWeather=api;
+ const key='blanktime:weather-cache:v1',pending=new Map();let cache={};try{cache=JSON.parse(localStorage.getItem(key)||'{}');}catch{}
+ api.cached=city=>{const v=cache[city];return v&&Number.isInteger(v.code)&&Number.isFinite(v.at)&&v.at<=Date.now()&&Date.now()-v.at<1800000?v:null;};
+ api.get=async city=>{if(!cities[city]||!allowed())return null;if(api.cached(city))return api.cached(city);if(pending.has(city))return pending.get(city);const c=cities[city];const job=(async()=>{try{const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${c.latitude}&longitude=${c.longitude}&current=weather_code&timezone=auto`,{signal:AbortSignal.timeout(8000),credentials:'omit',referrerPolicy:'no-referrer'});if(!r.ok)return null;const data=await r.json(),code=data.current?.weather_code;if(!Number.isInteger(code)||code<0||code>99)return null;const value={at:Date.now(),code};cache[city]=value;try{localStorage.setItem(key,JSON.stringify(cache));}catch{}return value;}catch{return null;}})().finally(()=>pending.delete(city));pending.set(city,job);return job;};
+})(typeof window==='undefined'?globalThis:window);
