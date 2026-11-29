@@ -1,6 +1,7 @@
 (function(scope){
   'use strict';
   const P=scope.BlanktimePlannerCore||(typeof module!=='undefined'?require('./planner-core.js'):null);
+  function formalTitle(pkg,schedule){return [...(schedule.courses||[]),...(schedule.studyCourses||[])].find(c=>c.linkedCourseId===pkg.courseId&&c.title?.trim())?.title||pkg.title;}
   function summary(pkg,completed=[],mastery={},schedule={},now=Date.now()){
     const ids=new Set(pkg.lessons.flatMap(l=>l.concepts.map(c=>c.id)));
     const done=new Set(completed.filter(id=>ids.has(id)));
@@ -8,7 +9,7 @@
     const deadline=P.courseDeadline(schedule,pkg.courseId),at=deadline.at;
     const diff=at?new Date(at).getTime()-now:null;
     const countdown=diff===null?'':diff<0?'期限已過':diff<3600000?'不到 1 小時':diff<86400000?'剩餘 '+Math.ceil(diff/3600000)+' 小時':'剩餘 '+Math.ceil(diff/86400000)+' 天';
-    return {courseId:pkg.courseId,title:pkg.title,revision:pkg.revision,total:ids.size,done:done.size,pending:ids.size-done.size,chapters,at,deadlineTitle:deadline.title,deadlineEventId:deadline.event?.id||null,warning:diff!==null&&diff<=3*86400000,countdown,classes:(schedule.courses||[]).filter(c=>c.linkedCourseId===pkg.courseId).map(c=>({code:c.code||'',professor:c.professor||'',room:c.room||'',weekday:c.weekday,start:c.start,end:c.end}))};
+    return {courseId:pkg.courseId,title:formalTitle(pkg,schedule),materialTitle:pkg.title,revision:pkg.revision,total:ids.size,done:done.size,pending:ids.size-done.size,chapters,at,deadlineTitle:deadline.title,deadlineEventId:deadline.event?.id||null,warning:diff!==null&&diff<=3*86400000,countdown,classes:(schedule.courses||[]).filter(c=>c.linkedCourseId===pkg.courseId).map(c=>({code:c.code||'',professor:c.professor||'',room:c.room||'',weekday:c.weekday,start:c.start,end:c.end}))};
   }
   function next(pkg,completed=[],last=''){
     const all=pkg.lessons.flatMap(l=>l.concepts.map(c=>({chapterId:l.id,conceptId:c.id})));
@@ -21,7 +22,7 @@
     const tasks=[],deadline=P.courseDeadline(schedule,pkg.courseId).at;
     for(const chapter of pkg.study){const lesson=pkg.lessons.find(l=>l.id===chapter.chapterId),grade=mastery[lesson.id]||chapter.mastery,chapterIndex=pkg.lessons.indexOf(lesson)+1;
       for(const task of chapter.tasks){if(completed.includes(task.conceptId))continue;const index=lesson.concepts.findIndex(c=>c.id===task.conceptId),concept=lesson.concepts[index];
-        tasks.push({id:pkg.courseId+':'+task.conceptId,title:pkg.title+'・第'+chapterIndex+'章・第'+(index+1)+'課 '+concept.title,courseId:pkg.courseId,conceptId:concept.id,chapterId:lesson.id,mastery:grade||null,minutes:['F','C'].includes(grade)?60:task.minutes,deadline,importance:({F:85,C:75,B:60,A:40,'A+':25})[grade]||65,prerequisites:task.prerequisiteIds.filter(id=>!completed.includes(id)).map(id=>pkg.courseId+':'+id)});
+        tasks.push({id:pkg.courseId+':'+task.conceptId,title:formalTitle(pkg,schedule)+'・第'+chapterIndex+'章・第'+(index+1)+'課 '+concept.title,courseId:pkg.courseId,conceptId:concept.id,chapterId:lesson.id,mastery:grade||null,minutes:['F','C'].includes(grade)?60:task.minutes,deadline,importance:({F:85,C:75,B:60,A:40,'A+':25})[grade]||65,prerequisites:task.prerequisiteIds.filter(id=>!completed.includes(id)).map(id=>pkg.courseId+':'+id)});
       }}return tasks;
   }
   function catalog(schedule={},packages={}){
@@ -30,11 +31,11 @@
     const add=(c,manual=false)=>{const k=key(c),id=c.linkedCourseId|| (manual?c.id:'timetable:'+hash(k));let row=groups.get(k);if(!row){row={courseId:id,title:c.title.trim(),classes:[],slotIds:[],manualIds:[],aliases:[id],material:packages[id]||null};groups.set(k,row);}row[manual?'manualIds':'slotIds'].push(c.id);row.classes.push({...c,code:P.normalizeCourseCode(c.code||'')});if(!row.aliases.includes(c.id)&&manual)row.aliases.push(c.id);};
     for(const c of schedule.courses||[])add(c);for(const c of schedule.studyCourses||[])add(c,true);
     // A manually added linked course and fixed slots are represented by one card.
-    const rows=[...groups.values()];for(const [id,pkg] of Object.entries(packages)){let row=rows.find(r=>r.courseId===id);if(!row){row={courseId:id,title:pkg.title,classes:[],slotIds:[],manualIds:[],aliases:[id],material:pkg};rows.push(row);}row.material=pkg;row.title=pkg.title;}
-    const unified=new Map();for(const row of rows){const old=unified.get(row.courseId);if(!old){unified.set(row.courseId,row);continue;}for(const key of ['classes','slotIds','manualIds','aliases'])old[key]=[...new Set([...old[key],...row[key]])];if(row.material){old.material=row.material;old.title=row.material.title;}}return [...unified.values()];
+    const rows=[...groups.values()];for(const [id,pkg] of Object.entries(packages)){let row=rows.find(r=>r.courseId===id);if(!row){row={courseId:id,title:pkg.title,classes:[],slotIds:[],manualIds:[],aliases:[id],material:pkg};rows.push(row);}row.material=pkg;row.materialTitle=pkg.title;}
+    const unified=new Map();for(const row of rows){const old=unified.get(row.courseId);if(!old){unified.set(row.courseId,row);continue;}for(const key of ['classes','slotIds','manualIds','aliases'])old[key]=[...new Set([...old[key],...row[key]])];if(row.material){old.material=row.material;old.materialTitle=row.material.title;}}return [...unified.values()];
   }
   function catalogSummary(row,completed,mastery,schedule,now=Date.now()){
-    if(row.material)return {...row,...summary(row.material,completed,mastery,schedule,now),material:true,classes:row.classes};
+    if(row.material)return {...row,...summary(row.material,completed,mastery,schedule,now),material:true,title:row.title,classes:row.classes};
     const deadline=P.courseDeadline(schedule,row.courseId),diff=deadline.at?Date.parse(deadline.at)-now:null;
     return {...row,revision:null,total:0,done:0,pending:0,chapters:[],at:deadline.at,deadlineTitle:deadline.title,deadlineEventId:deadline.event?.id||null,warning:diff!==null&&diff<=259200000,countdown:diff===null?'':diff<0?'期限已過':'剩餘 '+Math.ceil(diff/86400000)+' 天'};
   }

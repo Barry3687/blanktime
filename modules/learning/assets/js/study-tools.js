@@ -1,8 +1,13 @@
 (function(scope){
   'use strict';
-  function reviewPrompt(lesson,concept,choice,draft){
+  // Only emphasis and explicit line breaks are interpreted. HTML remains plain text.
+  function inline(host,value){const doc=host.ownerDocument||document,text=String(value??'');let from=0;for(const m of text.matchAll(/\*\*([^]*?)\*\*|\n/g)){if(m.index>from)host.append(doc.createTextNode(text.slice(from,m.index)));if(m[0]==='\n')host.append(doc.createElement('br'));else{const strong=doc.createElement('strong');strong.append(doc.createTextNode(m[1]));host.append(strong);}from=m.index+m[0].length;}if(from<text.length)host.append(doc.createTextNode(text.slice(from)));return host;}
+  function blockText(b){if(b.type==='table')return [b.headers.join(' | '),...b.rows.map(r=>r.join(' | '))].join('\n');if(b.type==='list')return b.items.join('\n');if(b.type==='box')return [b.title,b.text,b.formula,...(b.items||b.lines||[])].filter(Boolean).join('\n');return b.text||[b.alt,b.caption].filter(Boolean).join(' · ');}
+  function reviewPrompt(lesson,concept,choice,draft,mode='review',practice=false){
     const sources=lesson.sources.filter(s=>concept.sources.includes(s.id)).map(s=>[s.title,s.section,s.pages&&'頁碼 '+s.pages,s.pdfPages&&'PDF 第 '+s.pdfPages+' 頁'].filter(Boolean).join('・'));
-    return ['請以繁體中文依教材核對我的解題步驟，先指出正確處與第一個錯誤，再給修正理由，不要只給答案。','觀念：'+concept.title,'學習目標：'+(concept.goal||''),'題目：'+concept.quiz.prompt,...concept.quiz.options.map((x,i)=>String.fromCharCode(65+i)+'. '+x),'我的答案：'+(choice===null||choice===undefined?'尚未選擇':String.fromCharCode(65+choice)+'. '+concept.quiz.options[choice]),'我的步驟與算式：\n'+(draft||'尚未填寫'),'教材依據：',...concept.sections.filter(s=>s.blocks.some(b=>b.type==='formula')).flatMap(s=>s.blocks.filter(b=>b.text).map(b=>b.text)),'來源：',...sources,'若教材不足以判斷，請清楚說明缺少的資訊。'].join('\n\n');
+    const requests={review:'以7分制核對，各項1分：①選擇題正確性 ②題意與適用條件 ③公式來源與符號 ④獨立列式與推導邏輯 ⑤代入、運算與單位 ⑥結論與自我檢查 ⑦考場最精簡寫法。選項答對與獨立推導完整性分開評估，不能因選對就判定精熟。先指出正確處與第一個錯誤，再補必要步驟。',help:'這步還不懂，請找出我缺少的中間觀念，用白話與一個小例子補教，一次只問一件事，暫時不要直接丟完整答案。',variation:'請出一道同觀念、適度變化的題目或無選項短題，限定本課先備，先不要公布答案，等我回答再批改。',exam:'請根據本課做考前精簡複習：題型辨識、適用條件、關鍵公式、最短列式與常見陷阱，不引入未學概念。'};
+    return ['請用繁體中文，依教授筆記／投影片 ＞ 歷屆考古題 ＞ 原文書的優先順序核對；教材不足時明說缺口，不假裝已批改。',requests[mode]||requests.review,'觀念：'+concept.title,concept.takeaway||concept.goal||'','本課內容：',...concept.sections.flatMap(s=>[s.title,...s.blocks.map(blockText)]),'題目：'+(practice?concept.practice.prompt:concept.quiz.prompt),...concept.quiz.options.map((x,i)=>String.fromCharCode(65+i)+'. '+x),'我的答案：'+(practice?'無選項短題（見推導）':choice===null||choice===undefined?'尚未選擇':String.fromCharCode(65+choice)+'. '+concept.quiz.options[choice]),'我的步驟與算式：\n'+(draft||'尚未填寫'),'來源：'+(concept.sourceSummary||''),...sources].filter(Boolean).join('\n\n');
   }
-  const api={reviewPrompt};scope.BlanktimeStudyTools=api;if(typeof module!=='undefined')module.exports=api;
+  function hasMath(text){if(/\\[([]/.test(text))return true;let start=-1;for(let i=0;i<text.length;i++){if(text[i]==='\n'){start=-1;continue;}if(text[i]!=='$')continue;let slash=0;for(let j=i-1;j>=0&&text[j]==='\\';j--)slash++;if(slash%2)continue;if(start>=0&&i>start+1)return true;start=start<0?i:-1;}return false;}
+  const api={inline,blockText,reviewPrompt,hasMath};scope.BlanktimeStudyTools=api;if(typeof module!=='undefined')module.exports=api;
 })(typeof window==='undefined'?globalThis:window);

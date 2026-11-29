@@ -21,7 +21,7 @@
   function repository(){return connection.repository;}
   function notifyChanges(){window.dispatchEvent(new Event('blanktime:library-refresh'));}
   function framesReload(identityChanged=false){
-    if(identityChanged)$('pomodoro-frame').src='modules/pomodoro/index.html?v=workspace-refine1';
+    if(identityChanged){const frame=$('pomodoro-frame'),src=frame.getAttribute?.('src')||frame.src;if(src)frame.src=src;}
     if(identityChanged){window.LectureWorkspace?.resetMaterials?.();window.BlanktimeLearningUI?.home();}
     notifyChanges();
   }
@@ -134,15 +134,39 @@ return C.resolve(remote,item.payload,item.baseCourse);
       if(mastery){const current=JSON.parse(newValue||'{}'),base=JSON.parse(oldValue||'{}'),patch={};for(const [id,v] of Object.entries(current))if(base[id]!==v)patch[id]=v;const prior=pending['mastery:'+mastery[1]];queue('mastery',mastery[1],current,{patch:{...(prior?.patch||{}),...patch},base:prior?.base||base});}
     }catch(e){note('本機內容已保留，尚未同步：'+e.message);}
   });
-  async function activate(session){
-    const token=++epoch;identityResolved=false;ready=false;user=null;pending={};flushing=false;pulling=false;timerBusy=0;
-    store.setOwner(null);framesReload(true);
+  let activation=0,resyncing=null;
+  function backgroundSync(){
+    if(resyncing)return resyncing;
+    const work=pull().then(flush);resyncing=work;const clear=()=>{if(resyncing===work)resyncing=null;};work.then(clear,clear);return work;
+  }
+  let activationWork=null,activationOwner=null;
+  function activate(session){
+    const owner=session?.user?.id||null;
+    if(activationWork&&activationOwner===owner)return activationWork;
+    activationOwner=owner;const work=resolveIdentity(session);activationWork=work;
+    const clear=()=>{if(activationWork===work){activationWork=null;activationOwner=null;}};work.then(clear,clear);return work;
+  }
+  async function resolveIdentity(session){
+    const serial=++activation,prevOwner=store.owner;
+    // Supabase replays SIGNED_IN on tab focus; this is not an identity change.
+    if(user?.id&&session?.user?.id===user.id&&prevOwner===user.id){if(session.user.email){user={...user,email:session.user.email};$('account-name').textContent=user.email;}await backgroundSync();return;}
+    let nextUser=null;
+    if(session){
+      const verified=await connection.client.auth.getUser();if(serial!==activation)return;
+      if(!verified.error&&verified.data?.user)nextUser=verified.data.user;
+    }
+    if(serial!==activation)return;
+    const nextOwner=nextUser?.id||null;
+    if(identityResolved&&prevOwner===nextOwner){if(nextUser)await backgroundSync();return;}
+    const token=++epoch;identityResolved=false;ready=false;user=nextUser;pending={};flushing=false;pulling=false;timerBusy=0;resyncing=null;
     repository().documents.clear();
-    if(!session){identityResolved=true;store.setOwner(null);$('account-name').textContent='尚未登入';$('account-logout').hidden=true;$('account-migrate').hidden=true;note('訪客模式・僅存於此瀏覽器');framesReload();return;}
-    note('正在確認帳號');
-    const verified=await connection.client.auth.getUser();if(token!==epoch)return;
-    if(verified.error||!verified.data.user){identityResolved=true;note('登入已失效，請重新登入');return;}
-    user=verified.data.user;store.setOwner(user.id);identityResolved=true;framesReload(true);
+    if(prevOwner!==nextOwner)store.setOwner(nextOwner);
+    identityResolved=true;
+    if(!nextUser){
+      $('account-name').textContent='尚未登入';$('account-logout').hidden=true;$('account-migrate').hidden=true;
+      if(prevOwner!==nextOwner)framesReload(true);
+      note(session?'登入已失效，請重新登入':'訪客模式・僅存於此瀏覽器');return;
+    }
     connection.repository=new api.Repository({owner:user.id,uuid:()=>crypto.randomUUID(),rpc:async(name,args)=>{
       if(token!==epoch)throw Error('帳號已切換');
       const result=await connection.client.rpc(name,args);
@@ -150,13 +174,9 @@ return C.resolve(remote,item.payload,item.baseCourse);
       if(result.error)throw result.error;return result.data;
     }});
     $('account-name').textContent=user.email||'已登入';$('account-logout').hidden=false;$('account-migrate').hidden=false;
-    try {pending=JSON.parse(store.getItem(pendingKey)||'{}');const rows=await repository().pull();if(token!==epoch)return;ready=true;applyRows(rows);framesReload();await flush();note(Object.keys(pending).length?'有變更待同步':'已同步');}
-    catch(e){
-      if(token!==epoch)return;
-      // Identity is verified, so keep account-scoped offline work queued even
-      // when the initial document fetch fails. Later pulls can safely retry.
-      ready=true;note('雲端連線未完成，本機變更會保留待同步：'+e.message);framesReload();
-    }
+    if(prevOwner!==nextOwner)framesReload(true);
+    try {pending=JSON.parse(store.getItem(pendingKey)||'{}');const rows=await repository().pull();if(token!==epoch)return;ready=true;applyRows(rows);notifyChanges();await flush();note(Object.keys(pending).length?'有變更待同步':'已同步');}
+    catch(e){if(token!==epoch)return;ready=true;note('雲端連線未完成，本機變更會保留待同步：'+e.message);notifyChanges();}
   }
   window.BlanktimeCloudSession={
     get resolved(){return identityResolved;},get signedIn(){return !!user;},get ready(){return ready;},get email(){return user?.email||null;},get lastSync(){return lastSync;},async retry(){if(!navigator.onLine){note('離線・本機資料保留，請恢復連線後再試');return false;}note('同步中…');if(await pull()===false)return false;return await flush();},
@@ -224,14 +244,14 @@ return C.resolve(remote,item.payload,item.baseCourse);
       $('account-login').disabled=!providerReady;$('account-login').textContent=providerReady?'使用 Google 登入':'Google 登入設定中';
       const {data,error}=await connection.client.auth.getSession();if(error)throw error;
       await activate(data.session);
-      connection.client.auth.onAuthStateChange((event,session)=>{if(event!=='INITIAL_SESSION'&&event!=='TOKEN_REFRESHED')setTimeout(()=>activate(session).catch(e=>note(e.message)),0);});
+      connection.client.auth.onAuthStateChange((event,session)=>{if(event==='INITIAL_SESSION'||event==='TOKEN_REFRESHED')return;setTimeout(()=>{if(event!=='SIGNED_OUT'&&user&&session?.user?.id===user.id&&ready&&(!activationWork||activationOwner===user.id)){if(session.user.email){user={...user,email:session.user.email};$('account-name').textContent=user.email;}void backgroundSync().catch(e=>note(e.message));}else void activate(event==='SIGNED_OUT'?null:session).catch(e=>note(e.message));},0);});
       if(!providerReady)$('account-setup-note').textContent='私人資料庫已連接，Google 授權設定尚未完成。現在仍可用訪客模式。';
       if(callbackError)note(callbackNote);
     }catch(e){note(callbackError?callbackNote:'同步未啟用：'+e.message);}
   }
-  window.addEventListener('online',()=>{void pull().then(flush);});
+  window.addEventListener('online',()=>{void backgroundSync();});
   window.addEventListener('offline',()=>note('離線・課程可閱讀，共享計時暫時無法操作'));
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void pull().then(flush);});
-  setInterval(()=>{if(!document.hidden)void pull().then(flush);},5000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void backgroundSync();});
+  setInterval(()=>{if(!document.hidden)void backgroundSync();},5000);
   void start();
 })();

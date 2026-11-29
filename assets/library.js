@@ -58,8 +58,8 @@
     for (const pkg of courses) {
       const completed = data.progress(pkg.courseId), mastery = JSON.parse(store.getItem(masteryKey(pkg.courseId)) || '{}');
       const section = document.createElement('section'); section.className = 'bt-course-plan';section.dataset.courseId=pkg.courseId;
-      section.append(text('h3', pkg.title));
-      const dl=document.createElement('label');dl.textContent='這門課的考試／複習期限';const input=document.createElement('input');input.type='datetime-local';input.dataset.deadlineCourse=pkg.courseId;input.setAttribute('aria-label',pkg.title+'考試期限');
+      const formal=window.BlanktimeLearningCore.summary(pkg,completed,mastery,JSON.parse(store.getItem('blanktime:planner:v1')||'{}')).title;section.append(text('h3', formal));
+      const dl=document.createElement('label');dl.textContent='這門課的考試／複習期限';const input=document.createElement('input');input.type='datetime-local';input.dataset.deadlineCourse=pkg.courseId;input.setAttribute('aria-label',formal+'考試期限');
       const at=JSON.parse(store.getItem('blanktime:planner:v1')||'{}').deadlines?.[pkg.courseId]?.at;
       if(at){const d=new Date(at);input.value=window.BlanktimePlannerCore.dateKey(d)+'T'+window.BlanktimePlannerCore.time(d.getHours()*60+d.getMinutes());}
       input.onchange=()=>{window.BlanktimePlanner.setDeadline(pkg.courseId,input.value?new Date(input.value).toISOString():null);renderStudy();};dl.append(input);section.append(dl);
@@ -91,12 +91,13 @@
     host.append(text('p', '讀書進度與章節熟悉度分開記錄，答對一題不會自動升級。可在上方預覽一週規則排程，確認後加入每日安排。'));
   }
   $('copy-prompt').onclick = async () => {
-    const prompt = '請使用留白日程教材教練 Skill，依我提供的教材製作繁體中文逐觀念教學。每個觀念提供來源頁碼、白話解釋、公式與推導、考試精簡寫法及一道四選一驗證題，輸出 blanktime.study-package/v1 JSON。格式與 Skill：' + new URL('skills/blanktime-study-coach/SKILL.md',location.href).href + '；格式範例：' + new URL('skills/blanktime-study-coach/examples/minimal-package.json',location.href).href + '。先確認教材範圍與無法辨識的部分。只有看圖明顯比純文字清楚的電路、場線／高斯面、幾何、複數平面、波形、機率分布或流程結構，才主動加入靜態黑底白線 SVG：type=diagram、kind=svg，附非空 svg、alt、caption，單張最多40960 UTF-8 bytes，正數寬高 viewBox。黑底#0D0E12或透明底，主線#F4F4F6、輔助#8C92A4，文字留足間距不重疊；純定義與計算不硬加圖。只用Skill格式列出的幾何／文字白名單，禁止script、foreignObject、style、事件屬性、外連與圖片；只有marker-start/mid/end可用url(#localId)參照同張defs箭頭。先有課程再放教材，可在匯入時指定目標課程，自動綁定課表並遷移既有考試作業與期限。';
+    const prompt = '請依《考古題導向的漸進式精熟教學法》整理我的教材，教授筆記／投影片 ＞ 歷屆考古題 ＞ 原文書。從零開始、一次只教一個核心觀念，主動減壓；title 保持乾淨課名。輸出 blanktime.study-package/v1 JSON。每課清楚goal副標與先備，依五步節奏：①直覺理解 → ②必要的黑底白線SVG → ③核心原理與table對照／list類比 → ④公式來源、符號單位與適用／不適用條件 → ⑤帶數字短例題與box(variant:shortcut)考場速解法；box另有key核心框與note提醒，內容使用text/formula/items，table至少一欄一列、可附caption，來源頁碼集中lesson.sources與concept.sources，禁止捏造考古題 → 一道四選一變化題（以7分制分開核對選項正確與獨立推導，含solution、examShortcut與四選項explanations，可選practice無選項短題含referenceSteps）→ nextPreview。sections保留教學順序，僅collapsible:true收合。文字可用**粗體**與換行，所有數學符號用$...$或LaTeX。禁止來源與編寫狀態審計段、每段重複origin、空泛模板和教材指定的基礎知識佔位句。看圖更清楚才加安全黑底白線SVG（diagram kind:svg，svg/alt/caption、正數viewBox、≤40960 UTF-8 bytes）：#0D0E12黑底、#F4F4F6主線、#8C92A4輔助、#58A6FF方向，必要時低飽和結構色塊與清楚標籤；禁止script、foreignObject、事件、style、外連，僅同圖defs marker可url(#id)。先有課程再放教材，指定目標課程保留正式課名與既有期限。Skill與完整安全規則：'+new URL('skills/blanktime-study-coach/SKILL.md',location.href).href+'；完整新範例：'+new URL('skills/blanktime-study-coach/examples/chalkboard-package.json',location.href).href;
+
     try { await navigator.clipboard.writeText(prompt); $('prompt-status').textContent = '已複製，貼到 ChatGPT／Gemini 並附上教材即可。'; }
     catch { $('prompt-status').textContent = prompt; }
   };
   window.addEventListener('storage', e => { if(e.key?.startsWith('blanktime:learning:progress:')) renderStudy(); });
-  window.addEventListener('blanktime:course-selected',()=>{refreshCourses();status('目前課程：'+(data.active()?.title||''));});
+  window.addEventListener('blanktime:course-selected',()=>{refreshCourses();status('目前課程：'+(window.BlanktimeLearningUI?.catalog().find(r=>r.courseId===data.activeId())?.title||data.active()?.title||''));});
   window.addEventListener('blanktime:planner-updated',renderStudy);
   window.addEventListener('blanktime:study', () => { try {renderStudy();} catch(e){status(e.message);} });
   window.addEventListener('blanktime:library-refresh', () => { try { refreshCourses(); } catch(e) { status(e.message); } });

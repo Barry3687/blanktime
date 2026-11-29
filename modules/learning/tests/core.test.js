@@ -53,3 +53,7 @@ blocked.complete("ch99-c01"); assert.equal(blocked.available, false);
 assert.deepEqual(blocked.completed, ["ch99-c01"]);
 console.log("PASS: schema, numeric edge cases, Bode, vector projection, progress persistence and blocked storage");
 
+
+const microPackage=JSON.parse(fs.readFileSync(__dirname+'/../../../skills/blanktime-study-coach/examples/chalkboard-package.json','utf8')),microLesson=microPackage.lessons[0];core.validateLesson(microLesson,microLesson);
+for(const block of [{type:'table',headers:['a'],rows:[]},{type:'table',headers:['a'],rows:[['a','b']]},{type:'box',variant:'bad',text:'x'},{type:'box',variant:'key'},{type:'list',items:[]}]){const bad=structuredClone(microLesson);bad.concepts[0].sections[0].blocks=[block];assert.throws(()=>core.validateLesson(bad,bad));}
+console.log('PASS: new table/list/box variants and caption schema, optional origins, unchanged legacy lesson fixture.');

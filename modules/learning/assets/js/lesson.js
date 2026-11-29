@@ -55,8 +55,13 @@ function refreshProgress() {
   });
   if(!nav.children.length)nav.append(element("p","本章觀念已全部理解 ✓"));
 }
+function rich(tag,text,className){return BlanktimeStudyTools.inline(element(tag,undefined,className),text);}
 function renderBlock(block, host) {
-  if (block.type === "text") host.append(element("p", block.text));
+  if(block.collapsible===true){const panel=element('details',undefined,'optional-block');panel.append(rich('summary',typeof block.title==='string'&&block.title.trim()?block.title:'選修補充'));renderBlock({...block,collapsible:false},panel);panel.addEventListener('toggle',()=>{if(panel.open)renderMath(panel);});host.append(panel);return;}
+  if (block.type === "text") host.append(rich("p", block.text));
+  if(block.type==='list'){const list=element(block.ordered?'ol':'ul');for(const item of block.items){const li=element('li'),keyword=item.match(/^([^：:\n]{1,32})[：:]/);if(keyword&&!item.startsWith('**')){li.append(rich('strong',keyword[0]));BlanktimeStudyTools.inline(li,item.slice(keyword[0].length));}else BlanktimeStudyTools.inline(li,item);list.append(li);}host.append(list);}
+  if(block.type==='table'){const wrap=element('div',undefined,'table-scroll lesson-table-wrap'),table=element('table'),head=element('thead'),row=element('tr');if(block.caption)table.append(rich('caption',block.caption));wrap.tabIndex=0;wrap.setAttribute('role','region');wrap.setAttribute('aria-label','教材對照表（可橫向捲動）');for(const text of block.headers){const cell=rich('th',text);cell.scope='col';row.append(cell);}head.append(row);const body=element('tbody');for(const values of block.rows){const line=element('tr');for(const value of values)line.append(rich('td',value));body.append(line);}table.append(head,body);wrap.append(table);host.append(wrap);}
+  if(block.type==='box'){const variant=block.variant||'key',box=element('aside',undefined,'lesson-key-box lesson-box--'+variant);if(block.title)box.append(rich('h3',block.title));if(block.text)box.append(rich('p',block.text));if(block.formula)renderBlock({type:'formula',text:block.formula},box);if(block.items)renderBlock({type:'list',items:block.items},box);for(const line of block.lines||[])box.append(rich('p',line));host.append(box);}
   if (block.type === "formula") host.append(element("div", `\\[${block.text}\\]`, "formula"));
   if (block.type === "image" || block.type === "diagram") {
     const figure = element("figure", undefined, "lesson-figure");
@@ -70,21 +75,23 @@ function renderBlock(block, host) {
       try { figure.append(LectureFigures.render(block)); }
       catch (error) { figure.append(element("p", `圖表待修正：${error.message}`)); }
     }
-    figure.append(element("figcaption", block.caption || block.alt || "依本觀念資料繪製"));
+    figure.append(rich("figcaption", block.caption || block.alt || "依本觀念資料繪製"));
     if (block.type === "diagram" && block.kind !== "svg") figure.append(element("p", "小螢幕可在圖表內橫向捲動。", "fine-print"));
     host.append(figure);
   }
 }
-function addReview(concept,host) {
-  const panel=element('details',undefined,'review-panel'),summary=element('summary','展開：複製去問 ChatGPT／Gemini');summary.setAttribute('aria-expanded','false');panel.append(summary);
-  panel.addEventListener('toggle',()=>{summary.textContent=(panel.open?'收合':'展開')+'：複製去問 ChatGPT／Gemini';summary.setAttribute('aria-expanded',String(panel.open));});
-  const key='blanktime:review-draft:'+BlanktimeData.activeId()+':'+concept.id,store=window.BlanktimeStore||localStorage;
-  const input=element('textarea');input.id='derivation';input.rows=6;input.maxLength=12000;input.placeholder='寫下你的想法、解題步驟與 LaTeX 算式…';
-  try{input.value=drafts.get(concept.id)??store.getItem(key)??'';}catch{input.value=drafts.get(concept.id)||'';}
-  const label=element('label','我的解題步驟與算式草稿');label.htmlFor=input.id;
-  const result=element('p');result.setAttribute('role','status');input.addEventListener('input',()=>{drafts.set(concept.id,input.value);try{store.setItem(key,input.value);}catch{result.textContent='本機空間不足，請先複製草稿保存。';}});
-  const copy=button('一鍵複製題目、答案與步驟',async()=>{const text=BlanktimeStudyTools.reviewPrompt(lesson,concept,quizStates.get(concept.id)?.choice,input.value);try{await navigator.clipboard.writeText(text);result.textContent='已複製，請貼到 ChatGPT／Gemini 對話。網站不會替你傳送內容。';}catch{const fallback=element('textarea');fallback.readOnly=true;fallback.value=text;fallback.rows=10;panel.append(fallback);result.textContent='剪貼簿受限，請從下方文字框手動複製。';}});
-  panel.append(element('p','草稿保存在這個帳號的本機快取。複製內容包含本題、選項、你的答案、步驟、相關公式及來源頁碼。'),label,input,copy,result);host.append(panel);
+function draftInput(concept,practice=false){
+  const key='blanktime:review-draft:'+(currentCourseId||BlanktimeData.activeId())+':'+concept.id+(practice?':practice':''),store=window.BlanktimeStore||localStorage,input=element('textarea'),cacheId=concept.id+(practice?':practice':'');
+  input.id=practice?'practice-derivation':'derivation';input.rows=4;input.maxLength=12000;input.placeholder=practice?'寫下你的列式與解題步驟…':concept.quiz.derivationPrompt||'用一句話說明原因，或寫出第一條算式…';
+  try{input.value=drafts.get(cacheId)??store.getItem(key)??'';}catch{input.value=drafts.get(cacheId)||'';}
+  input.addEventListener('input',()=>{drafts.set(cacheId,input.value);try{store.setItem(key,input.value);}catch{input.setAttribute('aria-description','草稿尚未保存，請先複製。');}});return input;
+}
+function copyActions(concept,input,host,practice=false){
+  const actions=element('div',undefined,'quiz-copy-actions'),status=element('p',undefined,'source-note');status.setAttribute('role','status');
+  for(const [mode,label] of practice?[['review','複製給 AI 批改短題']]:[['review','複製給 AI 批改我的推導'],['help','這步還不懂（請補教）'],['variation','出同觀念變化題／無選項短題'],['exam','考前精簡複習']])actions.append(button(label,async()=>{
+    const text=BlanktimeStudyTools.reviewPrompt(lesson,concept,quizStates.get(concept.id)?.choice,input.value,mode,practice);
+    try{await navigator.clipboard.writeText(text);status.textContent='已複製，貼至 ChatGPT／Gemini 即可；網站不會自動傳送。';}catch{let fallback=host.querySelector('.copy-fallback');if(!fallback){fallback=element('textarea',undefined,'copy-fallback');fallback.readOnly=true;fallback.setAttribute('aria-label','手動複製求助內容');host.append(fallback);}fallback.value=text;status.textContent='請從文字框手動複製。';}
+  },'secondary-button'));host.append(actions,status);
 }
 function renderConcept() {
   const token = ++renderToken;
@@ -96,43 +103,24 @@ function renderConcept() {
   target.replaceChildren();
   target.append(element("p", `觀念 ${currentIndex + 1} / ${lesson.concepts.length}`, "eyebrow"), element("h1", concept.title));
   document.title = `${concept.title} · 留白日程`;
-  if (concept.goal) target.append(element("p", concept.goal, "lead"));
-  target.append(element("p", `先備知識：${(concept.prerequisites || []).join("、") || "教材指定的基礎知識"}`, "source-note"));
-  const understanding = element("section", undefined, "learning-stage");
-  understanding.id = "understand";
-  understanding.append(element("p", "先理解觀念", "stage-label"), element("h2", "用白話弄懂它"));
-  const application = element("section", undefined, "learning-stage");
-  application.id = "apply-formula";
-  application.append(element("p", "再學會應用", "stage-label"), element("h2", "公式怎麼用"), element("p", "著重適用情境、符號意義與計算方法；教材來源列在下方。較完整的推導可按需要展開。", "source-note"));
-  let formulaSections = 0;
-  for (const section of concept.sections) {
-    const formulaRelated = /公式|符號|推導|例題|精簡|計算|應用/.test(section.title) || section.blocks.some(b => b.type === "formula");
-    const optionalDerivation = /推導/.test(section.title);
-    if (formulaRelated) formulaSections += 1;
-    const area = element(optionalDerivation ? "details" : "section", undefined, "teaching-section");
-    area.append(element(optionalDerivation ? "summary" : "h3", section.title));
-    area.append(element("span", section.origin || "教材整理", "origin-tag"));
-    section.blocks.forEach(block => renderBlock(block, area));
-    (formulaRelated ? application : understanding).append(area);
+  if(concept.goal)target.append(rich('p',concept.goal,'lead concept-goal'));
+  const prerequisites=(concept.prerequisites||[]).filter(x=>x.trim()&&!/^(教材指定的基礎知識|無|無需|無先備知識|無需先備知識)[。.]?$/.test(x.trim()));
+  if(prerequisites.length){const chips=element('div',undefined,'prerequisite-chips');chips.setAttribute('aria-label','先備知識');for(const text of prerequisites)chips.append(rich('span',text));target.append(chips);}
+  if(concept.takeaway)target.append(rich('p',concept.takeaway,'concept-takeaway'));
+  const sourcePanel=element('details',undefined,'sources');sourcePanel.append(element('summary','教材來源'));
+  if(concept.sourceSummary)sourcePanel.append(rich('p',concept.sourceSummary));
+  const warnings=BlanktimeData.active()?.warnings||[];for(const warning of warnings)sourcePanel.append(rich('p',warning));
+  const origins=[...new Set(concept.sections.map(s=>s.origin).filter(Boolean))];for(const origin of origins)sourcePanel.append(rich('p',origin));
+  for(const section of concept.sections){
+    const audit=section.title.trim()==='來源與編寫狀態',folded=section.collapsible===true||section.title.trim()==='選修長推導',area=element(folded?'details':'section',undefined,'teaching-section');
+    area.append(rich(folded?'summary':'h2',section.title));section.blocks.forEach(block=>renderBlock(block,area));(audit?sourcePanel:target).append(area);
   }
-  if (understanding.children.length > 2) target.append(understanding);
-  if (formulaSections) target.append(application);
-  LectureWorkspace.setSubject(concept.subject || lesson.subject);
-  const vectorBlock = concept.sections.flatMap(s => s.blocks).find(b => b.type === "diagram" && b.kind === "vector");
-  
-  const sourcePanel = element("details", undefined, "sources");
-  sourcePanel.append(element("summary", "觀念與公式的教材來源"));
-  for (const source of lesson.sources.filter(source => concept.sources.includes(source.id))) {
-    sourcePanel.append(element("p", [source.title, source.author, source.edition, source.section, source.pages && `頁碼 ${source.pages}`, source.pdfPages && `PDF 第 ${source.pdfPages} 頁`].filter(Boolean).join(" · ")));
-    if (source.url && /^https?:\/\//.test(source.url)) {
-      const link = element("a", "查看來源"); link.href = source.url; link.target = "_blank"; link.rel = "noopener noreferrer"; sourcePanel.append(link);
-    }
-  }
-  target.append(sourcePanel);
+  LectureWorkspace.setSubject(concept.subject||lesson.subject);
+  for(const source of lesson.sources.filter(s=>concept.sources.includes(s.id))){sourcePanel.append(element('p',[source.title,source.author,source.edition,source.section,source.pages&&'頁碼 '+source.pages,source.pdfPages&&'PDF 第 '+source.pdfPages+' 頁'].filter(Boolean).join(' · ')));if(source.url&&/^https?:\/\//.test(source.url)){const a=element('a','查看來源');a.href=source.url;a.target='_blank';a.rel='noopener noreferrer';sourcePanel.append(a);}}
   const quiz = element("section", undefined, "quiz-panel");
-  quiz.append(element("p", "最後做題驗證 · 依匯入教材包出題", "eyebrow"), element("h2", "換你試試看"));
+  quiz.append(element("h2", "換你試試看"));
   const form = element("form");
-  const fieldset = element("fieldset"); fieldset.append(element("legend", concept.quiz.prompt));
+  const fieldset = element("fieldset"); fieldset.append(rich("legend", concept.quiz.prompt));
   concept.quiz.options.forEach((option, i) => {
     const label = element("label", undefined, "option");
     const radio = element("input"); radio.type = "radio"; radio.name = "answer"; radio.value = String(i); radio.required = true;
@@ -145,16 +133,19 @@ function renderConcept() {
       feedback.classList.remove("correct");
       continueButton.disabled = !(quizState.revealed || savedProgress.completed.includes(concept.id));
     });
-    label.append(radio, document.createTextNode(`${String.fromCharCode(65 + i)}. ${option}`)); fieldset.append(label);
+    label.append(radio, rich("span",`${String.fromCharCode(65 + i)}. ${option}`)); fieldset.append(label);
   });
   const feedback = element("p", quizState.feedback, "feedback"); feedback.setAttribute("role", "status");
   feedback.classList.toggle("correct", quizState.correct);
-  const submit = element("button", quizState.attempted ? "再確認一次" : "確認答案", "action-button"); submit.type = "submit";
+  const submit = element("button", "提交答案", "action-button quiz-submit"); submit.type = "submit";
   const solution = element("div", undefined, "solution"); solution.hidden = !quizState.revealed;
   solution.setAttribute("aria-live", "polite");
   solution.append(element("h3", `正確答案：${String.fromCharCode(65 + concept.quiz.answer)}`));
-  concept.quiz.explanations.forEach((explanation, i) => solution.append(element("p", `${String.fromCharCode(65 + i)}. ${explanation}`)));
-  form.append(fieldset, submit);
+  concept.quiz.explanations.forEach((explanation, i) => solution.append(rich("p", `${String.fromCharCode(65 + i)}. ${explanation}`)));
+  if(concept.quiz.solution)solution.append(element('h3','完整解法'),rich('p',concept.quiz.solution));
+  if(concept.quiz.examShortcut){const box=element('aside',undefined,'lesson-key-box');box.append(element('h3','考場最精簡寫法'),rich('p',concept.quiz.examShortcut));solution.append(box);}
+  const input=draftInput(concept),label=element('label','你的推導（建議用一句話說明）');label.htmlFor=input.id;
+  form.append(fieldset,label,input,submit);
   form.addEventListener("submit", event => {
     event.preventDefault();
     const selected = new FormData(form).get("answer");
@@ -170,9 +161,10 @@ function renderConcept() {
     solution.hidden = false;
     continueButton.disabled = false;
     renderMath(solution);
-    submit.textContent = "再確認一次";
+    submit.textContent = "再次提交答案";
+    if(correct&&!input.value.trim())feedback.append(document.createTextNode(' 你已選對答案；再補一句原因或第一條算式，確認自己能獨立推導。'));
   });
-  quiz.append(form, feedback, solution); target.append(quiz);
+  quiz.append(form, feedback, solution); copyActions(concept,input,quiz); target.append(quiz);
   if (concept.numeric) {
     const n = concept.numeric;
     const numeric = element("section", undefined, "quiz-panel"); numeric.append(element("h2", "數值練習"));
@@ -191,27 +183,22 @@ function renderConcept() {
     });
     target.append(numeric);
   }
-  addReview(concept, target);
-  const controls = element("div", undefined, "lesson-controls");
-  const previous = button("← 上一個觀念", () => navigate(currentIndex - 1), "secondary-button"); previous.disabled = currentIndex === 0;
-  const continueButton = button(currentIndex === lesson.concepts.length - 1 ? "我已理解，完成本章 ✓" : "我已理解，下一個觀念 →", () => {
-    savedProgress.complete(concept.id); refreshProgress();
-    if (currentIndex + 1 < lesson.concepts.length) navigate(currentIndex + 1);
-    else {
-      continueButton.textContent = "本章已完成 ✓";
-      const nextChapter = catalog.chapters[catalog.chapters.findIndex(c => c.id === lesson.id) + 1];
-      if (nextChapter && !controls.querySelector("a")) {
-        const link = element("a", "前往下一章 →", "action-button"); link.href = "../" + nextChapter.path; if(spa)link.onclick=e=>{e.preventDefault();window.BlanktimeLearningUI.openConcept(BlanktimeData.activeId(),nextChapter.concepts[0].id);}; controls.append(link);
-      }
-    }
-  });
-  continueButton.disabled = !(quizState.correct || quizState.revealed || savedProgress.completed.includes(concept.id));
-  controls.append(previous, continueButton); target.append(controls);
+  if(concept.practice){const p=concept.practice,panel=element('section',undefined,'quiz-panel practice-panel');panel.append(element('h2','進階無選項短題'),rich('p',p.prompt));const draft=draftInput(concept,true),label=element('label','你的短題推導');label.htmlFor=draft.id;panel.append(label,draft);const answer=element('details');answer.append(element('summary','參考步驟與考場精簡寫法'));for(const step of Array.isArray(p.referenceSteps)?p.referenceSteps:[p.referenceSteps])answer.append(rich('p',step));if(p.examShortcut)answer.append(rich('p',p.examShortcut));answer.addEventListener('toggle',()=>{if(answer.open)renderMath(answer);});panel.append(answer);copyActions(concept,draft,panel,true);target.append(panel);}
+  const nextTitle=concept.nextPreview||lesson.concepts[currentIndex+1]?.title;
+  if(nextTitle){const preview=element('aside',undefined,'next-preview');preview.append(element('h3','下一課預告'),rich('p',nextTitle));target.append(preview);}
+  const controls=element('div',undefined,'lesson-controls');
+  const previous=button('← 上一課',()=>navigate(currentIndex-1),'secondary-button');previous.disabled=currentIndex===0;
+  const continueButton=button(currentIndex===lesson.concepts.length-1?'我已理解，完成本章 ✓':'我已理解，下一個觀念 →',()=>{
+    savedProgress.complete(concept.id);refreshProgress();
+    if(currentIndex+1<lesson.concepts.length)navigate(currentIndex+1);
+    else{continueButton.textContent='本章已完成 ✓';const next=catalog.chapters[catalog.chapters.findIndex(c=>c.id===lesson.id)+1];if(next&&!controls.querySelector('a')){const link=element('a','前往下一章 →','secondary-button');link.href='../'+next.path;if(spa)link.onclick=e=>{e.preventDefault();window.BlanktimeLearningUI.openConcept(currentCourseId,next.concepts[0].id);};controls.append(link);}}
+  },'action-button confirm-understood');
+  continueButton.disabled=!(quizState.revealed||savedProgress.completed.includes(concept.id));controls.append(previous,continueButton);target.append(controls,sourcePanel);
   refreshProgress();
   renderMath(target, token);
 }
 function renderMath(host, token = renderToken) {
-  if(!/\\[([]/.test(host.textContent))return;
+  if(!BlanktimeStudyTools.hasMath(host.textContent))return;
   window.ensureLocalMathJax().then(() => {
     mathQueue=mathQueue.catch(()=>{}).then(()=>{if(token===renderToken&&host.isConnected)return window.MathJax.typesetPromise([host]);});return mathQueue;
   }).catch(() => { if(token===renderToken&&host.isConnected&&!host.querySelector('.math-load-note'))host.append(element('p','公式暫時以原始算式顯示，可稍後重試。','math-load-note')); });
@@ -247,7 +234,7 @@ function open(pkg,conceptId){
   renderConcept();
 }
 let currentCourseId=null;
-function syncProgress(){if(lesson){refreshProgress();const c=lesson.concepts[currentIndex],b=target.querySelector('.lesson-controls button:last-child'),q=quizStates.get(c.id);if(b)b.disabled=!(q?.revealed||savedProgress.completed.includes(c.id));}}
+function syncProgress(){if(lesson){refreshProgress();const c=lesson.concepts[currentIndex],b=target.querySelector('.confirm-understood'),q=quizStates.get(c.id);if(b)b.disabled=!(q?.revealed||savedProgress.completed.includes(c.id));}}
 if(!spa){
 (async () => {
   try {

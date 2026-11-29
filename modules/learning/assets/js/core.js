@@ -29,13 +29,21 @@
           q.options.some(value => typeof value !== "string") || !Number.isInteger(q.answer) || q.answer < 0 || q.answer > 3 ||
           typeof q.hint !== "string" || !Array.isArray(q.explanations) || q.explanations.length !== 4 ||
           q.explanations.some(value => typeof value !== "string")) throw Error("觀念、來源或題目資料錯誤");
+      for (const key of ['sourceSummary','takeaway','nextPreview']) if(concept[key]!==undefined&&typeof concept[key]!=='string')throw Error('觀念文字格式錯誤');
+      for (const key of ['solution','examShortcut','derivationPrompt']) if(q[key]!==undefined&&typeof q[key]!=='string')throw Error('測驗文字格式錯誤');
+      if(concept.practice!==undefined){const p=concept.practice;if(!p||typeof p.prompt!=='string'||!p.prompt.trim()||!(typeof p.referenceSteps==='string'&&p.referenceSteps.trim()||Array.isArray(p.referenceSteps)&&p.referenceSteps.length&&p.referenceSteps.every(x=>typeof x==='string'&&x.trim()))||p.examShortcut!==undefined&&typeof p.examShortcut!=='string')throw Error('進階短題格式錯誤');}
       for (const section of concept.sections) {
+        if(section.origin!==undefined&&(typeof section.origin!=='string'||!section.origin.trim())||section.collapsible!==undefined&&typeof section.collapsible!=='boolean')throw Error('段落設定錯誤');
         if (typeof section.title !== "string" || !Array.isArray(section.blocks)) throw Error("教學區塊不完整");
         for (const block of section.blocks) {
-          if (!["text", "formula", "image", "diagram"].includes(block.type)) throw Error("未知教學區塊");
+          if(block.collapsible!==undefined&&typeof block.collapsible!=='boolean')throw Error('區塊收合設定錯誤');
+          if (!["text", "formula", "image", "diagram", "table", "list", "box"].includes(block.type)) throw Error("未知教學區塊");
           if (["text", "formula"].includes(block.type) && typeof block.text !== "string") throw Error("缺少文字或公式");
           if (block.type === "image" && (!/^assets\/images\/[a-zA-Z0-9_./-]+\.(svg|png|jpg|jpeg|webp)$/.test(block.src) || block.src.includes("..") || !block.alt)) throw Error("圖片路徑或替代文字錯誤");
           if (block.type === "diagram") validateDiagram(block);
+          if(block.type==='table'&&(!Array.isArray(block.headers)||!block.headers.length||!block.headers.every(x=>typeof x==='string'&&x.trim())||block.caption!==undefined&&typeof block.caption!=='string'||!Array.isArray(block.rows)||!block.rows.length||!block.rows.every(row=>Array.isArray(row)&&row.length===block.headers.length&&row.every(x=>typeof x==='string'))))throw Error('表格格式錯誤');
+          if(block.type==='list'&&(block.ordered!==undefined&&typeof block.ordered!=='boolean'||!Array.isArray(block.items)||!block.items.length||!block.items.every(x=>typeof x==='string'&&x.trim())))throw Error('條列格式錯誤');
+          if(block.type==='box'&&(!(['key','shortcut','note'].includes(block.variant)||block.variant===undefined&&Array.isArray(block.lines))||!['title','text','formula'].every(k=>block[k]===undefined||typeof block[k]==='string')||!['items','lines'].every(k=>block[k]===undefined||Array.isArray(block[k])&&block[k].every(x=>typeof x==='string'&&x.trim()))||!(block.text?.trim()||block.formula?.trim()||block.items?.length||block.lines?.length)))throw Error('重點框格式錯誤');
         }
       }
       if (concept.numeric) {

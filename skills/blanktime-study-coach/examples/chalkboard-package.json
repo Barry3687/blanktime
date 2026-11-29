@@ -1,7 +1,7 @@
 {
   "format": "blanktime.study-package/v1",
   "courseId": "chalkboard-series-example",
-  "title": "黑板圖解範例：串聯電阻（自編）",
+  "title": "電路學",
   "revision": 1,
   "warnings": [
     "本教材為自編介面與格式範例，不代表使用者課堂教材。"
@@ -22,61 +22,140 @@
         {
           "id": "ch01-c01",
           "title": "同一路徑的電流",
-          "goal": "用總電阻計算串聯電路電流",
+          "goal": "先找出沒有分支的電流路徑，再用總電阻計算電流",
           "prerequisites": [],
           "sources": [
             "self"
           ],
           "sections": [
             {
-              "title": "白話理解",
-              "origin": "自編補充",
+              "title": "① 為什麼兩顆電阻流過相同電流？",
               "blocks": [
                 {
                   "type": "text",
-                  "text": "電流沿同一條沒有分支的路徑流過兩個電阻，因此兩者的電流相同。"
+                  "text": "想像一條沒有岔路的走廊：每個經過第一道門的人，接著也會經過第二道門。電路在穩定狀態、沒有分支時也是如此。**今天先不用背新公式**，先沿著圖走一次。"
                 },
                 {
                   "type": "diagram",
                   "kind": "svg",
-                  "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 640 240\"><rect width=\"640\" height=\"240\" fill=\"#0D0E12\" stroke=\"none\"/><defs><marker id=\"arrow\" viewBox=\"0 0 8 8\" refX=\"7\" refY=\"4\" markerWidth=\"8\" markerHeight=\"8\" orient=\"auto\"><path d=\"M0 1 L7 4 L0 7 Z\" fill=\"#F4F4F6\" stroke=\"none\"/></marker></defs><g fill=\"none\" stroke=\"#F4F4F6\" stroke-width=\"2.4\" stroke-linejoin=\"round\"><path d=\"M70 120 H170 l10 -16 l16 32 l16 -32 l16 32 l16 -32 l10 16 H340 l10 -16 l16 32 l16 -32 l16 32 l16 -32 l10 16 H560\"/><line x1=\"275\" y1=\"70\" x2=\"325\" y2=\"70\" marker-end=\"url(#arrow)\"/><circle cx=\"70\" cy=\"120\" r=\"5\"/><circle cx=\"560\" cy=\"120\" r=\"5\"/></g><g fill=\"#F4F4F6\" stroke=\"none\" font-family=\"sans-serif\" font-size=\"20\" text-anchor=\"middle\"><text x=\"210\" y=\"55\">R1 = 100 Ω</text><text x=\"380\" y=\"55\">R2 = 200 Ω</text><text x=\"300\" y=\"40\" fill=\"#8C92A4\">I</text><text x=\"70\" y=\"175\">+ 6 V</text><text x=\"560\" y=\"175\">0 V</text><text x=\"320\" y=\"215\">同一條串聯路徑，電流相同</text></g></svg>",
+                  "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 640 240\"><rect width=\"640\" height=\"240\" fill=\"#0D0E12\" stroke=\"none\"/><defs><marker id=\"arrow\" viewBox=\"0 0 8 8\" refX=\"7\" refY=\"4\" markerWidth=\"8\" markerHeight=\"8\" orient=\"auto\"><path d=\"M0 1 L7 4 L0 7 Z\" fill=\"#F4F4F6\" stroke=\"none\"/></marker></defs><g fill=\"none\" stroke=\"#F4F4F6\" stroke-width=\"2.4\" stroke-linejoin=\"round\"><path d=\"M70 120 H170 l10 -16 l16 32 l16 -32 l16 32 l16 -32 l10 16 H340 l10 -16 l16 32 l16 -32 l16 32 l16 -32 l10 16 H560\"/><line x1=\"275\" y1=\"70\" x2=\"325\" y2=\"70\" stroke=\"#58A6FF\" marker-end=\"url(#arrow)\"/><circle cx=\"70\" cy=\"120\" r=\"5\"/><circle cx=\"560\" cy=\"120\" r=\"5\"/></g><g fill=\"#F4F4F6\" stroke=\"none\" font-family=\"sans-serif\" font-size=\"20\" text-anchor=\"middle\"><text x=\"210\" y=\"55\">R1 = 100 Ω</text><text x=\"380\" y=\"55\">R2 = 200 Ω</text><text x=\"300\" y=\"40\" fill=\"#8C92A4\">I</text><text x=\"70\" y=\"175\">+ 6 V</text><text x=\"560\" y=\"175\">0 V</text><text x=\"320\" y=\"215\">同一條串聯路徑，電流相同</text></g></svg>",
                   "alt": "兩個串聯電阻由左端正六伏特連至右端零伏特，箭頭表示電流向右",
-                  "caption": "自編靜態示意：串聯路徑的總電阻為 R1 + R2，電流方向沿電位降低方向。"
+                  "caption": "自編示意：從左端到右端只有一條路。箭頭指示電流方向，R1、R2 的數值只用於這個例子。"
                 }
               ]
             },
             {
-              "title": "公式與適用條件",
-              "origin": "自編補充",
+              "title": "② 如何把同一路徑的電阻合起來？",
               "blocks": [
+                {
+                  "type": "table",
+                  "headers": [
+                    "符號",
+                    "意義與單位"
+                  ],
+                  "rows": [
+                    [
+                      "$V$",
+                      "兩端電壓，單位伏特（V）"
+                    ],
+                    [
+                      "$I$",
+                      "這條路上的電流，單位安培（A）"
+                    ],
+                    [
+                      "$R_1, R_2$",
+                      "兩顆電阻，單位歐姆（Ω）"
+                    ]
+                  ],
+                  "caption": "本課符號與單位"
+                },
+                {
+                  "type": "list",
+                  "ordered": true,
+                  "items": [
+                    "確認中間沒有分支。",
+                    "由電壓相加 $V=IR_1+IR_2$，提出相同的 $I$。",
+                    "因此總電阻是 $R_1+R_2$；若有分支，就不能直接套這個串聯結果。"
+                  ]
+                },
                 {
                   "type": "formula",
                   "text": "I=\\frac{V}{R_1+R_2}"
                 },
                 {
                   "type": "text",
-                  "text": "I 是電流（A）、V 是兩端電壓差（V）、R1 與 R2 是電阻（Ω）。直流、理想導線與線性電阻下，依歐姆定律及串聯電阻相加得到。"
+                  "text": "例如 $6\\,\\mathrm{V}$ 加在 $100\\,\\Omega$ 與 $200\\,\\Omega$ 串聯兩端，$I=6/300=0.02\\,\\mathrm{A}$。這裡假設穩定直流、理想電阻，先不要把含電容或分支的情況混進來。"
+                },
+                {
+                  "type": "box",
+                  "variant": "key",
+                  "formula": "R_{eq}=R_1+R_2",
+                  "text": "同一路徑的電阻相加。"
+                }
+              ]
+            },
+            {
+              "title": "③ 與考古題有什麼關係？",
+              "blocks": [
+                {
+                  "type": "text",
+                  "text": "**目前未提供考古題**，不能斷言教授常考。若題目給兩端電壓、兩顆電阻並問電流，你的第一步是檢查「是否只有一條路」。"
+                },
+                {
+                  "type": "box",
+                  "variant": "note",
+                  "text": "遇到分支時不要直接套串聯公式。"
+                }
+              ]
+            },
+            {
+              "title": "④ 考試最精簡寫法",
+              "blocks": [
+                {
+                  "type": "box",
+                  "variant": "shortcut",
+                  "title": "考場速解法",
+                  "text": "串聯且無分支時",
+                  "formula": "I=V/(R_1+R_2)",
+                  "items": [
+                    "先寫總電阻 $R_{eq}=R_1+R_2$。",
+                    "最後寫清楚電流方向與單位。"
+                  ]
                 }
               ]
             }
           ],
           "quiz": {
-            "prompt": "兩端電壓差6 V，R1=100 Ω、R2=200 Ω，串聯電流多少？",
+            "prompt": "將兩端電壓改為 $12\\, \\mathrm{V}$，$R_1=100\\, \\Omega$、$R_2=200\\, \\Omega$ 仍串聯。電流是多少？",
             "options": [
-              "10 mA",
-              "20 mA",
-              "30 mA",
-              "60 mA"
+              "$10\\, \\mathrm{mA}$",
+              "$40\\, \\mathrm{mA}$",
+              "$60\\, \\mathrm{mA}$",
+              "$120\\, \\mathrm{mA}$"
             ],
             "answer": 1,
             "hint": "先將串聯電阻相加，再套用歐姆定律。",
             "explanations": [
-              "10 mA 需要600 Ω總電阻。",
-              "6 ÷ (100+200) = 0.02 A，即20 mA。",
-              "30 mA 是只取200 Ω時的結果。",
-              "60 mA 是只取100 Ω時的結果。"
-            ]
-          }
+              "$10\\, \\mathrm{mA}$ 對應總電阻 $1200\\, \\Omega$，與題目不符。",
+              "$I=12/(100+200)=0.04\\, \\mathrm{A}=40\\, \\mathrm{mA}$。",
+              "$60\\, \\mathrm{mA}$ 是只用第二顆電阻時的結果，漏掉第一顆。",
+              "$120\\, \\mathrm{mA}$ 是只用第一顆電阻時的結果，漏掉第二顆。"
+            ],
+            "solution": "先確認串聯且無分支。$R_{eq}=100+200=300\\, \\Omega$，再由歐姆定律得 $I=12/300=0.04\\, \\mathrm{A}=40\\, \\mathrm{mA}$，方向沿圖示從高電位流向低電位。",
+            "examShortcut": "$R_{eq}=R_1+R_2=300\\, \\Omega$；$I=12/300=40\\, \\mathrm{mA}$。",
+            "derivationPrompt": "先寫出總電阻，再寫你使用的電流算式…"
+          },
+          "sourceSummary": "自編串聯電阻微課；未提供教授筆記與考古題，未核對歷屆題型。",
+          "takeaway": "今天只學一個觀念：**沒有分岔的路徑，電流會依序通過兩顆電阻。**",
+          "practice": {
+            "prompt": "將例子電壓改為 $9\\,\\mathrm{V}$，兩顆電阻不變。沒有選項，你會如何算出電流？",
+            "referenceSteps": [
+              "先算 $R_{eq}=100+200=300\\,\\Omega$。",
+              "再算 $I=9/300=0.03\\,\\mathrm{A}=30\\,\\mathrm{mA}$。"
+            ],
+            "examShortcut": "$I=9/(100+200)=30\\,\\mathrm{mA}$。"
+          },
+          "nextPreview": "下一課再看有分岔時，電流為什麼會分流。"
         }
       ]
     }

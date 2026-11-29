@@ -8,15 +8,15 @@ const A='11111111-1111-4111-8111-111111111111',B='22222222-2222-4222-8222-222222
 const clone=value=>JSON.parse(JSON.stringify(value));
 const settle=async()=>{for(let i=0;i<25;i++)await new Promise(resolve=>setImmediate(resolve));};
 function harness(search='',sharedRows=new Map()){
-  const memory=new Map(),listeners=new Map(),nodes=new Map(),rows=sharedRows,writes=[];
-  let actor=A,authChange,holdNextPut=null,failReads=false;
-  const node=id=>{if(!nodes.has(id))nodes.set(id,{dataset:{},textContent:'',hidden:false,disabled:false,replaceChildren(){},append(){},showModal(){},close(){}});return nodes.get(id);};
+  const memory=new Map(),listeners=new Map(),nodes=new Map(),rows=sharedRows,writes=[],ownerChanges=[],frameLoads=[],homes=[];
+  let actor=A,authChange,holdNextPut=null,failReads=false,verifyBlock=null,invalidUser=false,verificationCalls=0;
+  const node=id=>{if(!nodes.has(id))nodes.set(id,{getAttribute(name){return name==='src'?'modules/pomodoro/index.html?v=current-test':null;},set src(value){frameLoads.push(value);},dataset:{},textContent:'',hidden:false,disabled:false,replaceChildren(){},append(){},showModal(){},close(){}});return nodes.get(id);};
   const window={
-    document:{getElementById:node,querySelectorAll:()=>[],addEventListener(){},createElement:()=>({})},
+    document:{getElementById:node,querySelectorAll:()=>[],addEventListener:(name,fn)=>{listeners.set("doc:"+name,[fn]);},createElement:()=>({})},
     localStorage:{getItem:key=>memory.get(key)??null,setItem:(key,value)=>memory.set(key,String(value)),removeItem:key=>memory.delete(key),key:index=>[...memory.keys()][index],get length(){return memory.size;}},
     addEventListener:(name,fn)=>{if(!listeners.has(name))listeners.set(name,[]);listeners.get(name).push(fn);},
     dispatchEvent:event=>{for(const fn of listeners.get(event.type)||[])fn(event);},
-    BlanktimeValidate(){},LectureWorkspace:{resetMaterials(){}},
+    BlanktimeLearningUI:{home(){homes.push(true);}},BlanktimeValidate(){},LectureWorkspace:{resetMaterials(){}},
   };
   window.parent=window;
   const context=vm.createContext({window,document:window.document,navigator:{onLine:true},location:{origin:'https://example.test',pathname:'/',search},crypto:{randomUUID},URL,URLSearchParams,console,
@@ -24,6 +24,7 @@ function harness(search='',sharedRows=new Map()){
     fetch:async url=>({ok:true,json:async()=>url==='cloud/config.json'?{supabaseUrl:'https://test.supabase.co',publishableKey:'sb_publishable_test',redirectUrl:'https://example.test/'}:{external:{google:true}}})});
   const run=file=>vm.runInContext(fs.readFileSync(path.join(__dirname,'..',file),'utf8'),context,{filename:file});
   for(const file of ['assets/value.js','assets/storage.js','assets/planner-core.js','assets/course-state.js','skills/blanktime-study-coach/scripts/svg-safety.js','assets/package-validator.js','assets/data.js','cloud/client.js'])run(file);
+  const originalOwner=window.BlanktimeStore.setOwner;window.BlanktimeStore.setOwner=id=>{ownerChanges.push(id);originalOwner(id);};
   const rowKey=(owner,kind,id)=>owner+':'+kind+':'+id;
   const seed=(owner,kind,id,payload,revision=1)=>rows.set(rowKey(owner,kind,id),{user_id:owner,kind,document_id:id,payload:clone(payload),revision});
   const rpc=async(name,args)=>{
@@ -37,10 +38,11 @@ function harness(search='',sharedRows=new Map()){
     writes.push({owner,...clone(args)});
     return {data:{ok:true,document:clone(rows.get(key)),server_now:Date.now()}};
   };
-  const client={rpc,auth:{getUser:async()=>({data:{user:{id:actor,email:actor+'@example.test'}}}),getSession:async()=>({data:{session:{user:{id:actor}}}}),onAuthStateChange:fn=>{authChange=fn;}}};
+  const client={rpc,auth:{getUser:async()=>{verificationCalls++;const id=actor;if(verifyBlock){const waiting=verifyBlock;verifyBlock=null;await waiting;}return invalidUser?{error:Error('invalid session'),data:{user:null}}:{data:{user:{id,email:id+'@example.test'}}};},getSession:async()=>({data:{session:{user:{id:actor}}}}),onAuthStateChange:fn=>{authChange=fn;}}};
   window.BlanktimeCloud.connect=async()=>({client,repository:new window.BlanktimeCloud.Repository({rpc:async(name,args)=>(await rpc(name,args)).data,uuid:randomUUID}),signIn:async()=>{},signOut:async()=>{actor=null;authChange('SIGNED_OUT',null);}});
-  return {window,context,rows,writes,node,seed,start:async()=>{run('assets/cloud-app.js');await settle();},get:(owner,kind,id)=>clone(rows.get(rowKey(owner,kind,id))),
+  return {window,context,rows,writes,node,seed,ownerChanges,frameLoads,homes,async replay(event,session){authChange(event,session);await new Promise(r=>setTimeout(r,5));await settle();},async visible(){for(const fn of listeners.get("doc:visibilitychange")||[])fn();await settle();},start:async()=>{run('assets/cloud-app.js');await settle();},get:(owner,kind,id)=>clone(rows.get(rowKey(owner,kind,id))),
     async switchTo(owner){actor=owner;authChange(owner?'SIGNED_IN':'SIGNED_OUT',owner?{user:{id:owner}}:null);await new Promise(resolve=>setTimeout(resolve,5));await settle();},
+    get verificationCalls(){return verificationCalls;},holdVerify(){let release;verifyBlock=new Promise(r=>release=r);return release;},invalidUser(value){invalidUser=value;},
     holdPut(){let release;holdNextPut=new Promise(resolve=>{release=resolve;});return release;},
     failReads(value){failReads=value;},
     async retry(){await node('account-retry').onclick();await settle();}
@@ -52,6 +54,10 @@ async function main(){
   await h.start();
   const store=h.window.BlanktimeStore;
   assert.equal(store.owner,A);assert.deepEqual(JSON.parse(store.getItem(key)),['old']);
+  const baseline={owners:h.ownerChanges.length,frames:h.frameLoads.length,homes:h.homes.length};
+  for(const event of ['SIGNED_IN','SIGNED_IN','USER_UPDATED'])await h.replay(event,{user:{id:A}});
+  await h.visible();await h.retry();
+  assert.equal(h.ownerChanges.length,baseline.owners,'same account replay must not call setOwner');assert.equal(h.frameLoads.length,baseline.frames,'focus sync must not reload timer iframe');assert.equal(h.homes.length,baseline.homes,'focus sync must not reset learning view');assert.equal(h.frameLoads[0],'modules/pomodoro/index.html?v=current-test');
   // Exact UI reset sequence: clearing two keys must not turn reset into union.
   store.removeItem(key);store.removeItem(key+':last');await settle();await h.retry();
   assert.deepEqual(h.get(A,'progress','course-a').payload.completed,[]);
@@ -74,7 +80,7 @@ async function main(){
   assert.match(h.node('account-status').textContent,/重設過進度/);
   // Account switching keeps pending work and private caches with their owner.
   h.seed(B,'progress','course-a',{completed:['b-only'],lastId:'b-only',generation:'b1'});
-  await h.switchTo(B);assert.equal(store.owner,B);assert.deepEqual(JSON.parse(store.getItem(key)),['b-only']);
+  await h.switchTo(B);assert.equal(h.ownerChanges.filter(x=>x===null).length,0);assert.equal(store.owner,B);assert.deepEqual(JSON.parse(store.getItem(key)),['b-only']);
   assert.equal(store.getItem('blanktime:sync:pending:v1'),null);
   await h.switchTo(A);assert.deepEqual(JSON.parse(store.getItem(key)),['after-reset','offline']);
   assert.ok(JSON.parse(store.getItem('blanktime:sync:pending:v1'))['progress:course-a']);
@@ -84,6 +90,10 @@ async function main(){
   unblock();await settle();
   assert.equal(late.window.BlanktimeStore.owner,B);assert.equal(late.window.BlanktimeStore.getItem(key),null);
   assert.equal(late.get(A,'progress','course-a').payload.completed[0],'late-a');
+  const verifying=harness();await verifying.start();const verifiedBefore=verifying.frameLoads.length,releaseVerify=verifying.holdVerify();await verifying.switchTo(B);assert.equal(verifying.window.BlanktimeStore.owner,A,'keep the previous owner until identity is verified');assert.equal(verifying.frameLoads.length,verifiedBefore);const calls=verifying.verificationCalls;await verifying.replay('SIGNED_IN',{user:{id:B}});assert.equal(verifying.verificationCalls,calls,'same pending identity must reuse verification');releaseVerify();await settle();assert.equal(verifying.window.BlanktimeStore.owner,B);assert.equal(verifying.frameLoads.length,verifiedBefore+1);assert.ok(!verifying.ownerChanges.includes(null));
+  const lateIdentity=harness();await lateIdentity.start();const releaseIdentity=lateIdentity.holdVerify();await lateIdentity.switchTo(B);await lateIdentity.replay('SIGNED_IN',{user:{id:A}});releaseIdentity();await settle();assert.equal(lateIdentity.window.BlanktimeStore.owner,A,'late verification must not override the latest identity event');
+  const invalid=harness();await invalid.start();invalid.invalidUser(true);await invalid.switchTo(B);assert.equal(invalid.window.BlanktimeStore.owner,null,'verified invalid session must clear private identity');
+  const signedOut=harness();await signedOut.start();const beforeLogout=signedOut.frameLoads.length;await signedOut.switchTo(null);assert.equal(signedOut.window.BlanktimeStore.owner,null);assert.equal(signedOut.frameLoads.length,beforeLogout+1);await signedOut.replay('SIGNED_OUT',null);assert.equal(signedOut.frameLoads.length,beforeLogout+1,'duplicate guest session must not reset');
   const offline=harness();offline.failReads(true);await offline.start();
   offline.context.navigator.onLine=false;
   offline.window.BlanktimeStore.setItem(key,'["saved-during-outage"]');
@@ -95,7 +105,7 @@ async function main(){
   assert.equal(expired.node('account-login').disabled,false,'a failed callback must still allow a fresh sign-in');
   // Course lifecycle uses the existing course/progress/mastery document kinds.
   const pkg=JSON.parse(fs.readFileSync(path.join(__dirname,'../skills/blanktime-study-coach/examples/minimal-package.json'),'utf8'));
-  const svgExample=JSON.parse(fs.readFileSync(path.join(__dirname,'../skills/blanktime-study-coach/examples/chalkboard-package.json'),'utf8'));const svgBlock=svgExample.lessons[0].concepts[0].sections[0].blocks.find(b=>b.kind==='svg');pkg.lessons[0].concepts[0].sections[0].blocks.push(svgBlock);
+  const svgExample=JSON.parse(fs.readFileSync(path.join(__dirname,'../skills/blanktime-study-coach/examples/chalkboard-package.json'),'utf8'));const svgBlock=svgExample.lessons[0].concepts[0].sections[0].blocks.find(b=>b.kind==='svg');pkg.lessons[0].concepts[0].sections[0].blocks.push(svgBlock);const microConcept=pkg.lessons[0].concepts[0];microConcept.sourceSummary='自編同步測試';microConcept.takeaway='**一個觀念**';microConcept.nextPreview='下一課';microConcept.practice={prompt:'短題',referenceSteps:['一步'],examShortcut:'精簡'};microConcept.quiz.solution='完整解法';microConcept.quiz.examShortcut='最短列式';microConcept.sections.push({title:'擴充區塊',blocks:[{type:'table',headers:['量','值'],rows:[['$I$','1']]},{type:'list',items:['**步驟**']},{type:'box',lines:['結論']}]});
   const life=harness();life.seed(A,'course',pkg.courseId,pkg);life.seed(A,'progress',pkg.courseId,{completed:['ch01-c01'],lastId:'ch01-c01'});life.seed(A,'mastery',pkg.courseId,{'ch01-ratio':'C'});await life.start();
   life.window.BlanktimeData.lifecycle(pkg.courseId,'trash');await settle();await life.retry();
   assert.equal(life.get(A,'course',pkg.courseId).payload.status,'trashed');
@@ -122,7 +132,7 @@ async function main(){
   assert.ok(deviceB.window.BlanktimeData.library().trash[pkg.courseId]);
   assert.deepEqual(Array.from(deviceB.window.BlanktimeData.progress(pkg.courseId)),['ch01-c01']);
   deviceB.window.BlanktimeData.lifecycle(pkg.courseId,'restore');await settle();await deviceB.retry();await deviceA.retry();
-  assert.ok(deviceA.window.BlanktimeData.library().courses[pkg.courseId]);assert.equal(deviceA.window.BlanktimeData.library().courses[pkg.courseId].lessons[0].concepts[0].sections[0].blocks.find(b=>b.kind==='svg').svg,svgBlock.svg);
+  assert.ok(deviceA.window.BlanktimeData.library().courses[pkg.courseId]);assert.equal(deviceA.window.BlanktimeData.library().courses[pkg.courseId].lessons[0].concepts[0].sections[0].blocks.find(b=>b.kind==='svg').svg,svgBlock.svg);assert.deepEqual(JSON.parse(JSON.stringify(deviceA.window.BlanktimeData.library().courses[pkg.courseId].lessons[0].concepts[0])),microConcept);
   assert.equal(JSON.parse(deviceA.window.BlanktimeStore.getItem('blanktime:mastery:'+pkg.courseId))['ch01-ratio'],'F');
   const scheduleKey='blanktime:planner:v1',pa=deviceA.window.BlanktimePlannerCore;
   let sa=pa.blank();sa.deadlines={[pkg.courseId]:{at:'2026-12-03T10:00:00+08:00',updatedAt:1}};

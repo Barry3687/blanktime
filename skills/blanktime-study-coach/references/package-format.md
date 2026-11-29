@@ -6,7 +6,7 @@
 
 - format 固定為 blanktime.study-package/v1。
 - courseId 穩定的英文小寫連字號 ID。
-- title 為科目或教材名稱。
+- title 為乾淨課名，勿塞入長副標；綁定固定課表或手動課程時網站保留原課名，教材名稱僅作副標。
 - revision 正整數，更新內容時遞增。
 - warnings 為來源限制的字串陣列。
 - lessons 為既有循序漸進 lesson.json 結構的陣列。
@@ -17,7 +17,7 @@
 
 來源含 id、title、pages、pdfPages。頁碼未知時填「未標頁碼」並寫 warnings；照片用檔名及圖片序號；PPT 記錄投影片編號。sources 只列實際可讀來源。
 
-每個觀念含 id、title、goal、prerequisites（文字陣列）、sources（來源 ID）、sections、quiz。sections 每筆含 title、origin、blocks。文字和 LaTeX 公式使用 text/formula 區塊，區塊內容放 text。圖片使用 image 區塊，src 為 assets/images/ 下的實際檔案路徑，並附 alt 和 caption。diagram 向下相容 bode、vector、xy；新增內嵌靜態 svg，規則如下。
+每個觀念含 id、title、goal、prerequisites（文字陣列）、sources（來源 ID）、sections、quiz。sections 每筆含 title、blocks；origin 選填（提供時須非空字串），勿每節重複來源；collapsible 為選填布林，只有 true 才收合，正文嚴格按陣列順序。文字和 LaTeX 公式使用 text/formula 區塊，區塊內容放 text。圖片使用 image 區塊，src 為 assets/images/ 下的實際檔案路徑，並附 alt 和 caption。diagram 向下相容 bode、vector、xy；新增內嵌靜態 svg，規則如下。
 
 quiz 含 prompt、options（四個不重複字串）、answer（0 至 3）、hint、explanations（四個字串）。答案與解析獨立於課文，UI 先隱藏，選項由網站確定性判分。文字推導只有經 AI 或人工實際批改後才能標記已批改。
 
@@ -43,7 +43,21 @@ PDF/PPT/照片原檔及附件不內嵌 JSON，與教材包一起保存在使用�
 - 單一svg根元素，必填非空svg、alt、caption；viewBox=minX minY width height，四個有限數值且width/height>0。單張SVG最多40960 UTF-8 bytes；節點最多2048、深度最多48，不接受XML宣告、DOCTYPE、CDATA或自訂實體。
 - 只允許svg、g、title、desc、defs、marker、path、line、polyline、polygon、rect、circle、ellipse、text、tspan。屬性亦為白名單：幾何座標／path／points／viewBox、靜態fill/stroke色碼、線寬／端點／虛線／透明度、transform、文字字型／對齊及marker箭頭參數。完整且網站／渲染共用的唯一規則位於[scripts/svg-safety.js](../scripts/svg-safety.js)。
 - 禁止script、foreignObject、iframe、object、embed、image、use、style、a、animate*、set；禁止on*、style、href、xlink:href、src與其他未列屬性。禁止javascript:、data:、http:、https:與url(...)；唯一例外為根xmlns固定SVG命名空間（不發出網路請求），及marker-start/mid/end的url(#localId)，且須指向同張defs內有唯一id的marker。id用英文字母起首，後接英文、數字、底線、點或連字號。
-- 畫布固定 #0D0E12，SVG可透明底或畫同色背景；主線#F4F4F6、輔助#8C92A4，可少量高對比強調色。fill/stroke使用#hex、none或支援的靜態顏色，字體使用本機字型；不要加入CSS或外部字型。標籤清楚、留白足、不重疊；手機等比縮放，避免大量細小文字。
+- 畫布固定 #0D0E12，SVG可透明底或畫同色背景；主線#F4F4F6、輔助#8C92A4，方向以藍#58A6FF強調；必要時以柔灰綠p+、鋼藍n+、灰藍Gate、淺霧藍SiO₂語意色塊區分結構，仍須有文字標籤。fill/stroke使用#hex、none或支援的靜態顏色，字體使用本機字型；不要加入CSS或外部字型。標籤清楚、留白足、不重疊；手機等比縮放，避免大量細小文字。
 - 網站與本機驗證器拒絕不合規圖；渲染端再驗證、DOMParser解析並以createElementNS逐節點重建，內部ID重新命名避免多圖碰撞，不以innerHTML插入原字串。SVG字串隨既有course文件與v2備份保存，不新增kind或上傳原始教材。
 
 驗證：`node skills/blanktime-study-coach/scripts/validate-package.cjs <教材包.json>`。通過格式仍需人工核對圖意、標籤及來源頁碼。
+
+## 連貫微課擴充（仍為 v1，舊教材保持相容）
+
+教授筆記／投影片 ＞ 歷屆考古題 ＞ 原文書。從零、一次一個觀念：①直覺理解 → ②必要的安全 SVG → ③核心原理與 table/list → ④公式與適用條件 → ⑤帶數字例題與 shortcut 重點框 → 四選一驗證 → nextPreview。禁止審計段、重複 origin 與空泛佔位句；來源與頁碼集中在 sources，舊 sourceSummary 只放文末來源區。
+
+- `concept.sourceSummary`、`takeaway`、`nextPreview` 為選填字串；goal 為清楚副標。無先備用空陣列，不補佔位話；未填 nextPreview 時網站可用同章下一觀念標題作預告。
+- `practice` 為選填 `{ "prompt":"短題", "referenceSteps":["步驟1"], "examShortcut":"精簡寫法" }`。referenceSteps 亦可為非空字串；此為精熟後開放式過渡，選填。
+- `quiz.solution`、`examShortcut`、`derivationPrompt` 為選填字串。前兩者作答後顯示，推導提示不洩漏正解。網站保留原有四選一選擇器、即時解析與手動理解控制，不因答對自動升級。
+- `table`：`{"type":"table","headers":["量","意義"],"rows":[["$I$","電流"]],"caption":"符號對照"}`。至少一欄一列，每列字串欄數一致，儲存格可空；caption 選填字串，手機在 table-scroll 內捲動。
+- `list`：`{"type":"list","ordered":false,"items":["方向：先找高電位","**列式**：再用歐姆定律"]}`。ordered 選填布林、items 至少一項非空字串；關鍵詞可突出顯示。
+- `box`：`{"type":"box","variant":"shortcut","title":"考場速解法","text":"串聯無分支時","formula":"I=V/(R_1+R_2)","items":["保留單位"]}`。variant 為 key／shortcut／note；title/text/formula 選填字串，items 選填非空字串陣列；至少有非空 text、formula 或非空 items。key 居中強調、shortcut 左側色條、note 低干擾提醒。舊擴充 lines 字串陣列仍可讀，但新輸出請用此格式。
+- 所有文字可用 `**粗體**` 與換行，只有純 DOM emphasis/br，不支援 HTML。行內公式用 `$...$` 或 `\(...\)`，獨立公式用 formula 或 `\[...\]`；JSON 反斜線須雙寫，美元符號用 `\$` 轉義。
+
+完整自編範例：[chalkboard-package.json](../examples/chalkboard-package.json)，minimal-package.json 舊格式仍須通過。推導採7分制核對，分開評估選對與獨立推導，不因答對或看解析自動升熟悉度。

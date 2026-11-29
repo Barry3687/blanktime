@@ -9,7 +9,7 @@
   function overview(){const schedule=window.BlanktimePlanner?.read()||JSON.parse(S.getItem('blanktime:planner:v1')||'{}');return catalog().map(row=>C.catalogSummary(row,D.progress(row.courseId),JSON.parse(S.getItem('blanktime:mastery:'+row.courseId)||'{}'),schedule));}
   const catalogMap=()=>Object.fromEntries(catalog().map(r=>[r.courseId,r]));
 
-  let reader=null,rendering=false,lastPackage=null,accountOwner=S.owner,hubId=null,hubPreview=null,view='overview';
+  let reader=null,rendering=false,lastPackage=null,accountOwner=S.owner,hubId=null,hubPreview=null,view='overview',hubSignature=null;
   function refresh(){
     if(rendering)return;rendering=true;
     try{renderOverview();if(view==='hub'&&hubId)renderHub();
@@ -17,11 +17,11 @@
       if(reader?.courseId){const pkg=D.library().courses[reader.courseId];if(!pkg){home();}else if(pkg!==lastPackage&&!window.BlanktimeValue.equal(pkg,lastPackage)){const concept=pkg.lessons.flatMap(l=>l.concepts).find(c=>c.id===reader.conceptId);if(concept){lastPackage=pkg;reader.open(pkg,concept.id);}else openCourse(pkg.courseId);}else reader.syncProgress();}
     }catch(e){toast('無法更新課程：'+e.message);}finally{rendering=false;}
   }
-  function home(){view='overview';hubId=null;hubPreview=null;$('learning-course-hub').hidden=true;reader?.invalidate();lastPackage=null;$('learning-reader').hidden=true;$('learning-overview').hidden=false;document.title='留白日程 · Blanktime';renderOverview();}
+  function home(){accountOwner=S.owner;view='overview';hubId=null;hubPreview=null;$('learning-course-hub').hidden=true;reader?.invalidate();lastPackage=null;$('learning-reader').hidden=true;$('learning-overview').hidden=false;document.title='留白日程 · Blanktime';renderOverview();}
   function openConcept(id,conceptId){
     const pkg=D.library().courses[id];if(!pkg)throw Error('課程已刪除或尚未同步');
     view='reader';hubId=id;hubPreview=null;$('learning-course-hub').hidden=true;D.select(id);reader ||= window.BlanktimeLessonView.create($('learning-reader'),true);
-    $('learning-reader').hidden=false;$('learning-overview').hidden=true;$('learning-course-title').textContent=pkg.title;
+    $('learning-reader').hidden=false;$('learning-overview').hidden=true;$('learning-course-title').textContent=catalog().find(r=>r.courseId===id)?.title||pkg.title;
     $('learning-course-title').dataset.courseId=id;$('learning-chapter-nav').replaceChildren();
     for(const lesson of pkg.lessons){const b=button(lesson.title,()=>openConcept(id,(lesson.concepts.find(c=>!D.progress(id).includes(c.id))||lesson.concepts[0]).id));b.setAttribute('aria-current',String(lesson.concepts.some(c=>c.id===conceptId)));$('learning-chapter-nav').append(b);}
     let history=[];try{history=JSON.parse(S.getItem('blanktime:recent-courses:v1')||'[]');}catch{}try{S.setItem('blanktime:recent-courses:v1',JSON.stringify([id,...C.recent(history,catalogMap()).filter(x=>x!==id)]));}catch{toast('最近課程順序無法保存，仍可繼續閱讀。');}
@@ -47,18 +47,22 @@
   }
   function openCourse(id){try{const pkg=D.library().courses[id];if(!pkg){openHub(id);return;}const target=C.next(pkg,D.progress(id),S.getItem('blanktime:learning:progress:'+id+':last'));if(!target)throw Error('這門課尚未提供觀念');D.openConcept(id,target.conceptId);}catch(e){toast(e.message);}}
   function openHub(id){
-    const row=catalog().find(r=>r.courseId===id);if(!row){toast('課程已刪除或尚未同步');return;}if(row.material)D.select(id);hubId=id;view='hub';reader?.invalidate();hubPreview=null;
+    const row=catalog().find(r=>r.courseId===id);if(!row){toast('課程已刪除或尚未同步');return;}if(row.material)D.select(id);hubId=id;view='hub';hubSignature=null;reader?.invalidate();hubPreview=null;
     $('learning-reader').hidden=true;$('learning-overview').hidden=true;$('learning-course-hub').hidden=false;
     let history=[];try{history=JSON.parse(S.getItem('blanktime:recent-courses:v1')||'[]');S.setItem('blanktime:recent-courses:v1',JSON.stringify([id,...C.recent(history,catalogMap()).filter(x=>x!==id)]));}catch{toast('最近課程順序無法保存。');}
     renderHub();renderRecent();window.scrollTo({top:0,behavior:'auto'});
   }
   function renderHub(){
     const entry=catalog().find(r=>r.courseId===hubId);if(!entry){home();return;}const pkg=entry.material;const P=window.BlanktimePlannerCore,planner=window.BlanktimePlanner;if(!planner)return;
-    const state=planner.read(),done=D.progress(hubId),mastery=JSON.parse(S.getItem('blanktime:mastery:'+hubId)||'{}'),row=C.catalogSummary(entry,done,mastery,state),head=$('learning-hub-header');head.replaceChildren();
-    const heading=node('div','');heading.className='learning-card-heading';const title=node('h1',row.title);title.dataset.courseId=hubId;const more=button('⋯',()=>{const r=more.getBoundingClientRect();menu.show(hubId,r.left,r.bottom,more);});more.classList.add('learning-more-btn');more.setAttribute('aria-label','編輯課程：'+row.title);heading.append(title,more);head.append(heading,node('p',pkg?'v'+pkg.revision+' · 已理解 '+row.done+' / '+row.total+' 觀念':'尚未放入教材・先安排考試與作業，再接續學習'));
-    const bar=document.createElement('progress');bar.max=row.total||1;bar.value=row.done;bar.setAttribute('aria-label',row.title+'理解進度');if(pkg)head.append(bar);
-    for(const cls of row.classes)head.append(node('p',[window.BlanktimePlannerCore.normalizeCourseCode(cls.code),cls.professor,cls.room,cls.start?'週'+['日','一','二','三','四','五','六'][cls.weekday]+' '+cls.start+'–'+cls.end:''].filter(Boolean).join(' · ')));
-    const read=button(pkg?(done.length?'接續':'開始')+'閱讀教材 →':'＋ 放入這門課的教材',()=>pkg?openCourse(hubId):importMaterial(hubId));read.className='bt-primary';head.append(read);
+    const state=planner.read(),done=D.progress(hubId),mastery=JSON.parse(S.getItem('blanktime:mastery:'+hubId)||'{}'),row=C.catalogSummary(entry,done,mastery,state),head=$('learning-hub-header');const signature=JSON.stringify([S.owner,hubId,entry,done,mastery,state]);if(hubSignature===signature)return;hubSignature=signature;head.replaceChildren();
+    const info=node('div','');info.className='hub-header-info';const title=node('h1',row.title);title.dataset.courseId=hubId;info.append(title);
+    if(pkg)info.append(node('p',(pkg.title!==row.title?'教材：'+pkg.title+' · ':'')+'v'+pkg.revision));
+    const parts=[...new Set(row.classes.map(cls=>[P.normalizeCourseCode(cls.code),cls.professor].filter(Boolean).join(' · ')).filter(Boolean))],times=[...new Set(row.classes.filter(c=>c.start).map(c=>'週'+['日','一','二','三','四','五','六'][c.weekday]+' '+c.start+'–'+c.end+(c.room?' '+c.room:'')))];
+    if(parts.length||times.length)info.append(node('p',[parts.join('／'),times.join('、')].filter(Boolean).join(' · ')));
+    info.append(node('p',pkg?'已理解 '+row.done+' / '+row.total+' 觀念':'尚未放入教材・可先安排考試與作業'));
+    const bar=document.createElement('progress');bar.max=row.total||1;bar.value=row.done;bar.setAttribute('aria-label',row.title+'理解進度');if(pkg)info.append(bar);
+    const actions=node('div','');actions.className='hub-header-actions dialog-actions';const read=button(pkg?(done.length?'接續':'開始')+'閱讀教材 →':'＋ 放入這門課的教材',()=>pkg?openCourse(hubId):importMaterial(hubId));read.className='bt-primary';
+    const more=button('⋯',()=>{const r=more.getBoundingClientRect();menu.show(hubId,r.left,r.bottom,more);});more.classList.add('learning-more-btn');more.setAttribute('aria-label','編輯課程：'+row.title);actions.append(read,more);head.append(info,actions);
     const events=$('hub-events');events.replaceChildren();
     const related=state.events.filter(e=>e.courseId===hubId&&['exam','assignment','report'].includes(e.type)).sort((a,b)=>Date.parse(P.eventDeadline(a))-Date.parse(P.eventDeadline(b)));
     for(const event of related){const card=planner.eventCard(event);card.prepend(node('p',event.date+' '+(event.start?event.start+'–'+event.end:'')+' · '+planner.deadlineLabel(P.eventDeadline(event))));events.append(card);}
@@ -66,11 +70,11 @@
     const chapters=$('hub-chapters');chapters.replaceChildren();if(!pkg){const actions=node('div','');actions.className='dialog-actions';actions.append(button('放入教材 JSON',()=>importMaterial(hubId)),button('複製教材整理指令',()=>$('copy-prompt').click()));chapters.append(node('p','尚未放入教材，整理後可在這裡逐章學習。'),actions);$('hub-scheduled').replaceChildren();$('hub-plan').replaceChildren(node('p','放入教材後，即可依上方考試／作業日期自動排出每天要看到第幾課。'));$('hub-plan-apply').hidden=true;hubPreview=null;return;}
     for(const [i,chapter] of row.chapters.entries()){
       const lesson=pkg.lessons[i],section=node('section','');section.className='hub-chapter';
-      section.append(button('第'+(i+1)+'章・'+chapter.title,()=>openConcept(hubId,(lesson.concepts.find(c=>!done.includes(c.id))||lesson.concepts[0]).id)),node('p','已完成 '+chapter.done+' / '+chapter.total+' · 待完成 '+(chapter.total-chapter.done)+' 個觀念'));
+      const chapterHead=node('div','');chapterHead.className='hub-chapter-heading';chapterHead.append(button('第'+(i+1)+'章・'+chapter.title,()=>openConcept(hubId,(lesson.concepts.find(c=>!done.includes(c.id))||lesson.concepts[0]).id)));section.append(chapterHead,node('p','已完成 '+chapter.done+' / '+chapter.total+' · '+(chapter.total?Math.round(chapter.done/chapter.total*100):0)+'%'));
       const bar=document.createElement('progress');bar.max=chapter.total||1;bar.value=chapter.done;bar.setAttribute('aria-label',chapter.title+'理解進度');section.append(bar);
       const label=node('label','熟悉度 '),select=document.createElement('select');select.setAttribute('aria-label',chapter.title+'熟悉度');
       for(const value of ['', 'A+','A','B','C','F']){const o=node('option',value||'未評估');o.value=value;select.append(o);}select.value=chapter.mastery==='未評估'?'':chapter.mastery;
-      select.onchange=()=>{try{const current=JSON.parse(S.getItem('blanktime:mastery:'+hubId)||'{}');S.setItem('blanktime:mastery:'+hubId,JSON.stringify({...current,[chapter.id]:select.value}));window.dispatchEvent(new Event('blanktime:study'));}catch(e){toast(e.message);}};label.append(select);section.append(label);chapters.append(section);
+      select.onchange=()=>{try{const current=JSON.parse(S.getItem('blanktime:mastery:'+hubId)||'{}');S.setItem('blanktime:mastery:'+hubId,JSON.stringify({...current,[chapter.id]:select.value}));window.dispatchEvent(new Event('blanktime:study'));}catch(e){toast(e.message);}};label.append(select);chapterHead.append(label);chapters.append(section);
     }
     const scheduled=$('hub-scheduled');scheduled.replaceChildren();for(const event of state.events.filter(e=>e.courseId===hubId&&e.type==='study').sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start)))scheduled.append(planner.eventCard(event));if(!scheduled.children.length)scheduled.append(node('p','這門課尚無已排入的讀書時段。'));
     // Keep date labels outside the interactive card, and preserve concept links on study cards.
@@ -91,20 +95,20 @@
   $('hub-home').onclick=home;$('hub-add').onclick=()=>importMaterial(hubId);
   $('hub-recent-toggle').onclick=()=>{const b=$('hub-recent-toggle'),open=b.getAttribute('aria-expanded')!=='true';b.setAttribute('aria-expanded',String(open));$('hub-recent').classList.toggle('is-open',open);};
   $('hub-new-event').onclick=()=>window.BlanktimePlanner.editCourseEvent(hubId);
-  $('hub-plan-apply').onclick=()=>{const snapshot=hubPreview;if(!snapshot)return;try{const P=window.BlanktimePlanner,now=Date.now();if(snapshot.owner!==S.owner||snapshot.courseId!==hubId||snapshot.base!==JSON.stringify(P.read()))throw Error('行程或帳號已改變，請先重新查看建議。');if(snapshot.plan.events.some(e=>e.type==='study'&&(window.BlanktimePlannerCore.day(e.date).getTime()+window.BlanktimePlannerCore.minutes(e.start)*60000)<now))throw Error('建議時段已開始，請重新查看課程。');P.replace(window.BlanktimePlannerCore.applyCoursePlan(P.read(),snapshot.plan,hubId,now,()=>crypto.randomUUID()));$('hub-plan').prepend(node('p','已套用到行事曆；其他課程、已開始時段與手動紀錄保留。'));$('hub-plan-apply').hidden=true;toast('本科建議排程已加入行事曆。');}catch(e){toast(e.message);renderHub();}};
+  $('hub-plan-apply').onclick=()=>{const snapshot=hubPreview;if(!snapshot)return;try{const P=window.BlanktimePlanner,now=Date.now();if(snapshot.owner!==S.owner||snapshot.courseId!==hubId||snapshot.base!==JSON.stringify(P.read()))throw Error('行程或帳號已改變，請先重新查看建議。');if(snapshot.plan.events.some(e=>e.type==='study'&&(window.BlanktimePlannerCore.day(e.date).getTime()+window.BlanktimePlannerCore.minutes(e.start)*60000)<now))throw Error('建議時段已開始，請重新查看課程。');P.replace(window.BlanktimePlannerCore.applyCoursePlan(P.read(),snapshot.plan,hubId,now,()=>crypto.randomUUID()));$('hub-plan').prepend(node('p','已套用到行事曆；其他課程、已開始時段與手動紀錄保留。'));$('hub-plan-apply').hidden=true;toast('本科建議排程已加入行事曆。');}catch(e){toast(e.message);hubSignature=null;renderHub();}};
   function importMaterial(targetId=''){if(typeof targetId!=='string')targetId='';const select=$('material-target');select.replaceChildren(new Option('獨立教材（不指定課程）',''));for(const row of catalog())select.add(new Option(row.title,row.courseId));select.value=targetId;const e=$('material-import-dialog');if(!e.open)e.showModal();}
-  async function removeCourse(id){const pkg=D.library().courses[id];if(!pkg){toast('此課程尚無教材可移入垃圾桶；固定課程請至行事曆管理。');return;}if(!await BlanktimeDialogs.ask('將「'+pkg.title+'」移至垃圾桶？保留 30 天，理解進度與熟悉度會保留。',{accept:'移至垃圾桶',danger:true}))return;try{const active=D.activeId()===id;D.lifecycle(id,'trash');if(active)home();toast('已移至 30 天垃圾桶，可在設定中還原。');refresh();}catch(e){toast(e.message);}}
+  async function removeCourse(id){const pkg=D.library().courses[id],name=catalog().find(r=>r.courseId===id)?.title||pkg?.title;if(!pkg){toast('此課程尚無教材可移入垃圾桶；固定課程請至行事曆管理。');return;}if(!await BlanktimeDialogs.ask('將「'+name+'」移至垃圾桶？保留 30 天，理解進度與熟悉度會保留。',{accept:'移至垃圾桶',danger:true}))return;try{const active=D.activeId()===id;D.lifecycle(id,'trash');if(active)home();toast('已移至 30 天垃圾桶，可在設定中還原。');refresh();}catch(e){toast(e.message);}}
   function details(id){
     const pkg=D.library().courses[id]||{title:catalog().find(r=>r.courseId===id)?.title,revision:null,warnings:[]};if(!pkg.title)return;
     const info=overview().find(c=>c.courseId===id),host=$('material-course-body');host.replaceChildren();$('material-course-status').textContent='';
-    host.append(node('h3',pkg.title),node('p',pkg.revision?'v'+pkg.revision+' · '+info.chapters.length+' 章 · 已理解 '+info.done+' / '+info.total+' 觀念':'尚未放入教材'));const actions=node('div','');actions.className='dialog-actions';
+    host.append(node('h3',info.title),node('p',pkg.revision?'v'+pkg.revision+' · '+info.chapters.length+' 章 · 已理解 '+info.done+' / '+info.total+' 觀念':'尚未放入教材'));const actions=node('div','');actions.className='dialog-actions';
     const label=node('label','考試／複習期限'),input=document.createElement('input');label.className='material-deadline';input.type='datetime-local';input.setAttribute('aria-label','考試／複習期限');if(info.at){const d=new Date(info.at);input.value=window.BlanktimePlannerCore.dateKey(d)+'T'+window.BlanktimePlannerCore.time(d.getHours()*60+d.getMinutes());}label.append(input);host.append(label);
     actions.append(button('儲存期限',()=>{try{window.BlanktimePlanner.setDeadline(id,input.value?new Date(input.value).toISOString():null);$('material-course-status').textContent='期限已儲存，行事曆與讀書計畫已更新。';refresh();}catch(e){$('material-course-status').textContent=e.message;}}));
     for(const c of info.chapters){const row=document.createElement('section');row.className='material-chapter';row.append(node('h3',c.title),node('p','已理解 '+c.done+' / '+c.total+' 觀念 · 熟悉度 '+c.mastery));const bar=document.createElement('progress');bar.max=c.total||1;bar.value=c.done;bar.setAttribute('aria-label',c.title+'理解進度');row.append(bar);host.append(row);}
     for(const cls of info.classes)host.append(node('p',[window.BlanktimePlannerCore.normalizeCourseCode(cls.code),cls.professor,cls.room,cls.start?'週'+['日','一','二','三','四','五','六'][cls.weekday]+' '+cls.start+'–'+cls.end:''].filter(Boolean).join(' · ')||'已綁定固定課表'));
     const warnings=document.createElement('section');warnings.append(node('h3','教材待核對'));for(const w of pkg.warnings||[]){const e=node('p',w);e.className='material-warning';warnings.append(e);}if(!pkg.warnings?.length)warnings.append(node('p','教材包未列出待核對警告。'));host.append(warnings);
     actions.append(button('進入學習',()=>{$('material-course-dialog').close();openCourse(id);}),button('重設本課學習進度',async()=>{
-      if(!await BlanktimeDialogs.ask('重設「'+pkg.title+'」全部理解進度與上次閱讀位置？教材與熟悉度會保留。',{accept:'重設進度',danger:true}))return;
+      if(!await BlanktimeDialogs.ask('重設「'+info.title+'」全部理解進度與上次閱讀位置？教材與熟悉度會保留。',{accept:'重設進度',danger:true}))return;
       try{S.batch([['blanktime:learning:progress:'+id,null],['blanktime:learning:progress:'+id+':last',null]]);window.dispatchEvent(new Event('blanktime:study'));refresh();details(id);$('material-course-status').textContent='本課理解進度已重設。';}catch(e){$('material-course-status').textContent=e.message;}
     }));
     host.append(actions);if(!D.library().courses[id])for(const b of actions.querySelectorAll('button'))if(b.textContent==='重設本課學習進度')b.disabled=true;

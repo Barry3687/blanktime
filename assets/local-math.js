@@ -1,7 +1,7 @@
 (function(scope){
   'use strict';
   // A single local SVG engine lives for the entire workspace session.
-  scope.MathJax ||= {tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]']],packages:['base','ams','newcommand','noundefined','configmacros']},svg:{fontCache:'local'},options:{enableMenu:false},startup:{typeset:false}};
+  scope.MathJax ||= {tex:{inlineMath:[['\\(','\\)'],['$','$']],processEscapes:true,displayMath:[['\\[','\\]']],packages:['base','ams','newcommand','noundefined','configmacros']},svg:{fontCache:'local'},options:{enableMenu:false},startup:{typeset:false}};
   const source=new URL('modules/learning/assets/vendor/mathjax/tex-svg.js?v=3.2.2',new URL('../',document.currentScript.src)).href;
   let loading=null;
   scope.ensureLocalMathJax=function(){

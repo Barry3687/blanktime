@@ -67,7 +67,6 @@ footer { border-top: 1px solid var(--line); padding: 22px 0; color: var(--muted)
 button, input, textarea { font: inherit; }
 .teaching-section { margin: 36px 0; }
 .teaching-section p { white-space: pre-wrap; }
-.origin-tag { font-size: 0.6875rem; color: var(--accent); border: 1px solid var(--line); padding: 3px 8px; border-radius: 5px; }
 .formula { padding: 18px; margin: 18px 0; background: var(--surface); overflow-x: auto; }
 .lesson-figure { margin: 24px 0; padding: 16px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; }
 .lesson-figure svg, .lesson-figure img { display: block; width: 100%; height: auto; }
@@ -133,3 +132,5 @@ mjx-container { max-width: 100%; }
 
 .guide-content a.action-button, .guide-content a.action-button:visited { color: var(--accent-ink); background: var(--ink); text-decoration: none; }
 
+
+#lesson-content{max-width:72ch;line-height:1.8;}#lesson-content h1{font-size:clamp(1.55rem,2.6vw,2.05rem);line-height:1.4;}

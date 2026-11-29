@@ -35,11 +35,15 @@ function validatePackage(data) {
         && concept.sources.every(id => sourceIds.has(id)), "來源參照不存在");
       requireCondition(Array.isArray(concept.sections) && concept.sections.length > 0, "缺少教學段落");
       for (const section of concept.sections) {
-        requireCondition(nonempty(section.title) && nonempty(section.origin)
+        requireCondition(nonempty(section.title) && (section.origin === undefined || nonempty(section.origin)) && (section.collapsible === undefined || typeof section.collapsible === "boolean")
           && Array.isArray(section.blocks) && section.blocks.length > 0, "教學段落缺漏");
         for (const block of section.blocks) {
-          requireCondition(["text", "formula", "image", "diagram"].includes(block.type), "不支援的內容區塊");
+          requireCondition(block.collapsible === undefined || typeof block.collapsible === "boolean", "區塊收合設定錯誤");
+          requireCondition(["text", "formula", "image", "diagram", "table", "list", "box"].includes(block.type), "不支援的內容區塊");
           if (["text", "formula"].includes(block.type)) requireCondition(nonempty(block.text), "缺少文字或公式");
+          if (block.type === "table") requireCondition(Array.isArray(block.headers) && block.headers.length > 0 && block.headers.every(nonempty) && (block.caption === undefined || typeof block.caption === "string") && Array.isArray(block.rows) && block.rows.length > 0 && block.rows.every(row => Array.isArray(row) && row.length === block.headers.length && row.every(cell => typeof cell === "string")), "表格欄數或文字錯誤");
+          if (block.type === "list") requireCondition((block.ordered === undefined || typeof block.ordered === "boolean") && Array.isArray(block.items) && block.items.length > 0 && block.items.every(nonempty), "條列格式錯誤");
+          if (block.type === "box") requireCondition((['key','shortcut','note'].includes(block.variant) || block.variant === undefined && Array.isArray(block.lines)) && ['title','text','formula'].every(k => block[k] === undefined || typeof block[k] === 'string') && ['items','lines'].every(k => block[k] === undefined || Array.isArray(block[k]) && block[k].every(nonempty)) && (nonempty(block.text) || nonempty(block.formula) || block.items?.length > 0 || block.lines?.length > 0), "重點框格式錯誤");
           if (block.type === "image") requireCondition(
             /^assets\/images\/[a-zA-Z0-9_./-]+\.(svg|png|jpg|jpeg|webp)$/.test(block.src ?? "")
             && !block.src.includes("..") && nonempty(block.alt), "圖片路徑或說明錯誤");
@@ -47,7 +51,10 @@ function validatePackage(data) {
           if (block.type === "diagram" && block.kind === "svg") { requireCondition(window.BlanktimeSvgSafety, "SVG 安全驗證器尚未載入"); window.BlanktimeSvgSafety.validateBlock(block); }
         }
       }
+      for (const key of ["sourceSummary", "takeaway", "nextPreview"]) requireCondition(concept[key] === undefined || typeof concept[key] === "string", "觀念選填文字格式錯誤");
+      if (concept.practice !== undefined) { const p = concept.practice; requireCondition(p && nonempty(p.prompt) && (nonempty(p.referenceSteps) || Array.isArray(p.referenceSteps) && p.referenceSteps.length > 0 && p.referenceSteps.every(nonempty)) && (p.examShortcut === undefined || typeof p.examShortcut === "string"), "進階短題格式錯誤"); }
       const quiz = concept.quiz;
+      for (const key of ["solution", "examShortcut", "derivationPrompt"]) requireCondition(quiz?.[key] === undefined || typeof quiz[key] === "string", "測驗選填文字格式錯誤");
       requireCondition(quiz && nonempty(quiz.prompt) && Array.isArray(quiz.options)
         && quiz.options.length === 4 && quiz.options.every(nonempty)
         && new Set(quiz.options.map(value => value.trim())).size === 4, "題目必須有四個不重複選項");
