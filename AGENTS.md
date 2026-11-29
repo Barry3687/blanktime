@@ -188,3 +188,5 @@ weeklyFreeSlots提供七個作息日的合法空格（含跨凌晨實際日期�
 新增node scripts/weekly.test.cjs及/scripts/weekly-browser.test.html（只允許本機），涵蓋佈局分欄、凌晨空格、保留既有時段、兩模式空格新增、課程日期鎖定、長按、虛線預覽確認／取消及競態、AI指令、events-only預覽匯入、今日線與七主題×桌面／390px。更新舊課表瀏覽器檢查至固定模式。前輪三項補齊一併保留；SQL、雲端kind、原始番茄鐘素材及本地MathJax不變。手機為390px桌面模擬與合成觸控，沒有冒稱完成雙實體裝置Google登入／系統通知送達驗收。
 
 本輪最終驗收：19項Node檢查與中大範例（已含於19項）全部通過，新Skill結構驗證通過；weekly-browser、learning-browser、campus-browser及math-render四份本機CSP離線驗收均PASS，涵蓋七主題×桌面／390px、長按與預覽競態，Console無錯誤。正常入口人工檢查工作表與390px視窗：工作表840px、可捲動容器343px、整頁375px／視窗390px，沒有整頁橫向溢出。
+
+工作表重複產生預覽時，preservePlans模式另扣除已分配給同一taskId或courseId/conceptId的未完成工時（含AI匯入時段），避免每次按自動安排就重複排相同任務。一般重排的既有完成工時扣減規則保留；沒有新時段時停用確認按鈕。新增純函式與正常入口回歸檢查。

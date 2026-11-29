@@ -106,7 +106,8 @@
   function createPlan(state,tasks,from,days=7,now=Date.now(),courseId=null,options={}){
     validate(state);day(from);if(days<1||days>14)throw Error('請規劃 1–14 天');
     const unique=new Set();for(const t of tasks){if(!t.id||unique.has(t.id)||!Number.isInteger(t.minutes)||t.minutes<=0||!Array.isArray(t.prerequisites))throw Error('讀書任務資料錯誤');unique.add(t.id);}
-    const remaining=new Map(tasks.map(t=>[t.id,{...t,left:Math.ceil(remainingMinutes(state,t.id,t.minutes)/30)*30}]));
+    const availableAt=new Map();
+    const remaining=new Map(tasks.map(t=>{const allocations=options.preservePlans?state.events.filter(e=>e.type==='study'&&!e.completed&&e.start&&(e.taskId===t.id||t.conceptId&&e.conceptId===t.conceptId&&e.courseId===t.courseId)):[];const allocated=allocations.reduce((n,e)=>n+minutes(e.end)-minutes(e.start),0);if(allocations.length)availableAt.set(t.id,Math.max(...allocations.map(e=>stamp(e.date,minutes(e.end)))));return [t.id,{...t,left:Math.ceil(Math.max(0,remainingMinutes(state,t.id,t.minutes)-allocated)/30)*30}];}));
     const scheduled=new Set([...remaining.values()].filter(t=>t.left===0).map(t=>t.id)),events=[],warnings=[];
     for(let index=0;index<days;index++){
       const date=addDays(from,index),p=state.prefs,limit=Math.min(p.dayEnd,1440+p.dayStart);
@@ -123,7 +124,7 @@
       let used=existing.filter(e=>e.type==='study').reduce((sum,e)=>sum+e.end-e.start,0);
       for(let start=Math.ceil(p.dayStart/30)*30;start+30<=limit&&used<p.maxStudyMinutes;start+=30){
         if(stamp(date,start)<now)continue;
-        const candidates=[...remaining.values()].filter(t=>t.left>0&&(!t.from||date>=t.from)&&t.prerequisites.every(id=>!unique.has(id)||scheduled.has(id))).sort((a,b)=>(a.deadline?Date.parse(a.deadline):Infinity)-(b.deadline?Date.parse(b.deadline):Infinity)||(b.importance||0)-(a.importance||0));
+        const candidates=[...remaining.values()].filter(t=>t.left>0&&(!t.from||date>=t.from)&&t.prerequisites.every(id=>!unique.has(id)||scheduled.has(id)&&(availableAt.get(id)||0)<=stamp(date,start))).sort((a,b)=>(a.deadline?Date.parse(a.deadline):Infinity)-(b.deadline?Date.parse(b.deadline):Infinity)||(b.importance||0)-(a.importance||0));
         for(const task of candidates){
           const length=Math.min(60,task.left,p.maxStudyMinutes-used),end=start+length;
           if(end+30>limit||task.deadline&&stamp(date,end)>Date.parse(task.deadline))continue;
@@ -131,7 +132,7 @@
           if(busy.some(b=>overlaps(work,b))||busy.some(b=>overlaps(rest,b)&&!(b.type==='rest'&&b.start<=rest.start&&b.end>=rest.end)))continue;
           const e=put('study',start,end,task.title);e.id=`plan-${date}-${start}-${task.id}`;e.taskId=task.id;if(task.courseId)e.courseId=task.courseId;e.conceptId=task.conceptId||null;
           if(!busy.some(b=>b.type==='rest'&&b.start<=rest.start&&b.end>=rest.end))put('rest',rest.start,rest.end,'讀書後休息');
-          task.left-=length;used+=length;if(task.left===0)scheduled.add(task.id);start=end+30-30;break;
+          task.left-=length;used+=length;if(task.left===0){scheduled.add(task.id);availableAt.set(task.id,Math.max(availableAt.get(task.id)||0,stamp(date,end)));}start=end+30-30;break;
         }
       }
     }
