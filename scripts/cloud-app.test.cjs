@@ -141,6 +141,7 @@ async function main(){
   assert.ok(!JSON.parse(deviceB.window.BlanktimeStore.getItem(scheduleKey)).events.some(e=>e.id==='makeup'));
   currentSchedule=pa.cancelClass(JSON.parse(deviceA.window.BlanktimeStore.getItem(scheduleKey)),'fixed','2026-11-26',Date.now());deviceA.window.BlanktimeStore.setItem(scheduleKey,JSON.stringify(currentSchedule));await settle();await deviceA.retry();await deviceB.retry();
   assert.ok(JSON.parse(deviceB.window.BlanktimeStore.getItem(scheduleKey)).courses[0].exceptions.includes('2026-11-26'));
+  deviceA.window.BlanktimeStore.setItem('blanktime:mastery:'+pkg.courseId,JSON.stringify({[pkg.lessons[0].id]:'A+'}));await settle();await deviceA.retry();await deviceB.retry();assert.equal(JSON.parse(deviceB.window.BlanktimeStore.getItem('blanktime:mastery:'+pkg.courseId))[pkg.lessons[0].id],'A+');
   deviceB.context.navigator.onLine=false;
   const stale=clone(pkg);stale.revision=2;deviceB.window.BlanktimeData.importPackage(stale);
   deviceA.window.BlanktimeData.lifecycle(pkg.courseId,'trash');await settle();await deviceA.retry();
@@ -158,6 +159,8 @@ async function main(){
   const onB=linkedOnB.events.find(e=>e.id==='linked-course-exam');onB.note='第1至4章';onB.completed=true;onB.updatedAt=Date.now()+100;
   deviceB.window.BlanktimeStore.setItem(scheduleKey,JSON.stringify(linkedOnB));await settle();await deviceB.retry();await deviceA.retry();
   const backOnA=JSON.parse(deviceA.window.BlanktimeStore.getItem(scheduleKey)).events.find(e=>e.id==='linked-course-exam');assert.equal(backOnA.note,'第1至4章');assert.equal(backOnA.completed,true);
+  const calendarState=JSON.parse(deviceA.window.BlanktimeStore.getItem(scheduleKey));calendarState.academicMarks={winterStart:'2026-12-25',winterEnd:'2027-02-14',summerStart:'',summerEnd:'',updatedAt:Date.now()};calendarState.calendarPrefs={showTaiwanHolidays:false,updatedAt:Date.now()};
+  deviceA.window.BlanktimeStore.setItem(scheduleKey,JSON.stringify(calendarState));await settle();await deviceA.retry();await deviceB.retry();const calendarOnB=JSON.parse(deviceB.window.BlanktimeStore.getItem(scheduleKey));assert.equal(calendarOnB.academicMarks.winterEnd,'2027-02-14');assert.equal(calendarOnB.calendarPrefs.showTaiwanHolidays,false);
   console.log('PASS: independent device trash/restore/progress/mastery, course deadline and reschedule sync; permanent purge blocks offline stale course updates.');
   console.log('PASS: real account coordinator/storage/repository integration: reset ordering, edits during reset, remote reset conflicts, offline preservation, account isolation and late responses.');
   console.log('Auth/RPC are simulated; actual Google sign-in and physical cross-device checks remain required.');

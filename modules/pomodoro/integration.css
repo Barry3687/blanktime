@@ -10,5 +10,5 @@ header .top-right{position:static;}.settings-head small{display:none;}
 }
 
 /* Artwork stays fully inside its own area; preserve the original scenery and audio. */
-.workspace{width:var(--work-width,28vw)!important;bottom:var(--work-bottom,12px)!important;left:50%!important;}.writing-work,.laptop-work{bottom:0;width:100%;}
+.workspace{width:var(--work-width,28vw)!important;bottom:var(--work-bottom,0px)!important;left:50%!important;}.writing-work,.laptop-work{bottom:0;width:100%;}
 @media(max-width:760px){.workspace{left:74%!important;bottom:280px!important;}.journal{width:175px!important;}.timer .screen-top,.timer .progress-info{font-size:11px!important;}.timer .key{font-size:12px!important;}}

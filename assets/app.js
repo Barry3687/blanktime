@@ -41,6 +41,14 @@
     try { restore(JSON.parse(store.getItem("blanktime:view:v1") || "null")); } catch {}
     
 
+    window.addEventListener('keydown',e=>{
+      if(!window.BlanktimeInsightsCore?.shortcutAllowed(e,!!document.querySelector('dialog[open]')))return;
+      const key=e.key.toLowerCase(),map={'1':'today','2':'calendar','3':'materials','4':'study','5':'focus'};
+      if(map[key]){e.preventDefault();choosePage(map[key]);saveSelection();}
+      else if(key==='n'){e.preventDefault();document.getElementById('today-new-event').click();}
+      else if(key==='t'){e.preventDefault();window.BlanktimePlanner?.goToday();choosePage('today');saveSelection();}
+      else if(key==='?'){e.preventDefault();document.getElementById('shortcut-help').hidden=!document.getElementById('shortcut-help').hidden;}
+    });
     const frame = document.getElementById('pomodoro-frame');
     const measureChrome = () => root.style.setProperty('--bt-chrome-height', (root.querySelector('.bt-header').offsetHeight+(document.getElementById('unfinished-bar')?.offsetHeight||0)) + 'px');
     const chromeObserver = new ResizeObserver(measureChrome);

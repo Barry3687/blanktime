@@ -69,7 +69,7 @@
       for (const lesson of pkg.lessons) {
         const item = document.createElement('li'), select = document.createElement('select');
         select.setAttribute('aria-label', lesson.title + '熟悉度');
-        for (const grade of ['', 'A', 'B', 'C', 'F']) { const o = text('option', grade || '未評估'); o.value = grade; select.append(o); }
+        for (const grade of ['', 'A+', 'A', 'B', 'C', 'F']) { const o = text('option', grade || '未評估'); o.value = grade; select.append(o); }
         select.value = mastery[lesson.id] ?? pkg.study.find(s => s.chapterId === lesson.id)?.mastery ?? '';
         select.onchange = () => {
           const next = {...mastery, [lesson.id]:select.value};
@@ -79,7 +79,7 @@
         const info = document.createElement('div'), count = lesson.concepts.filter(c => completed.includes(c.id)).length;
         info.append(text('strong', lesson.title), text('span', `已確認理解 ${count} / ${lesson.concepts.length} 個觀念`));
         const grade = select.value;
-        info.append(text('span', ({A:'複習重點與進階應用',B:'整理筆記並練習表達',C:'例題練習與弱點補強',F:'從基礎觀念重新建立'})[grade] || '先學習，再評估熟悉程度'));
+        info.append(text('span', ({'A+':'已完全精熟，考前快速瀏覽即可',A:'複習重點與進階應用',B:'整理筆記並練習表達',C:'例題練習與弱點補強',F:'從基礎觀念重新建立'})[grade] || '先學習，再評估熟悉程度'));
         const go = text('button', count ? '接續學習' : '開始學習'); go.type = 'button';
         go.onclick = () => {
           data.openConcept(pkg.courseId,(lesson.concepts.find(c => !completed.includes(c.id)) || lesson.concepts[0]).id);

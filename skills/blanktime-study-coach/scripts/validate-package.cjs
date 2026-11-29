@@ -64,7 +64,7 @@ function validatePackage(data) {
   for (const chapter of data.study) {
     requireCondition(chapters.has(chapter.chapterId) && !planned.has(chapter.chapterId), "讀書規劃章節錯誤或重複");
     planned.add(chapter.chapterId);
-    requireCondition(chapter.mastery === null || ["A", "B", "C", "F"].includes(chapter.mastery), "熟悉度必須是 A/B/C/F 或 null");
+    requireCondition(chapter.mastery === null || ["A+", "A", "B", "C", "F"].includes(chapter.mastery), "熟悉度必須是 A+/A/B/C/F 或 null");
     requireCondition(Array.isArray(chapter.tasks), "缺少讀書任務");
     for (const task of chapter.tasks) {
       const concept = concepts.get(task.conceptId);

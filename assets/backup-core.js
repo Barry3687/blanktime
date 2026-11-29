@@ -9,7 +9,7 @@
     for(const [id,doc] of Object.entries(C.documents(lib))){C.validate(doc,validator);if(id!==doc.courseId)throw Error('備份課程 ID 不符');const p=C.pkg(doc);if(!p)continue;
       const ids=new Set(p.lessons.flatMap(l=>l.concepts.map(c=>c.id))),progress=b.progress?.[id]||[],mastery=b.mastery?.[id]||{};
       if(!Array.isArray(progress)||progress.some(x=>!ids.has(x)))throw Error('理解進度資料錯誤');
-      if(!mastery||Array.isArray(mastery)||typeof mastery!=='object'||Object.entries(mastery).some(([k,v])=>!p.lessons.some(l=>l.id===k)||!['','A','B','C','F',null].includes(v)))throw Error('章節熟悉度資料錯誤');
+      if(!mastery||Array.isArray(mastery)||typeof mastery!=='object'||Object.entries(mastery).some(([k,v])=>!p.lessons.some(l=>l.id===k)||!['','A+','A','B','C','F',null].includes(v)))throw Error('章節熟悉度資料錯誤');
       if(b.lastPositions?.[id]&&!ids.has(b.lastPositions[id]))throw Error('接續位置不在教材內');
     }
     if(b.format==='blanktime.backup/v2'){P.validate(b.schedule);records(b.timerRecords);if(b.preferences&&(!['standard','large'].includes(b.preferences.font)||typeof b.preferences.reduced!=='boolean'))throw Error('閱讀偏好資料錯誤');}

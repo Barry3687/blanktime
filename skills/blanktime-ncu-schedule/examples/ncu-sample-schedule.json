@@ -17,9 +17,9 @@
       "skipHolidays": true
     },
     {
-      "id": "ncu-1151-51007-2",
-      "code": "EE2001-B",
-      "title": "自編範例：電路觀念",
+      "id": "ncu-1151-53008-1",
+      "code": "CO2013",
+      "title": "自編範例：複變觀念",
       "professor": "範例教師",
       "room": "範例教室",
       "linkedCourseId": "",
@@ -32,5 +32,12 @@
       "skipHolidays": true
     }
   ],
-  "events": []
+  "events": [],
+  "academicMarks": {
+    "winterStart": "2027-01-16",
+    "winterEnd": "",
+    "summerStart": "",
+    "summerEnd": "",
+    "updatedAt": 1
+  }
 }

@@ -10,7 +10,7 @@
 - revision 正整數，更新內容時遞增。
 - warnings 為來源限制的字串陣列。
 - lessons 為既有循序漸進 lesson.json 結構的陣列。
-- study 為章節規劃陣列，每筆包含 chapterId、mastery（A/B/C/F 或 null，未評估時使用 null）及 tasks。
+- study 為章節規劃陣列，每筆包含 chapterId、mastery（A+/A/B/C/F 或 null，未評估時使用 null）及 tasks。
 - tasks 每筆含 conceptId、minutes（30 或 60）、prerequisiteIds（同一教材包內且在本觀念之前的觀念 ID 陣列）。
 
 每章含 id、title、sources、concepts。chapter ID 如 ch01-mos，觀念如 ch01-c01。跨章使用不同章節數字避免碰撞，多科並存時以 courseId 加觀念 ID 作為完整關聯鍵。

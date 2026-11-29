@@ -1,6 +1,6 @@
 # blanktime.schedule/v1
 
-這是留白日程匯入格式。根物件只有 format、courses、events；不寫姓名、學號、原始截圖與其他個人欄位。網站採既有 schedule 同步，不新增 Supabase kind。查詢來源 https://ncucf.zetaraku.dev/ 是動態課程查詢；不假設任何未驗證的 API。
+這是留白日程匯入格式。根物件為 format、courses、events，可選填 academicMarks 與 calendarPrefs；不寫姓名、學號、原始截圖與其他個人欄位。網站採既有 schedule 同步，不新增 Supabase kind。查詢來源 https://ncucf.zetaraku.dev/ 是動態課程查詢；不假設任何未驗證的 API。
 
 ## 整點節次映射
 
@@ -25,7 +25,7 @@
 
 查詢字串 `1-2` 表示週一第2節；`1-2, 1-3, 1-4` 合併為週一09:00–12:00。週日為0，週一至週六為1–6。先核對查詢站當下的時段欄位表示法，再轉成 `{weekday, period, room}` 清單；不假設 classTimes 在所有版本都有相同巢狀結構。
 
-同日相鄰節次且同教室合併，跨日／不連續／不同教室拆開。code 以使用者選課截圖為準；中大課號與班別分欄時組成「課號-班別」，班別星號需保留，其他學校保留其原有課號，不虛構班別。不同上課時段共用 code，id 各自唯一且固定，以學期與流水號產生，禁止包含姓名或學號。驗證器匯出 mergePeriods(slots)，可合併已查核的標準化節次；遇到未知節次會報錯，不猜。
+同日相鄰節次且同教室合併，跨日／不連續／不同教室拆開。code 以使用者選課截圖為準；中大課號與班別分欄時組成「課號-班別」，無分班星號不附在課號尾端，其他學校保留其原有課號，不虛構班別。不同上課時段共用 code，id 各自唯一且固定，以學期與流水號產生，禁止包含姓名或學號。驗證器匯出 mergePeriods(slots)，可合併已查核的標準化節次；遇到未知節次會報錯，不猜。
 
 ## courses 欄位
 
@@ -44,3 +44,6 @@ id、title、weekday、start、end、from、to 必填；code（≤80字元）、
 ## 查詢入口實測補充
 
 2026-11-29 已以瀏覽器確認查詢頁提供課程名稱、授課教師、課號、上課時段等篩選與「上課時段／教室」結果欄；課號包含班別星號。文字擷取可能為空，應用瀏覽器讀取。頁面更新日期不等於學期證據，仍須核對學期；列表未顯示教室時必須點課名進詳細頁，待表格載入後逐節查時間／教室；不能只看列表便判定缺漏。課號以使用者選課截圖為準，詳細頁若不同須重查，不覆蓋截圖課號。詳見 [校曆與課程查核](lookup-workflow.md)。網站原始碼連結：https://github.com/zetaraku/NCU-Course-Finder-v6 。
+
+
+無分班（班別為 *）只輸出純課號，例如 CO2013、TC5006，不得附加 -*；實際班別才輸出 EE2001-B、MT1011-E。課號主體仍以使用者截圖為準，此為表示法正規化，不替換不同課號。查核官方校曆取得確切寒暑假起訖，可在根物件附 academicMarks:{winterStart:"YYYY-MM-DD或空字串",winterEnd:"YYYY-MM-DD或空字串",summerStart:"YYYY-MM-DD或空字串",summerEnd:"YYYY-MM-DD或空字串",updatedAt:毫秒時間戳}。不知道就省略該節點／留空，不把寒暑假結束與開學日混為停課；網站只標註，不據此產生 exceptions。calendarPrefs:{showTaiwanHolidays:true,updatedAt:毫秒時間戳}亦為選填。驗證器拒絕無分班尾碼 -*，網站仍可讀舊課表並自動正規化顯示。

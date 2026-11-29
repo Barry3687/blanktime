@@ -7,6 +7,7 @@ try { savedProgress = core.storage(window.BlanktimeStore || localStorage); }
 catch { savedProgress = core.storage(null); }
 const target = view.querySelector("#lesson-content");
 let lesson;
+let onlyUnlearned=false;
 let catalog;
 let currentIndex = 0;
 let renderToken = 0;
@@ -39,14 +40,20 @@ function refreshProgress() {
   if(view.querySelector("#reset-progress"))view.querySelector("#reset-progress").disabled = !savedProgress.completed.length;
   if (!savedProgress.available && view.querySelector("#storage-note")) view.querySelector("#storage-note").textContent = "瀏覽器無法保存進度，本次仍可閱讀。";
   const nav = view.querySelector("#concept-nav");
+  let feedback=view.querySelector('#chapter-feedback');
+  if(!feedback){feedback=element('section',undefined,'chapter-feedback');feedback.id='chapter-feedback';const label=element('p');label.id='chapter-progress-label';label.setAttribute('role','status');const bar=element('progress');bar.id='chapter-mini-progress';bar.setAttribute('aria-label','本章理解進度');const toggle=button('只看未理解',()=>{onlyUnlearned=!onlyUnlearned;refreshProgress();});toggle.id='concept-filter';toggle.setAttribute('aria-pressed','false');feedback.append(label,bar,toggle);nav.before(feedback);}
+  feedback.querySelector('#chapter-progress-label').textContent=`已理解 ${count} / ${ids.length} 個觀念 · ${ids.length?Math.round(count/ids.length*100):0}%`;
+  feedback.querySelector('#chapter-mini-progress').max=ids.length||1;feedback.querySelector('#chapter-mini-progress').value=count;feedback.querySelector('#concept-filter').setAttribute('aria-pressed',String(onlyUnlearned));
   nav.replaceChildren();
   lesson.concepts.forEach((concept, index) => {
+    if(onlyUnlearned&&savedProgress.completed.includes(concept.id))return;
     const item = element("a", `${savedProgress.completed.includes(concept.id) ? "✓ " : ""}${index + 1}. ${concept.title}`);
     item.href = `#${concept.id}`;
     if(spa)item.onclick=e=>{e.preventDefault();navigate(index);};
     if (index === currentIndex) item.setAttribute("aria-current", "step");
     nav.append(item);
   });
+  if(!nav.children.length)nav.append(element("p","本章觀念已全部理解 ✓"));
 }
 function renderBlock(block, host) {
   if (block.type === "text") host.append(element("p", block.text));

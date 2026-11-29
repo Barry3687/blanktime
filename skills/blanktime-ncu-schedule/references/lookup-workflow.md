@@ -21,4 +21,7 @@ https://pdc.adm.ncu.edu.tw/p/412-1019-1725.php?Lang=zh-tw
 
 ## 交付前核對
 
-交付可下載 UTF-8 JSON 及簡短核對表：學校／學期、採用的 from/to 與含義、官方校曆及課程詳細頁來源、課號／課名／教師／每段時間與教室、未解決差異。來源、學校說明與個人資料都不新增到 blanktime.schedule/v1 根物件或 courses；保留既有匯入相容性。官方行事曆與個別課程通知有明確停課／補課才轉 exceptions／補課事件；沒有資訊不能用「應該放假」自行推算。
+交付可下載 UTF-8 JSON 及簡短核對表：學校／學期、採用的 from/to 與含義、官方校曆及課程詳細頁來源、課號／課名／教師／每段時間與教室、未解決差異。來源、學校說明與個人資料不寫進匯入 JSON（僅允許既有課表欄位與下述校曆節點）；保留既有匯入相容性。官方行事曆與個別課程通知有明確停課／補課才轉 exceptions／補課事件；沒有資訊不能用「應該放假」自行推算。
+
+
+無分班（班別為 *）只輸出純課號，例如 CO2013、TC5006，不得附加 -*；實際班別才輸出 EE2001-B、MT1011-E。課號主體仍以使用者截圖為準，此為表示法正規化，不替換不同課號。查核官方校曆取得確切寒暑假起訖，可在根物件附 academicMarks:{winterStart:"YYYY-MM-DD或空字串",winterEnd:"YYYY-MM-DD或空字串",summerStart:"YYYY-MM-DD或空字串",summerEnd:"YYYY-MM-DD或空字串",updatedAt:毫秒時間戳}。不知道就省略該節點／留空，不把寒暑假結束與開學日混為停課；網站只標註，不據此產生 exceptions。calendarPrefs:{showTaiwanHolidays:true,updatedAt:毫秒時間戳}亦為選填。驗證器拒絕無分班尾碼 -*，網站仍可讀舊課表並自動正規化顯示。
