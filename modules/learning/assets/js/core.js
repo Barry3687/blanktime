@@ -46,6 +46,7 @@
     return data;
   }
   function validateDiagram(block) {
+    if(block.kind === "svg") { const safety=scope.BlanktimeSvgSafety||(typeof module!=="undefined"?require("../../../../skills/blanktime-study-coach/scripts/svg-safety.js"):null);if(!safety)throw Error("SVG 安全規則尚未載入");safety.validateBlock(block);return; }
     if (block.kind === "bode" && Number.isFinite(block.cutoff) && block.cutoff > 0 && Number.isFinite(block.gain) && block.gain > 0 && ["Hz", "rad/s"].includes(block.unit)) return;
     if (block.kind === "vector" && [block.vector, block.onto].every(v => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite)) && block.onto.some(x => x !== 0)) return;
     if (block.kind === "xy" && typeof block.xLabel === "string" && block.xLabel.trim() && typeof block.yLabel === "string" && block.yLabel.trim() &&

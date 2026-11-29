@@ -23,7 +23,7 @@ function harness(search='',sharedRows=new Map()){
     CustomEvent:class{constructor(type,{detail}){this.type=type;this.detail=detail;}},Event:class{constructor(type){this.type=type;}},setInterval(){},setTimeout,
     fetch:async url=>({ok:true,json:async()=>url==='cloud/config.json'?{supabaseUrl:'https://test.supabase.co',publishableKey:'sb_publishable_test',redirectUrl:'https://example.test/'}:{external:{google:true}}})});
   const run=file=>vm.runInContext(fs.readFileSync(path.join(__dirname,'..',file),'utf8'),context,{filename:file});
-  for(const file of ['assets/value.js','assets/storage.js','assets/planner-core.js','assets/course-state.js','assets/package-validator.js','assets/data.js','cloud/client.js'])run(file);
+  for(const file of ['assets/value.js','assets/storage.js','assets/planner-core.js','assets/course-state.js','skills/blanktime-study-coach/scripts/svg-safety.js','assets/package-validator.js','assets/data.js','cloud/client.js'])run(file);
   const rowKey=(owner,kind,id)=>owner+':'+kind+':'+id;
   const seed=(owner,kind,id,payload,revision=1)=>rows.set(rowKey(owner,kind,id),{user_id:owner,kind,document_id:id,payload:clone(payload),revision});
   const rpc=async(name,args)=>{
@@ -95,13 +95,14 @@ async function main(){
   assert.equal(expired.node('account-login').disabled,false,'a failed callback must still allow a fresh sign-in');
   // Course lifecycle uses the existing course/progress/mastery document kinds.
   const pkg=JSON.parse(fs.readFileSync(path.join(__dirname,'../skills/blanktime-study-coach/examples/minimal-package.json'),'utf8'));
+  const svgExample=JSON.parse(fs.readFileSync(path.join(__dirname,'../skills/blanktime-study-coach/examples/chalkboard-package.json'),'utf8'));const svgBlock=svgExample.lessons[0].concepts[0].sections[0].blocks.find(b=>b.kind==='svg');pkg.lessons[0].concepts[0].sections[0].blocks.push(svgBlock);
   const life=harness();life.seed(A,'course',pkg.courseId,pkg);life.seed(A,'progress',pkg.courseId,{completed:['ch01-c01'],lastId:'ch01-c01'});life.seed(A,'mastery',pkg.courseId,{'ch01-ratio':'C'});await life.start();
   life.window.BlanktimeData.lifecycle(pkg.courseId,'trash');await settle();await life.retry();
   assert.equal(life.get(A,'course',pkg.courseId).payload.status,'trashed');
   assert.deepEqual(life.get(A,'progress',pkg.courseId).payload.completed,['ch01-c01']);
   life.window.BlanktimeData.lifecycle(pkg.courseId,'restore');await settle();await life.retry();
   assert.equal(life.get(A,'course',pkg.courseId).payload.status,'active');
-  assert.ok(life.window.BlanktimeData.library().courses[pkg.courseId]);
+  assert.ok(life.window.BlanktimeData.library().courses[pkg.courseId]);assert.equal(life.window.BlanktimeData.library().courses[pkg.courseId].lessons[0].concepts[0].sections[0].blocks.find(b=>b.kind==='svg').svg,svgBlock.svg);
   const expiredDoc=life.window.BlanktimeCourseState.trash(pkg,Date.now()-31*86400000,randomUUID());
   const oldCourse=life.get(A,'course',pkg.courseId);life.seed(A,'course',pkg.courseId,expiredDoc,oldCourse.revision+1);
   await life.retry();await settle();await life.retry();await life.retry();
@@ -121,7 +122,7 @@ async function main(){
   assert.ok(deviceB.window.BlanktimeData.library().trash[pkg.courseId]);
   assert.deepEqual(Array.from(deviceB.window.BlanktimeData.progress(pkg.courseId)),['ch01-c01']);
   deviceB.window.BlanktimeData.lifecycle(pkg.courseId,'restore');await settle();await deviceB.retry();await deviceA.retry();
-  assert.ok(deviceA.window.BlanktimeData.library().courses[pkg.courseId]);
+  assert.ok(deviceA.window.BlanktimeData.library().courses[pkg.courseId]);assert.equal(deviceA.window.BlanktimeData.library().courses[pkg.courseId].lessons[0].concepts[0].sections[0].blocks.find(b=>b.kind==='svg').svg,svgBlock.svg);
   assert.equal(JSON.parse(deviceA.window.BlanktimeStore.getItem('blanktime:mastery:'+pkg.courseId))['ch01-ratio'],'F');
   const scheduleKey='blanktime:planner:v1',pa=deviceA.window.BlanktimePlannerCore;
   let sa=pa.blank();sa.deadlines={[pkg.courseId]:{at:'2026-12-03T10:00:00+08:00',updatedAt:1}};

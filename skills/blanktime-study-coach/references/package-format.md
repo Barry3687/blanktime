@@ -1,6 +1,6 @@
 # 教材包 v1
 
-新增介接格式為 blanktime.study-package/v1，網站匯入器須明確支援該版本。既有循序漸進章節可取出 lessons 逐章使用 chapters.js 匯入。
+新增介接格式為 blanktime.study-package/v1，網站匯入器須明確支援該版本。使用網站「放入教材」驗證預覽後確認匯入，可選擇先由課表或手動建立的目標課程。
 
 根層欄位
 
@@ -17,7 +17,7 @@
 
 來源含 id、title、pages、pdfPages。頁碼未知時填「未標頁碼」並寫 warnings；照片用檔名及圖片序號；PPT 記錄投影片編號。sources 只列實際可讀來源。
 
-每個觀念含 id、title、goal、prerequisites（文字陣列）、sources（來源 ID）、sections、quiz。sections 每筆含 title、origin、blocks。文字和 LaTeX 公式使用 text/formula 區塊，區塊內容放 text。圖片使用 image 區塊，src 為 assets/images/ 下的實際檔案路徑，並附 alt 和 caption。支援的 diagram 格式沿用目的地 content/FORMAT.md，不能憑空增加圖表類型。
+每個觀念含 id、title、goal、prerequisites（文字陣列）、sources（來源 ID）、sections、quiz。sections 每筆含 title、origin、blocks。文字和 LaTeX 公式使用 text/formula 區塊，區塊內容放 text。圖片使用 image 區塊，src 為 assets/images/ 下的實際檔案路徑，並附 alt 和 caption。diagram 向下相容 bode、vector、xy；新增內嵌靜態 svg，規則如下。
 
 quiz 含 prompt、options（四個不重複字串）、answer（0 至 3）、hint、explanations（四個字串）。答案與解析獨立於課文，UI 先隱藏，選項由網站確定性判分。文字推導只有經 AI 或人工實際批改後才能標記已批改。
 
@@ -31,3 +31,19 @@ quiz 含 prompt、options（四個不重複字串）、answer（0 至 3）、hin
 
 PDF/PPT/照片原檔及附件不內嵌 JSON，與教材包一起保存在使用者指定私人位置。文字及公式禁止當成可執行 HTML；網站需清理 Markdown/HTML 或使用安全文字區塊。圖片亦需核對路徑及權限。
 
+
+## 安全黑底白線 SVG
+
+只有電路、場線／高斯面、幾何／座標／複數平面、波形、分布或流程看圖更清楚時，主動產出；純文字定義與計算不硬湊圖。範例：
+
+```json
+{"type":"diagram","kind":"svg","svg":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 120\"><line x1=\"24\" y1=\"60\" x2=\"296\" y2=\"60\" stroke=\"#F4F4F6\"/><text x=\"160\" y=\"38\" text-anchor=\"middle\" fill=\"#F4F4F6\">示意主線</text></svg>","alt":"左右端點相連的水平主線","caption":"自編示意；正式圖解須依教材標示意義。"}
+```
+
+- 單一svg根元素，必填非空svg、alt、caption；viewBox=minX minY width height，四個有限數值且width/height>0。單張SVG最多40960 UTF-8 bytes；節點最多2048、深度最多48，不接受XML宣告、DOCTYPE、CDATA或自訂實體。
+- 只允許svg、g、title、desc、defs、marker、path、line、polyline、polygon、rect、circle、ellipse、text、tspan。屬性亦為白名單：幾何座標／path／points／viewBox、靜態fill/stroke色碼、線寬／端點／虛線／透明度、transform、文字字型／對齊及marker箭頭參數。完整且網站／渲染共用的唯一規則位於[scripts/svg-safety.js](../scripts/svg-safety.js)。
+- 禁止script、foreignObject、iframe、object、embed、image、use、style、a、animate*、set；禁止on*、style、href、xlink:href、src與其他未列屬性。禁止javascript:、data:、http:、https:與url(...)；唯一例外為根xmlns固定SVG命名空間（不發出網路請求），及marker-start/mid/end的url(#localId)，且須指向同張defs內有唯一id的marker。id用英文字母起首，後接英文、數字、底線、點或連字號。
+- 畫布固定 #0D0E12，SVG可透明底或畫同色背景；主線#F4F4F6、輔助#8C92A4，可少量高對比強調色。fill/stroke使用#hex、none或支援的靜態顏色，字體使用本機字型；不要加入CSS或外部字型。標籤清楚、留白足、不重疊；手機等比縮放，避免大量細小文字。
+- 網站與本機驗證器拒絕不合規圖；渲染端再驗證、DOMParser解析並以createElementNS逐節點重建，內部ID重新命名避免多圖碰撞，不以innerHTML插入原字串。SVG字串隨既有course文件與v2備份保存，不新增kind或上傳原始教材。
+
+驗證：`node skills/blanktime-study-coach/scripts/validate-package.cjs <教材包.json>`。通過格式仍需人工核對圖意、標籤及來源頁碼。

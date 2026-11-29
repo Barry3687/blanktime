@@ -44,6 +44,7 @@ function validatePackage(data) {
             /^assets\/images\/[a-zA-Z0-9_./-]+\.(svg|png|jpg|jpeg|webp)$/.test(block.src ?? "")
             && !block.src.includes("..") && nonempty(block.alt), "圖片路徑或說明錯誤");
           if (block.type === "diagram") requireCondition(nonempty(block.kind), "缺少圖表類型，需再由目的地驗證");
+          if (block.type === "diagram" && block.kind === "svg") { requireCondition(window.BlanktimeSvgSafety, "SVG 安全驗證器尚未載入"); window.BlanktimeSvgSafety.validateBlock(block); }
         }
       }
       const quiz = concept.quiz;

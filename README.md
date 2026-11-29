@@ -18,10 +18,11 @@
 - **每日安排（今天）與今日 4 格摘要**：頂部摘要列一覽當日進度、最近考試／作業倒數、全課程理解進度與唯讀番茄鐘今日／近 7 天專注次數。時間軸保留現在時間線、3px 語意色條、三小時課程逐小時分段與**同起訖時段合併大格子**；使用者事項移除外露按鈕，改為**電腦點擊／手機 480ms 長按**開「事項詳細內容」完成、編輯或自訂確認刪除；讀書時段保留明確 `完成／未完成` 鈕與頂部平靜未完成提示條。
 - **動態四象限與跨凌晨讀書計畫**：四象限僅放使用者事項，自動依截止時間（無另填時退回取日期）與基礎重要度動態拉開 X／Y 座標並避讓重疊。作息結束時間支援設定至**隔天凌晨（`00:00–06:00`）**，跨午夜排程自動合法映射至次日，嚴守每次讀書 30／60 分鐘、每段休息 ≥ 30 分鐘與每日獨立 30 分鐘彈性時間。「我的讀書計畫」頂部提供純 CSS／SVG **全學期學習統計總覽**（各科理解條、熟悉度分布與本週讀書時數）。
 - **月曆、免費節日同步與 `.ics` 匯出**：週日優先、今日獨立高亮、日期標題圓角膠囊呈現節日與寒暑假起訖（不誤觸停課）。支援免費背景同步台灣行政院辦公日曆表（`TaiwanCalendar`）並內建 **2000–2035 完整離線基本年表**（含精確農曆、清明與 2026–2027 核對補假）。可一鍵匯出標準 RFC 5545 `blanktime-calendar.ics`（含固定課表 `RRULE`/`EXDATE`、補課、事項與考前 `VALARM` 提醒）至 Google／Apple 行事曆。
-- **單一互動式「每週工作表（週檢視）」**：整合週檢視與每週課表網格（週日～週六 08:00–22:00、`60px/小時`、響應欄位寬度 5 項純內容排版、課號自動去除尾端 `-*`），支援切換「**完整工作表／只看固定課表**」與上下週。**點擊空白小時格**即可直接帶入日期與起訖時間自訂事項或課程；點擊課表開「課程詳細內容」執行 `調課`、`停課（不補課）` 與撤銷。內建 **`自動安排本週空格`**（於空白格以虛線色塊即時預覽、保留既有行程並扣除已分配工時，確認才加入）與 **`複製本週空格給 AI`**。
+- **單一互動式「每週工作表（週檢視）」**：整合週檢視與每週課表網格（週日～週六 08:00–22:00、`60px/小時`、響應欄位寬度 5 項純內容排版、課號自動去除尾端 `-*`），支援切換「**完整工作表／只看固定課表**」與上下週。**點擊空白小時格**即可直接帶入日期與起訖時間自訂事項或課程；點擊課表開「課程詳細內容」（含補課色塊）執行 `調課`、`停課（不補課）` 與撤銷。內建 **`自動安排本週空格`**（於空白格以虛線色塊即時預覽、保留既有行程並扣除已分配工時，確認才加入）與 **`複製本週空格給 AI`**，工具列可直接 `新增事項`（含全天與網格外期限）。
 
 ### 3. 先有課程、再放入教材（原生 SPA 三層與純本地 MathJax）
 - **三層原生學習架構**：**我的課程**（自動帶入並合併固定課表多時段＋支援手動新增空白課＋搜尋與三種排序）→ **單一課程專屬頁**（未放教材即可管理該科考試／作業／範圍備註並雙向同步行事曆與四象限；放入教材自動綁定課表並無縫遷移既有考試與期限；含各章 `A+／A／B／C／F` 熟悉度與本科最多 14 天自動排程預覽）→ **逐觀念閱讀頁**（章內迷你進度條、「只看未理解」篩選、白話理解 → 公式應用 → 四選一驗證題即時正解與全選項解析、預設收合一鍵複製批改區）。
+- **安全黑底白線 SVG 教材圖解**：教材包支援 `diagram.kind = "svg"`（必填 `svg`／`alt`／`caption`、單圖 ≤40KB 與合法正數 `viewBox`），網站與 Skill 共用靜態白名單；渲染逐節點安全重建並隔離箭頭 ID，拒絕腳本、事件、樣式與外部連結。7 套主題維持黑底白線與手機等比縮放，沿用 `course` 同步與 v2 備份。[自編電路教材範例](skills/blanktime-study-coach/examples/chalkboard-package.json)。
 - **純本地 MathJax 3.2.2**：自託管 `tex-svg.js`（Apache 2.0 授權），於首次顯示含公式觀念時非阻塞單例載入，零外部 CDN 依賴，離線亦可完整排版。
 - **30 天跨裝置垃圾桶**：刪除教材包移入 30 天垃圾桶（保留進度與熟悉度、不誤刪固定課表），可還原或經二次確認永久清除並寫入防復活標記。
 
@@ -48,8 +49,8 @@
 ## 驗證狀態與已知限制
 
 ### 已完成驗證（誠實區分自動化、模擬與實機）
-- **自動化檢查**：以下清單全部 **19 項** Node 自動化測試與範例驗證通過（含行程、跨凌晨排程、每週工作表防重複派工與先備順序、三層學習、課號正規化、`A+` 全鏈、離線 2000–2035 節日、免費同步 mock、`.ics` RFC 5545 規格、垃圾桶生命週期、衝突重試與雙客戶端協調模擬）。
-- **瀏覽器與離線 CSP 回歸**：本機 CSP 封鎖外部資源伺服器（`scripts/preview-offline.py`）下，`/scripts/math-render.test.html`、`/scripts/learning-browser.test.html`、`/scripts/campus-browser.test.html` 與 `/scripts/weekly-browser.test.html` 皆 PASS，驗證純本地 MathJax SVG 零外部請求、節日與即時天氣離線靜默降級、7 套深／淺主題於桌面與 390px 模擬視窗無整頁橫向溢出且 Console 零錯誤／404。
+- **自動化檢查**：以下清單全部 **20 項** Node 自動化測試與範例驗證通過（含行程、跨凌晨排程、每週工作表防重複派工與先備順序、三層學習、課號正規化、`A+` 全鏈、離線 2000–2035 節日、免費同步 mock、`.ics` RFC 5545 規格、垃圾桶生命週期、衝突重試與雙客戶端協調模擬）。
+- **瀏覽器與離線 CSP 回歸**：本機 CSP 封鎖外部資源伺服器（`scripts/preview-offline.py`）下，`/scripts/math-render.test.html`、`/scripts/learning-browser.test.html`、`/scripts/campus-browser.test.html` 與 `/scripts/weekly-browser.test.html`、`/scripts/svg-browser.test.html` 皆 PASS，驗證安全 SVG 匯入／DOM 重建／惡意內容拒絕／箭頭 ID 隔離與備份、補課撤銷入口與新增事項、純本地 MathJax SVG 零外部請求、節日與即時天氣離線靜默降級、7 套深／淺主題於桌面與 390px 模擬視窗無整頁橫向溢出且 Console 零錯誤／404。
 - **本機連線與登入驗收**：已完成單機真實 Google 登入與 Supabase 讀寫、同電腦雙獨立快取客戶端同步、本機實連 TaiwanCalendar 2026 同步與 Open-Meteo 東京天氣回應，以及 `.ics` 下載驗證。
 
 ### 目前限制與待補實測
@@ -61,11 +62,11 @@
 ## 開發、預覽與自動化測試
 
 - **一般本機預覽**：`python -m http.server 8765`，開啟 `http://127.0.0.1:8765/`
-  - 本地瀏覽器回歸頁：`/scripts/math-render.test.html`、`/scripts/learning-browser.test.html`、`/scripts/campus-browser.test.html`、`/scripts/weekly-browser.test.html`
+  - 本地瀏覽器回歸頁：`/scripts/math-render.test.html`、`/scripts/learning-browser.test.html`、`/scripts/campus-browser.test.html`、`/scripts/weekly-browser.test.html`、`/scripts/svg-browser.test.html`
 - **嚴格離線 CSP 預覽**：`python scripts/preview-offline.py`，開啟 `http://127.0.0.1:8766/`（封鎖外部腳本、連線與字型，驗證純本地 MathJax 與離線降級零報錯）
 - **真實 Google 登入本機驗收**：`python scripts/preview-auth.py`（僅綁 `127.0.0.1`；臨時 OAuth 回傳網址須先確認並於驗收後移除，正式 `cloud/config.json` 不改動）
 
-### 自動化檢查清單（19 項）
+### 自動化檢查清單（20 項）
 1. `node scripts/check.cjs`
 2. `node scripts/integration.test.cjs`
 3. `node scripts/planner.test.cjs`
@@ -85,6 +86,7 @@
 17. `node scripts/cloud-sql.test.cjs`（需另安裝 `@electric-sql/pglite` 或傳入 `dist/index.cjs` 路徑）
 18. `node modules/learning/tests/core.test.js`
 19. `node modules/learning/tests/figures.test.js`
+20. `node scripts/svg.test.cjs`
 
 ---
 

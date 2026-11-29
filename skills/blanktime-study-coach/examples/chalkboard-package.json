@@ -1,0 +1,97 @@
+{
+  "format": "blanktime.study-package/v1",
+  "courseId": "chalkboard-series-example",
+  "title": "黑板圖解範例：串聯電阻（自編）",
+  "revision": 1,
+  "warnings": [
+    "本教材為自編介面與格式範例，不代表使用者課堂教材。"
+  ],
+  "lessons": [
+    {
+      "id": "ch01-series",
+      "title": "串聯電阻",
+      "sources": [
+        {
+          "id": "self",
+          "title": "自編示意教材",
+          "pages": "示意第1頁",
+          "pdfPages": "不適用"
+        }
+      ],
+      "concepts": [
+        {
+          "id": "ch01-c01",
+          "title": "同一路徑的電流",
+          "goal": "用總電阻計算串聯電路電流",
+          "prerequisites": [],
+          "sources": [
+            "self"
+          ],
+          "sections": [
+            {
+              "title": "白話理解",
+              "origin": "自編補充",
+              "blocks": [
+                {
+                  "type": "text",
+                  "text": "電流沿同一條沒有分支的路徑流過兩個電阻，因此兩者的電流相同。"
+                },
+                {
+                  "type": "diagram",
+                  "kind": "svg",
+                  "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 640 240\"><rect width=\"640\" height=\"240\" fill=\"#0D0E12\" stroke=\"none\"/><defs><marker id=\"arrow\" viewBox=\"0 0 8 8\" refX=\"7\" refY=\"4\" markerWidth=\"8\" markerHeight=\"8\" orient=\"auto\"><path d=\"M0 1 L7 4 L0 7 Z\" fill=\"#F4F4F6\" stroke=\"none\"/></marker></defs><g fill=\"none\" stroke=\"#F4F4F6\" stroke-width=\"2.4\" stroke-linejoin=\"round\"><path d=\"M70 120 H170 l10 -16 l16 32 l16 -32 l16 32 l16 -32 l10 16 H340 l10 -16 l16 32 l16 -32 l16 32 l16 -32 l10 16 H560\"/><line x1=\"275\" y1=\"70\" x2=\"325\" y2=\"70\" marker-end=\"url(#arrow)\"/><circle cx=\"70\" cy=\"120\" r=\"5\"/><circle cx=\"560\" cy=\"120\" r=\"5\"/></g><g fill=\"#F4F4F6\" stroke=\"none\" font-family=\"sans-serif\" font-size=\"20\" text-anchor=\"middle\"><text x=\"210\" y=\"55\">R1 = 100 Ω</text><text x=\"380\" y=\"55\">R2 = 200 Ω</text><text x=\"300\" y=\"40\" fill=\"#8C92A4\">I</text><text x=\"70\" y=\"175\">+ 6 V</text><text x=\"560\" y=\"175\">0 V</text><text x=\"320\" y=\"215\">同一條串聯路徑，電流相同</text></g></svg>",
+                  "alt": "兩個串聯電阻由左端正六伏特連至右端零伏特，箭頭表示電流向右",
+                  "caption": "自編靜態示意：串聯路徑的總電阻為 R1 + R2，電流方向沿電位降低方向。"
+                }
+              ]
+            },
+            {
+              "title": "公式與適用條件",
+              "origin": "自編補充",
+              "blocks": [
+                {
+                  "type": "formula",
+                  "text": "I=\\frac{V}{R_1+R_2}"
+                },
+                {
+                  "type": "text",
+                  "text": "I 是電流（A）、V 是兩端電壓差（V）、R1 與 R2 是電阻（Ω）。直流、理想導線與線性電阻下，依歐姆定律及串聯電阻相加得到。"
+                }
+              ]
+            }
+          ],
+          "quiz": {
+            "prompt": "兩端電壓差6 V，R1=100 Ω、R2=200 Ω，串聯電流多少？",
+            "options": [
+              "10 mA",
+              "20 mA",
+              "30 mA",
+              "60 mA"
+            ],
+            "answer": 1,
+            "hint": "先將串聯電阻相加，再套用歐姆定律。",
+            "explanations": [
+              "10 mA 需要600 Ω總電阻。",
+              "6 ÷ (100+200) = 0.02 A，即20 mA。",
+              "30 mA 是只取200 Ω時的結果。",
+              "60 mA 是只取100 Ω時的結果。"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "study": [
+    {
+      "chapterId": "ch01-series",
+      "mastery": null,
+      "tasks": [
+        {
+          "conceptId": "ch01-c01",
+          "minutes": 30,
+          "prerequisiteIds": []
+        }
+      ]
+    }
+  ]
+}

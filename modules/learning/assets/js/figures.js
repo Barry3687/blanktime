@@ -202,7 +202,28 @@ window.LectureFigures = (() => {
     }
     return svg;
   }
+  function safeSvg(spec) {
+    const safety=window.BlanktimeSvgSafety;if(!safety)throw Error("SVG 安全規則尚未載入");
+    const checked=safety.validateBlock(spec),parsed=new DOMParser().parseFromString(spec.svg,"image/svg+xml");
+    if(parsed.querySelector("parsererror")||parsed.documentElement.localName!=="svg")throw Error("SVG XML 解析失敗");
+    const prefix="chalk-"+(++serial),ids=new Map(checked.ids.map(id=>[id,prefix+"-source-"+id]));
+    function rebuild(source,isRoot=false,inheritedFill="none") {
+      if(source.nodeType===3)return document.createTextNode(source.textContent);
+      if(source.nodeType!==1||source.tagName!==source.localName||!safety.tags.includes(source.localName)||source.namespaceURI&&source.namespaceURI!==NS)throw Error("SVG 節點不在白名單");
+      const target=document.createElementNS(NS,source.localName);
+      for(const attr of source.attributes){safety.attribute(source.localName,attr.name,attr.value,isRoot);if(attr.name==="xmlns"||isRoot&&attr.name==="aria-label")continue;
+        let value=attr.value;if(attr.name==="id")value=ids.get(value);if(["marker-start","marker-mid","marker-end"].includes(attr.name)&&value!=="none")value="url(#"+ids.get(value.slice(5,-1))+")";target.setAttribute(attr.name,value);
+      }
+      const fill=source.getAttribute("fill")||inheritedFill;
+      if(["text","tspan"].includes(source.localName)){if(!source.hasAttribute("fill")&&fill==="none")target.setAttribute("fill","#F4F4F6");if(!source.hasAttribute("stroke"))target.setAttribute("stroke","none");}
+      for(const child of source.childNodes){if(isRoot&&child.nodeType===1&&["title","desc"].includes(child.localName))continue;target.append(rebuild(child,false,fill));}return target;
+    }
+    const svg=rebuild(parsed.documentElement,true);
+    if(!svg.hasAttribute("stroke"))svg.setAttribute("stroke","#F4F4F6");if(!svg.hasAttribute("fill"))svg.setAttribute("fill","none");if(!svg.hasAttribute("stroke-width"))svg.setAttribute("stroke-width","1.8");svg.setAttribute("color","#F4F4F6");svg.setAttribute("role","img");svg.setAttribute("aria-labelledby",prefix+"-title "+prefix+"-desc");
+    svg.prepend(node("title",{id:prefix+"-title"},spec.alt),node("desc",{id:prefix+"-desc"},spec.caption));return svg;
+  }
   return { coordinateDiagram, render(spec) {
+    if (spec.kind === "svg") return safeSvg(spec);
     if (spec.kind === "bode") return bodeDiagram(spec);
     if (spec.kind === "vector") return vectorDiagram(spec);
     if (spec.kind === "xy") return xyDiagram(spec);

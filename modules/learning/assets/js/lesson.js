@@ -60,6 +60,7 @@ function renderBlock(block, host) {
   if (block.type === "formula") host.append(element("div", `\\[${block.text}\\]`, "formula"));
   if (block.type === "image" || block.type === "diagram") {
     const figure = element("figure", undefined, "lesson-figure");
+    if (block.type === "diagram" && block.kind === "svg") figure.classList.add("is-chalkboard-svg");
     if (block.type === "image") {
       const image = element("img");
       image.src = (spa?"modules/learning/":"../") + block.src; image.alt = block.alt;
@@ -70,7 +71,7 @@ function renderBlock(block, host) {
       catch (error) { figure.append(element("p", `圖表待修正：${error.message}`)); }
     }
     figure.append(element("figcaption", block.caption || block.alt || "依本觀念資料繪製"));
-    if (block.type === "diagram") figure.append(element("p", "小螢幕可在圖表內橫向捲動。", "fine-print"));
+    if (block.type === "diagram" && block.kind !== "svg") figure.append(element("p", "小螢幕可在圖表內橫向捲動。", "fine-print"));
     host.append(figure);
   }
 }

@@ -20,3 +20,5 @@ description: 依留白日程提供的每週空白時段、課表、期限與未�
 ```
 
 範例時刻不可直接套用，必須由使用者本週空格重新計算。只有已提供連結時才加入courseId/conceptId。考試、作業與報告分別用exam/assignment/report，需要日期期限可填ISO deadline。JSON交回「匯入與管理課表」逐筆預覽，確認後才加入每週工作表；不聲稱已替使用者套用。
+
+本機驗證輸出的行程：`node skills/blanktime-ncu-schedule/scripts/validate-schedule.cjs <輸出.json>`。通過後仍需在每週工作表匯入入口逐筆預覽，使用者確認才加入。

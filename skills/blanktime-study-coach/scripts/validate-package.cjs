@@ -1,5 +1,6 @@
 "use strict";
 const fs = require("node:fs");
+const svgSafety = require("./svg-safety.js");
 
 function requireCondition(condition, message) {
   if (!condition) throw new Error(message);
@@ -47,6 +48,7 @@ function validatePackage(data) {
             /^assets\/images\/[a-zA-Z0-9_./-]+\.(svg|png|jpg|jpeg|webp)$/.test(block.src ?? "")
             && !block.src.includes("..") && nonempty(block.alt), "圖片路徑或說明錯誤");
           if (block.type === "diagram") requireCondition(nonempty(block.kind), "缺少圖表類型，需再由目的地驗證");
+          if (block.type === "diagram" && block.kind === "svg") svgSafety.validateBlock(block);
         }
       }
       const quiz = concept.quiz;

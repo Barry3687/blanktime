@@ -91,7 +91,7 @@
     host.append(text('p', '讀書進度與章節熟悉度分開記錄，答對一題不會自動升級。可在上方預覽一週規則排程，確認後加入每日安排。'));
   }
   $('copy-prompt').onclick = async () => {
-    const prompt = '請使用留白日程教材教練 Skill，依我提供的教材製作繁體中文逐觀念教學。每個觀念提供來源頁碼、白話解釋、公式與推導、考試精簡寫法及一道四選一驗證題，輸出 blanktime.study-package/v1 JSON。格式與 Skill：' + new URL('skills/blanktime-study-coach/SKILL.md',location.href).href + '；格式範例：' + new URL('skills/blanktime-study-coach/examples/minimal-package.json',location.href).href + '。先確認教材範圍與無法辨識的部分。';
+    const prompt = '請使用留白日程教材教練 Skill，依我提供的教材製作繁體中文逐觀念教學。每個觀念提供來源頁碼、白話解釋、公式與推導、考試精簡寫法及一道四選一驗證題，輸出 blanktime.study-package/v1 JSON。格式與 Skill：' + new URL('skills/blanktime-study-coach/SKILL.md',location.href).href + '；格式範例：' + new URL('skills/blanktime-study-coach/examples/minimal-package.json',location.href).href + '。先確認教材範圍與無法辨識的部分。只有看圖明顯比純文字清楚的電路、場線／高斯面、幾何、複數平面、波形、機率分布或流程結構，才主動加入靜態黑底白線 SVG：type=diagram、kind=svg，附非空 svg、alt、caption，單張最多40960 UTF-8 bytes，正數寬高 viewBox。黑底#0D0E12或透明底，主線#F4F4F6、輔助#8C92A4，文字留足間距不重疊；純定義與計算不硬加圖。只用Skill格式列出的幾何／文字白名單，禁止script、foreignObject、style、事件屬性、外連與圖片；只有marker-start/mid/end可用url(#localId)參照同張defs箭頭。先有課程再放教材，可在匯入時指定目標課程，自動綁定課表並遷移既有考試作業與期限。';
     try { await navigator.clipboard.writeText(prompt); $('prompt-status').textContent = '已複製，貼到 ChatGPT／Gemini 並附上教材即可。'; }
     catch { $('prompt-status').textContent = prompt; }
   };

@@ -51,8 +51,8 @@
 - **單一互動式「每週工作表（週檢視）」**：
   - 行事曆僅保留「月曆」與「每週工作表（週檢視）」兩視圖（已移除舊條列 `#week-list` 與月曆下方重複固定課表）。
   - 支援「**完整工作表**」與「**只看固定課表**」兩模式，並提供「上一週／回本週／下一週」。保留週日～週六 08:00–22:00、每小時 `60px`（`TIMETABLE_HOUR = 60`）、星期欄 `minmax(110px, 1fr)`、表寬 `min-width: 840px`（手機僅工作表區內橫向捲動）。日期欄首顯示真實日期、今日高亮與節日／學期徽章；全天、僅截止與 08:00–22:00 以外事項列於欄首精簡區，週六跨凌晨附隔日延伸清單。
-  - 課表色塊維持 5 項純內容（課名、正規化去 `-*` 課號、教授、地點、時間，無前綴）與 container query 寬欄橫排／窄欄折行；點空白小時格依模式自動帶入新增事項或固定課程時間。
-  - 點固定課表開「課程詳細內容」（完整模式鎖定該日、固定模式可選日期），支援 `調課`（原日入 `exceptions`＋補課事件）、`停課（不補課）`、撤銷紀錄、教材綁定與基本資料編輯；補課編修保留 `rescheduledFrom` 與課號／教授／教室。
+  - 課表色塊維持 5 項純內容（課名、正規化去 `-*` 課號、教授、地點、時間，無前綴）與 container query 寬欄橫排／窄欄折行；點空白小時格依模式自動帶入新增事項或固定課程時間；工作表工具列另有「新增事項」可加入全天或網格外期限。
+  - 點固定課表與補課色塊開「課程詳細內容」（完整模式鎖定該日、固定模式可選日期），支援 `調課`（原日入 `exceptions`＋補課事件）、`停課（不補課）`、撤銷紀錄、教材綁定與基本資料編輯；補課編修保留 `rescheduledFrom` 與課號／教授／教室。
   - **工作表內預覽排程與 AI 協作**：`自動安排本週空格` 使用 `createPlan(..., { preservePlans: true })` 保留所有既有行程並扣除已分配未完成工時與先備時間，以 `.wk-preview` 虛線色塊即時預覽、確認前檢查基準／週期／已開始時刻，取消或變更狀態即撤銷。`複製本週空格給 AI` 輸出 `weeklyFreeSlots`、課表、期限、未理解觀念與 `skills/blanktime-weekly-planner/SKILL.md` 規則；「匯入與管理課表」支援僅含 `events` 的 `blanktime.schedule/v1` 逐筆預覽追加。
 
 ## 教材、教學與三大 Skills
@@ -65,6 +65,7 @@
 - **逐觀念教學與純本地 MathJax**：
   - 教學依序為白話理解、公式應用（長推導預設收合）、四選一驗證題（提交後不論對錯立即顯示正解與全部選項解析，作答前隱藏）；須手動確認理解，不得因單題答對自動升為 A／A+。閱讀側欄顯示章內迷你進度條、已理解勾選與「只看未理解」篩選。解題批改為預設收合的一鍵複製區（草稿存帳號本機快取，不呼叫任何 `/api/status` 或 `/api/review`）。
   - **純本地 MathJax**：自託管 MathJax 3.2.2 `tex-svg.js` 與 `LICENSE`（`modules/learning/assets/vendor/mathjax/`），由 `assets/local-math.js` 於首次顯示含公式觀念時非阻塞單例載入，禁止覆寫 `window.MathJax` 或動態載入外部 CDN；離線須正常排版且零外部請求。
+- **安全黑底白線 SVG 教材圖解**：`diagram.kind = "svg"` 必填非空 `svg`／`alt`／`caption`，單圖 UTF-8 ≤40960 bytes、單一 SVG 根與正數 `viewBox`。網站、Skill 與渲染端共用 `skills/blanktime-study-coach/scripts/svg-safety.js` 靜態標籤／屬性白名單，拒絕腳本、事件、style、外連與可執行內容；只允許同圖 defs marker 參考。DOMParser 後逐節點 `createElementNS` 重建、隔離內部 ID，不得直接 innerHTML 插入原始 SVG。7 主題固定黑底白線且手機等比縮放，沿用 `course` 與 v2 備份，保留既有 bode／vector／xy／image。
 - **三大免費 Skills**：
   - 教材教練：`skills/blanktime-study-coach/`（`blanktime.study-package/v1`，支援 `A+/A/B/C/F` 或 `null`）。
   - 課表查核：`skills/blanktime-ncu-schedule/`（`blanktime.schedule/v1`，官方校曆、中大課程詳細頁查核、無分班 `*` 輸出純課號、選填 `academicMarks`、嚴格排除姓名與學號）。
