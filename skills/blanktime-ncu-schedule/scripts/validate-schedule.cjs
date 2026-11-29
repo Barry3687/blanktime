@@ -9,7 +9,7 @@ function fields(obj,allowed){if(!obj||typeof obj!=='object'||Array.isArray(obj))
 function validateSchedule(raw){
  fields(raw,['format','courses','events']);if(raw.format!=='blanktime.schedule/v1'||!Array.isArray(raw.courses)||!Array.isArray(raw.events))throw Error('格式需為 blanktime.schedule/v1');
  const state=P.blank();state.courses=raw.courses.map(c=>{fields(c,['id','code','title','professor','room','linkedCourseId','weekday','start','end','from','to','exceptions','skipHolidays','updatedAt']);return {...c,exceptions:c.exceptions??[],skipHolidays:c.skipHolidays??true};});
- state.events=raw.events.map(e=>{fields(e,['id','title','code','professor','room','linkedCourseId','type','date','start','end','importance','includeCalendar','includeMatrix','completed','source','updatedAt','rescheduledFrom','deadline']);return {...e,source:'user',importance:e.importance??0,completed:e.completed??false};});
+ state.events=raw.events.map(e=>{fields(e,['id','title','code','professor','room','linkedCourseId','type','date','start','end','importance','includeCalendar','includeMatrix','completed','source','updatedAt','rescheduledFrom','deadline','courseId','note']);return {...e,source:'user',importance:e.importance??0,completed:e.completed??false};});
  for(const e of state.events){if(e.rescheduledFrom){fields(e.rescheduledFrom,['courseId','date']);const c=state.courses.find(c=>c.id===e.rescheduledFrom.courseId),date=e.rescheduledFrom.date;if(!c)throw Error('補課找不到原課程');P.day(date);if(date<c.from||date>c.to||P.day(date).getDay()!==c.weekday||!c.exceptions.includes(date))throw Error('調課原日期必須符合課表且列於 exceptions');}}
  return P.validate(state);
 }

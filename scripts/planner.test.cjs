@@ -40,3 +40,20 @@ const done=core.blank();done.events=[{id:'done-block',title:'已完成的排程'
 const replanned=core.createPlan(done,tasks,from,1,now);
 assert.ok(replanned.events.filter(e=>e.type==='study').every(e=>core.minutes(e.start)>=600),'completed blocks retained in the calendar must not be double-booked');
 console.log('PASS: recurring classes, holiday exceptions, matrix filtering, dependencies, 30/60-minute units, 30-minute rests/flex, deadlines, no past scheduling and explicit unallocated tasks.');
+
+// Date fallback, continuous seven-day boundary, and non-saturating importance.
+const dated={type:'exam',date:'2026-12-01',importance:95};
+assert.equal(core.eventDeadline(dated),'2026-12-01T23:59:00');
+assert.equal(core.priority({...dated,start:'09:00'},Date.parse('2026-12-01T10:00:00')).urgency,100);
+for(const [h,low,high] of [[0,100,100],[24,90,90],[168,50,50],[720,20,20],[1000,10,20]]){const p=core.priority({...dated,deadline:new Date(now+h*3600000).toISOString()},now);assert.ok(p.urgency>=low&&p.urgency<=high);}
+assert.ok(core.priority({...dated,deadline:new Date(now+24*3600000).toISOString()},now).importance>core.priority({...dated,deadline:new Date(now+36*3600000).toISOString()},now).importance);
+assert.ok(core.priority({...dated,deadline:new Date(now+100*86400000).toISOString()},now).importance>=55);
+const grouping=core.groupAgenda([{id:'exam',date:from,start:'15:00',end:'18:00'},{id:'course',date:from,start:'15:00',end:'18:00'},{id:'all',date:from},{id:'due',date:from,start:'15:00',end:'18:00',deadlineOnly:true},{id:'otherday',date:core.addDays(from,1),start:'15:00',end:'18:00'}]);
+assert.equal(grouping.length,4);assert.deepEqual(grouping[0].items.map(e=>e.id),['exam','course']);
+const scoped=core.blank();scoped.events=[{id:'other-plan',title:'別科原排程',type:'study',source:'plan',date:from,start:'10:00',end:'11:00',courseId:'other',importance:0,updatedAt:1},{id:'mine-old',title:'本科待更新',type:'study',source:'plan',date:from,start:'15:00',end:'16:00',courseId:'mine',importance:0,updatedAt:1},{id:'mine-manual',title:'手動未完成',type:'study',source:'plan',date:from,start:'16:30',end:'17:00',courseId:'mine',importance:0,manualIncomplete:true,updatedAt:1}];
+const scopedPlan=core.createPlan(scoped,[{id:'mine:t',title:'本科',minutes:60,courseId:'mine',conceptId:'c',prerequisites:[]}],from,1,now,'mine');
+assert.ok(scopedPlan.events.filter(e=>e.type==='study').every(e=>e.end<='10:00'||e.start>='11:00'));
+let counter=0;const applied=core.applyCoursePlan(scoped,scopedPlan,'mine',now,()=> 'new-'+(++counter));
+assert.ok(applied.events.some(e=>e.id==='other-plan'));assert.ok(applied.events.some(e=>e.id==='mine-manual'));assert.ok(!applied.events.some(e=>e.id==='mine-old'));assert.ok(applied.tombstones.includes('mine-old'));assert.ok(!applied.tombstones.includes('other-plan'));
+assert.ok(core.retainPlan({...scoped.events[1],start:'09:00',end:'11:00'},now+10*3600000));
+console.log('PASS: event-date priority fallback, continuous urgency/importance, exact-time groups, scoped plans retain other courses and manual/ongoing records.');

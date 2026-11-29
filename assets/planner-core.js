@@ -25,6 +25,8 @@
       if(e.includeCalendar!==undefined&&typeof e.includeCalendar!=='boolean')throw Error('重要行事曆選項錯誤');
       if(e.estimate!==undefined&&(!Number.isFinite(e.estimate)||e.estimate<=0||e.estimate>1440))throw Error('預估工時錯誤');
       if(e.manualIncomplete!==undefined&&typeof e.manualIncomplete!=='boolean')throw Error('未完成狀態錯誤');
+      if(e.courseId!==undefined&&e.courseId!==null&&(typeof e.courseId!=='string'||e.courseId.length>200))throw Error('所屬課程 ID 須為 200 字元以內的字串');
+      if(e.note!==undefined&&(typeof e.note!=='string'||e.note.length>500))throw Error('備註須為 500 字元以內的字串');
     }
     for(const c of state.courses){if(!Number.isInteger(c.weekday)||c.weekday<0||c.weekday>6)throw Error('課表星期錯誤');day(c.from);day(c.to);if(c.to<c.from)throw Error('課表結束日期早於開始');const a=minutes(c.start),b=minutes(c.end);if(a>=b||a%5||b%5)throw Error('課程時間錯誤');if(!Array.isArray(c.exceptions))throw Error('停課日期格式錯誤');c.exceptions.forEach(day);}
     for(const c of state.courses)for(const k of ['professor','room','linkedCourseId'])if(c[k]!==undefined&&(typeof c[k]!=='string'||c[k].length>200))throw Error('課程詳細資料格式錯誤');
@@ -62,29 +64,50 @@
     return null;
   }
   function retainPlan(event,now=Date.now()){
-    return event.completed===true||event.manualIncomplete===true||!!event.end&&stamp(event.date,minutes(event.end))<=now;
+    return event.completed===true||event.manualIncomplete===true||!!event.start&&stamp(event.date,minutes(event.start))<=now;
+  }
+  const DEFAULT_IMPORTANCE={exam:95,report:80,assignment:75,meeting:65,task:50};
+  function eventDeadline(event){return event.deadline|| (event.date?event.date+'T'+(event.start||'23:59')+':00':null);}
+  function courseDeadline(state,id){
+    const events=(state.events||[]).filter(e=>e.courseId===id&&!e.completed&&['exam','assignment','report'].includes(e.type)).sort((a,b)=>Date.parse(eventDeadline(a))-Date.parse(eventDeadline(b)));
+    return events.length?{at:eventDeadline(events[0]),title:events[0].title,event:events[0]}:{at:state.deadlines?.[id]?.at||null,title:'考試／複習期限',event:null};
   }
   function priority(event,now=Date.now()){
-    const hours=event.deadline?(Date.parse(event.deadline)-now)/3600000:Infinity;
-    const urgency=hours<=0?100:hours<=24?90+10*(1-hours/24):hours<=168?50+40*(1-(hours-24)/144):hours<=720?20+30*(1-(hours-168)/552):10;
-    return {urgency,importance:event.importance};
+    const at=eventDeadline(event),hours=at?(Date.parse(at)-now)/3600000:Infinity;
+    const urgency=hours<=0?100:hours<=24?100-10*hours/24:hours<=168?90-40*(hours-24)/144:hours<=720?50-30*(hours-168)/552:10+10*Math.exp(-(hours-720)/720);
+    const base=event.importance??DEFAULT_IMPORTANCE[event.type]??50;
+    const points=[[0,10],[48,7],[168,3],[336,0],[720,-10],[1440,-18]];
+    let offset=-18;
+    if(hours<=0)offset=10;
+    else for(let i=1;i<points.length;i++)if(hours<=points[i][0]){const [a,x]=points[i-1],[b,y]=points[i];offset=x+(y-x)*(hours-a)/(b-a);break;}
+    // Compress upward bonuses into the remaining headroom, so two near exams
+    // still have distinct importance instead of both being clamped to 100.
+    const weighted=offset>0?base+(100-base)*offset/12:base+offset;
+    return {urgency,importance:Math.max(base>=85?55:0,Math.min(100,weighted)),hours};
   }
-  function matrix(state){return state.events.filter(e=>e.source==='user'&&e.includeMatrix&&!e.completed&&!['holiday','rest','flex'].includes(e.type));}
+  function matrix(state){return state.events.filter(e=>e.source==='user'&&e.includeMatrix&&!e.completed&&!['study','holiday','rest','flex','class'].includes(e.type));}
+  function groupAgenda(rows){
+    const groups=[],byTime=new Map();
+    for(const row of rows){const key=!row.deadlineOnly&&row.start&&row.end?row.date+'|'+row.start+'|'+row.end:null;
+      if(key&&byTime.has(key))byTime.get(key).items.push(row);
+      else{const group={start:row.start,end:row.end,date:row.date,items:[row]};groups.push(group);if(key)byTime.set(key,group);}}
+    return groups;
+  }
   const overlaps=(a,b)=>a.start<b.end&&a.end>b.start;
-  function createPlan(state,tasks,from,days=7,now=Date.now()){
+  function createPlan(state,tasks,from,days=7,now=Date.now(),courseId=null){
     validate(state);day(from);if(days<1||days>14)throw Error('請規劃 1–14 天');
     const unique=new Set();for(const t of tasks){if(!t.id||unique.has(t.id)||!Number.isInteger(t.minutes)||t.minutes<=0||!Array.isArray(t.prerequisites))throw Error('讀書任務資料錯誤');unique.add(t.id);}
     const remaining=new Map(tasks.map(t=>[t.id,{...t,left:Math.ceil(remainingMinutes(state,t.id,t.minutes)/30)*30}]));
     const scheduled=new Set([...remaining.values()].filter(t=>t.left===0).map(t=>t.id)),events=[],warnings=[];
     for(let index=0;index<days;index++){
       const date=addDays(from,index),p=state.prefs;
-      const existing=forDay(state,date).filter(e=>e.start&&(e.source!=='plan'||retainPlan(e,now))).map(e=>({start:minutes(e.start),end:minutes(e.end),type:e.type}));
+      const existing=forDay(state,date).filter(e=>e.start&&(e.source!=='plan'||retainPlan(e,now)||courseId&&e.courseId!==courseId)).map(e=>({start:minutes(e.start),end:minutes(e.end),type:e.type}));
       const busy=[...existing];
-      const put=(type,start,end,title)=>{const event={id:`plan-${date}-${start}-${type}`,title,date,start:time(start),end:time(end),type,source:'plan',importance:0,includeMatrix:false,completed:false};events.push(event);busy.push({start,end,type});return event;};
+      const put=(type,start,end,title)=>{const event={id:`plan-${date}-${start}-${type}`,title,date,start:time(start),end:time(end),type,source:'plan',importance:0,includeMatrix:false,completed:false};if(courseId)event.courseId=courseId;events.push(event);busy.push({start,end,type});return event;};
       // Meal breaks are never inserted over fixed events.
       for(const [start,end,title] of [[720,780,'午餐與休息'],[1080,1140,'晚餐與休息']])if(start>=p.dayStart&&end<=p.dayEnd&&stamp(date,end)>now&&!busy.some(b=>overlaps({start,end},b)))put('rest',start,end,title);
-      let flex=null;
-      for(let end=Math.floor(p.dayEnd/30)*30;end-30>=p.dayStart;end-=30){const slot={start:end-30,end};if(stamp(date,slot.start)>=now&&!busy.some(b=>overlaps(slot,b))){flex=put('flex',slot.start,slot.end,'彈性時間・自由運用');break;}}
+      let flex=existing.find(e=>e.type==='flex'&&e.end-e.start>=30);
+      for(let end=Math.floor(p.dayEnd/30)*30;!flex&&end-30>=p.dayStart;end-=30){const slot={start:end-30,end};if(stamp(date,slot.start)>=now&&!busy.some(b=>overlaps(slot,b))){flex=put('flex',slot.start,slot.end,'彈性時間・自由運用');break;}}
       if(!flex){warnings.push(`${date} 沒有連續 30 分鐘彈性時間，當天不新增讀書任務。`);continue;}
       let used=existing.filter(e=>e.type==='study').reduce((sum,e)=>sum+e.end-e.start,0);
       for(let start=Math.ceil(p.dayStart/30)*30;start+30<=p.dayEnd&&used<p.maxStudyMinutes;start+=30){
@@ -95,7 +118,7 @@
           if(end+30>p.dayEnd||task.deadline&&stamp(date,end)>Date.parse(task.deadline))continue;
           const work={start,end},rest={start:end,end:end+30};
           if(busy.some(b=>overlaps(work,b))||busy.some(b=>overlaps(rest,b)&&!(b.type==='rest'&&b.start<=rest.start&&b.end>=rest.end)))continue;
-          const e=put('study',start,end,task.title);e.id=`plan-${date}-${start}-${task.id}`;e.taskId=task.id;e.courseId=task.courseId||null;e.conceptId=task.conceptId||null;
+          const e=put('study',start,end,task.title);e.id=`plan-${date}-${start}-${task.id}`;e.taskId=task.id;if(task.courseId)e.courseId=task.courseId;e.conceptId=task.conceptId||null;
           if(!busy.some(b=>b.type==='rest'&&b.start<=rest.start&&b.end>=rest.end))put('rest',rest.start,rest.end,'讀書後休息');
           task.left-=length;used+=length;if(task.left===0)scheduled.add(task.id);start=end+30-30;break;
         }
@@ -104,6 +127,13 @@
     const pending=[...remaining.values()].filter(t=>t.left>0).map(t=>({id:t.id,title:t.title,minutes:t.left,reason:t.deadline?'期限前可用時段不足，或先備任務尚未完成':'可用時段不足，或先備任務尚未完成'}));
     events.sort((a,b)=>a.date.localeCompare(b.date)||minutes(a.start)-minutes(b.start));
     return {from,to:addDays(from,days-1),events,pending,warnings};
+  }
+  function applyCoursePlan(state,plan,courseId,now,idFactory){
+    const out=JSON.parse(JSON.stringify(state));
+    const removed=out.events.filter(e=>e.source==='plan'&&e.courseId===courseId&&e.date>=plan.from&&e.date<=plan.to&&!retainPlan(e,now));
+    out.events=out.events.filter(e=>!removed.includes(e));out.tombstones=[...new Set([...out.tombstones,...removed.map(e=>e.id)])];
+    for(const e of plan.events){if(e.courseId!==courseId)throw Error('排程含其他課程，請重新預覽');out.events.push({...e,id:idFactory(),updatedAt:now});}
+    return validate(out);
   }
   function merge(local,remote){
     if(!remote)return validate(local);
@@ -156,7 +186,7 @@
   }
   function markStudy(state,id,completed,now){const out=JSON.parse(JSON.stringify(state)),e=out.events.find(e=>e.id===id);if(!e||e.type!=='study')throw Error('找不到讀書時段');e.completed=completed;e.manualIncomplete=!completed;e.updatedAt=now;return validate(out);}
   function unfinished(state,now=Date.now()){return state.events.filter(e=>['study','task','assignment','report','exam','meeting'].includes(e.type)&&status(e,now)==='未完成');}
-  function deadlineEvents(state,courses={}){return Object.entries(state.deadlines||{}).filter(([id,d])=>d.at&&courses[id]).map(([id,d])=>({id:'deadline:'+id,courseId:id,title:courses[id].title+'・考試／複習期限',date:dateKey(new Date(d.at)),type:'exam',source:'deadline',deadline:d.at,deadlineOnly:true,importance:95,includeCalendar:true,completed:false}));}
+  function deadlineEvents(state,courses={}){return Object.entries(state.deadlines||{}).filter(([id,d])=>d.at&&courses[id]&&!courseDeadline(state,id).event).map(([id,d])=>({id:'deadline:'+id,courseId:id,title:courses[id].title+'・考試／複習期限',date:dateKey(new Date(d.at)),type:'exam',source:'deadline',deadline:d.at,deadlineOnly:true,importance:95,includeCalendar:true,completed:false}));}
   function fullForDay(state,date,courses={}){const rows=forDay(state,date),ids=new Set(rows.map(e=>e.id));return [...rows,...calendarForDay(state,date,courses).filter(e=>!ids.has(e.id))];}
   function weekStart(date){return addDays(date,-day(date).getDay());}
   function courseSummary(c){return [c.code||'未填課號',c.title,c.professor||'未填教授',c.room||'未填地點','週'+['日','一','二','三','四','五','六'][c.weekday]+' '+c.start+'–'+c.end].join('｜');}
@@ -164,5 +194,5 @@
     const out=[];for(const c of courses){const start=Math.max(480,minutes(c.start)),end=Math.min(1320,minutes(c.end));if(end>start)out.push({id:c.id,day:c.weekday,top:(start-480)*TIMETABLE_HOUR/60,height:(end-start)*TIMETABLE_HOUR/60,lane:0,lanes:1});}
     for(let d=0;d<7;d++){const rows=out.filter(x=>x.day===d).sort((a,b)=>a.top-b.top);let group=[],end=-1;const finish=()=>{const lanes=Math.max(1,...group.map(x=>x.lane+1));group.forEach(x=>x.lanes=lanes);};for(const row of rows){if(row.top>=end){finish();group=[];end=-1;}let lane=0;while(group.some(x=>x.lane===lane&&x.top+x.height>row.top))lane++;row.lane=lane;group.push(row);end=Math.max(end,row.top+row.height);}finish();}return out;
   }
-  const api={TIMETABLE_HOUR,courseSummary,dateKey,day,addDays,minutes,time,blank,validate,forDay,isCalendarEvent,calendarForDay,status,retainPlan,priority,matrix,createPlan,merge,remainingMinutes,mergeDeadlines,reschedule,layoutMatrix,cancelClass,undoClassChange,markStudy,unfinished,deadlineEvents,fullForDay,weekStart,timetable};scope.BlanktimePlannerCore=api;if(typeof module!=='undefined')module.exports=api;
+  const api={DEFAULT_IMPORTANCE,eventDeadline,courseDeadline,groupAgenda,applyCoursePlan,TIMETABLE_HOUR,courseSummary,dateKey,day,addDays,minutes,time,blank,validate,forDay,isCalendarEvent,calendarForDay,status,retainPlan,priority,matrix,createPlan,merge,remainingMinutes,mergeDeadlines,reschedule,layoutMatrix,cancelClass,undoClassChange,markStudy,unfinished,deadlineEvents,fullForDay,weekStart,timetable};scope.BlanktimePlannerCore=api;if(typeof module!=='undefined')module.exports=api;
 })(typeof window==='undefined'?globalThis:window);

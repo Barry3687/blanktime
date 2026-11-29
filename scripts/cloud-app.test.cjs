@@ -150,6 +150,14 @@ async function main(){
   assert.equal(deviceB.window.BlanktimeData.progress(pkg.courseId).length,0);
   assert.equal(db.get(A+':course:'+pkg.courseId).payload.status,'purged');
   assert.equal(JSON.parse(deviceB.window.BlanktimeStore.getItem('blanktime:sync:pending:v1'))['course:'+pkg.courseId],undefined);
+  // New event metadata follows the existing schedule CAS path across clients.
+  let linkedState=JSON.parse(deviceA.window.BlanktimeStore.getItem(scheduleKey));
+  linkedState.events.push({id:'linked-course-exam',title:'關聯期中考',type:'exam',source:'user',date:'2026-12-02',importance:95,courseId:pkg.courseId,note:'第1至3章',updatedAt:Date.now()});
+  deviceA.window.BlanktimeStore.setItem(scheduleKey,JSON.stringify(linkedState));await settle();await deviceA.retry();await deviceB.retry();
+  const linkedOnB=JSON.parse(deviceB.window.BlanktimeStore.getItem(scheduleKey));assert.equal(linkedOnB.events.find(e=>e.id==='linked-course-exam').note,'第1至3章');assert.equal(linkedOnB.events.find(e=>e.id==='linked-course-exam').courseId,pkg.courseId);
+  const onB=linkedOnB.events.find(e=>e.id==='linked-course-exam');onB.note='第1至4章';onB.completed=true;onB.updatedAt=Date.now()+100;
+  deviceB.window.BlanktimeStore.setItem(scheduleKey,JSON.stringify(linkedOnB));await settle();await deviceB.retry();await deviceA.retry();
+  const backOnA=JSON.parse(deviceA.window.BlanktimeStore.getItem(scheduleKey)).events.find(e=>e.id==='linked-course-exam');assert.equal(backOnA.note,'第1至4章');assert.equal(backOnA.completed,true);
   console.log('PASS: independent device trash/restore/progress/mastery, course deadline and reschedule sync; permanent purge blocks offline stale course updates.');
   console.log('PASS: real account coordinator/storage/repository integration: reset ordering, edits during reset, remote reset conflicts, offline preservation, account isolation and late responses.');
   console.log('Auth/RPC are simulated; actual Google sign-in and physical cross-device checks remain required.');

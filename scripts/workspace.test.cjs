@@ -50,3 +50,11 @@ assert.equal(P.courseSummary(imported.courses[0]),'CS3012｜程式設計｜林�
 const withCode={...backup,schedule:imported};B.validate(withCode);assert.equal(B.merge(backup,withCode).schedule.courses.find(c=>c.id==='slot-a').code,'CS3012');
 const importScript=fs.readFileSync(path.join(__dirname,'../assets/planner.js'),'utf8');assert.match(importScript,/core\.courseSummary\(c\)/);assert.match(importScript,/"code":"課號（沒有可留空）"/);assert.match(importScript,/code:v\.code\.value\.trim\(\)/);
 console.log('PASS: optional 80-character course code, legacy fallback, same-code multiple slots, makeup metadata, five-field import summaries, 60px/hour geometry and v2 backup preservation.');
+
+// Optional linked event metadata survives both merge and v2 restore; old events remain valid.
+const metadata=P.blank();metadata.events=[{id:'linked-exam',title:'考試範圍',type:'exam',source:'user',date:'2026-12-02',importance:95,courseId:'math',note:'第1至3章',updatedAt:7}];P.validate(metadata);
+for(const [field,value] of [['courseId',123],['courseId','x'.repeat(201)],['note',false],['note','x'.repeat(501)]]){const bad=structuredClone(metadata);bad.events[0][field]=value;assert.throws(()=>P.validate(bad));}
+assert.equal(P.merge(metadata,P.blank()).events[0].note,'第1至3章');
+const Backup=require('../assets/backup-core.js');const currentBackup={format:'blanktime.backup/v2',library:{courses:{}},progress:{},mastery:{},schedule:P.blank(),timerRecords:[],preferences:{font:'standard',reduced:false}};
+const restored=Backup.merge(currentBackup,{...currentBackup,schedule:metadata},()=>{});assert.equal(restored.schedule.events[0].courseId,'math');assert.equal(restored.schedule.events[0].note,'第1至3章');assert.equal(Backup.merge(currentBackup,{format:'blanktime.backup/v1',library:{courses:{}},progress:{},mastery:{}},()=>{}).format,'blanktime.backup/v2');
+console.log('PASS: courseId/note type and length validation, schedule merge and legacy/v2 backup preservation.');

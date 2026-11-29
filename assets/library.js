@@ -97,6 +97,7 @@
   };
   window.addEventListener('storage', e => { if(e.key?.startsWith('blanktime:learning:progress:')) renderStudy(); });
   window.addEventListener('blanktime:course-selected',()=>{refreshCourses();status('目前課程：'+(data.active()?.title||''));});
+  window.addEventListener('blanktime:planner-updated',renderStudy);
   window.addEventListener('blanktime:study', () => { try {renderStudy();} catch(e){status(e.message);} });
   window.addEventListener('blanktime:library-refresh', () => { try { refreshCourses(); } catch(e) { status(e.message); } });
   try {refreshCourses();} catch(e) {status('無法讀取本機資料：' + e.message);}

@@ -13,7 +13,7 @@
     $('course-detail-date').value=date;$('course-detail-date').disabled=context.locked;
     const info=$('course-detail-info');info.replaceChildren();
     for(const [label,value] of [['課名',c.title],['課號',c.code||'尚未填寫'],['授課教授',c.professor||'尚未填寫'],['教室',c.room||'尚未填寫'],['固定上課','週'+['日','一','二','三','四','五','六'][c.weekday]+' '+c.start+'–'+c.end],['學期',c.from+' — '+c.to],...(makeup?[['本次補課',makeup.date+' '+makeup.start+'–'+makeup.end]]:[])])info.append(el('dt',label),el('dd',value));
-    linkedOptions($('course-detail-link'),c.linkedCourseId);const pkg=D.library().courses[c.linkedCourseId],at=state.deadlines?.[c.linkedCourseId]?.at;
+    linkedOptions($('course-detail-link'),c.linkedCourseId);const pkg=D.library().courses[c.linkedCourseId],at=P.courseDeadline(state,c.linkedCourseId).at;
     $('course-detail-learn').hidden=!pkg;$('course-detail-deadline').textContent=pkg?(at?'考試／複習期限：'+new Date(at).toLocaleString('zh-TW')+'・'+app.deadlineLabel(at):'這門教材尚未設定考試／複習期限。'):'可以選擇綁定已匯入的教材。';
     const history=$('course-detail-history');history.replaceChildren();
     for(const original of [...c.exceptions].sort()){const replacements=state.events.filter(e=>e.rescheduledFrom?.courseId===c.id&&e.rescheduledFrom.date===original),row=el('article',undefined,'course-history-item');row.append(el('span',original+(replacements.length?' 調課 → '+replacements.map(e=>e.date+' '+e.start+'–'+e.end).join('、'):' 停課（不補課）')));
