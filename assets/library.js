@@ -2,7 +2,7 @@
   'use strict';
   const store = window.BlanktimeStore || localStorage;
   const $ = id => document.getElementById(id), data = window.BlanktimeData;
-  let pending = null, pendingContext = null;
+  let pending = null, pendingContext = null, confirming = false;
   const text = (tag, value) => { const n = document.createElement(tag); n.textContent = value; return n; };
   function status(message) { window.BlanktimeLearningUI.toast(message); }
   function refreshCourses() {
@@ -35,7 +35,8 @@
       return {pkg:summary.mergedPkg,incoming:pkg,input,counts:window.BlanktimeValidate(summary.mergedPkg),targetId,mode:'merge',baseRevision:target.existing.revision,basePackage:target.existing,summary,removedPlans:clean.removedEventIds.length,removedProgress:data.progress(targetId).filter(id=>removed.has(id)).length};
     }
     const result=core.prepareMaterialImport(pkg,lib,schedule,targetId);if(result.pkg.courseId!==pkg.courseId)window.BlanktimeValidate(result.pkg);
-    return {...result,input,counts,mode:'replace',baseRevision:target.existing?.revision??null,basePackage:target.existing||null};
+    const base=target.existing||lib.courses[result.pkg.courseId]||null,incomingLessonIds=new Set(result.pkg.lessons.map(l=>l.id));
+    return {...result,input,counts,mode:'replace',baseRevision:base?.revision??null,basePackage:base,droppedChapters:base?base.lessons.filter(l=>!incomingLessonIds.has(l.id)):[]};
   }
   function preview(){
     invalidate();
@@ -43,6 +44,13 @@
       const result=prepare(),pkg=result.pkg,counts=result.counts;
       pending=pkg;pendingContext={input:result.input,targetId:result.targetId,mode:result.mode,owner:store.owner,baseRevision:result.baseRevision,basePackage:JSON.stringify(result.basePackage)};
       const host=$('package-preview'),row=window.BlanktimeLearningCore.catalog(window.BlanktimePlanner.read(),data.library().courses).find(r=>r.courseId===result.targetId);
+      if(result.droppedChapters?.length){
+        const warning=text('section','');warning.className='material-warning material-replace-warning';warning.setAttribute('role','alert');
+        warning.append(text('strong','⚠ 目前為「整份取代」模式，確認後將刪除這門課原有的 '+result.droppedChapters.length+' 個章節（'+result.droppedChapters.map(l=>l.title).join('、')+'）！若你是要追加新章節或只更新單章，請改用合併模式。'));
+        if(result.targetId){const merge=text('button','改用「合併新增／更新章節」模式（保留原有章節）');merge.type='button';merge.className='bt-primary';merge.onclick=()=>{$('material-import-mode').value='merge';$('material-import-mode').dataset.userChosen='true';preview();};warning.append(merge);}
+        else{const merge=text('button','改用「合併新增／更新章節」模式（保留原有章節）');merge.type='button';merge.className='bt-primary';merge.onclick=()=>{window.BlanktimeLearningUI.importMaterial(pkg.courseId);};warning.append(merge);}
+        host.append(warning);
+      }
       host.append(text('h3',row?.title||pkg.title),text('p',`版本 ${pkg.revision} · ${counts.chapters} 章 · ${counts.concepts} 個觀念`));
       if(result.mode==='merge'){
         host.append(text('p',`合併至「${row?.title||pkg.title}」・保留識別碼 ${pkg.courseId}・v${result.baseRevision} → v${pkg.revision}`));
@@ -60,20 +68,31 @@
       invalidate();const host=$('package-preview');host.textContent='尚未匯入：'+e.message;
       const target=modeTarget();if(target.existing&&target.mode==='replace'){
         host.append(text('p','若要保留其他章節並加入這一章，請明確改用合併模式。整份匯入的版本與識別碼保護仍然有效。'));
-        const change=text('button','改用「合併新增／更新章節」模式預覽');change.type='button';change.onclick=()=>{$('material-import-mode').value='merge';preview();};host.append(change);
+        const change=text('button','改用「合併新增／更新章節」模式預覽');change.type='button';change.onclick=()=>{$('material-import-mode').value='merge';$('material-import-mode').dataset.userChosen='true';preview();};host.append(change);
       }
     }
   }
   $('package-check').onclick=preview;
-  $('material-target').addEventListener('change',()=>{modeTarget();if($('package-text').value.trim())preview();else invalidate();});
-  $('material-import-mode').addEventListener('change',()=>{if($('package-text').value.trim())preview();else invalidate();});
-  $('package-confirm').onclick=()=>{
-    if(!pending||!pendingContext)return;
+  $('material-target').addEventListener('change',()=>{const mode=$('material-import-mode');if(mode.dataset.userChosen!=='true'&&data.library().courses[$('material-target').value])mode.value='merge';modeTarget();if($('package-text').value.trim())preview();else invalidate();});
+  $('material-import-mode').addEventListener('change',()=>{$('material-import-mode').dataset.userChosen='true';if($('package-text').value.trim())preview();else invalidate();});
+  function matchesPreview(fresh,context,pkg){return fresh.input===context.input&&fresh.targetId===context.targetId&&fresh.mode===context.mode&&fresh.baseRevision===context.baseRevision&&JSON.stringify(fresh.basePackage)===context.basePackage&&window.BlanktimeValue.equal(fresh.pkg,pkg);}
+  function refreshChangedPreview(){preview();$('package-preview').append(text('p','教材、目標課程、匯入模式或版本已變更，請核對更新後的預覽，再按一次確認匯入。'));}
+  $('package-confirm').onclick=async()=>{
+    if(!pending||!pendingContext||confirming)return;
     if(store.owner!==pendingContext.owner){invalidate();$('package-preview').textContent='帳號已變更，請重新預覽後再匯入。';return;}
     try{
-      const fresh=prepare();
-      if(fresh.input!==pendingContext.input||fresh.targetId!==pendingContext.targetId||fresh.mode!==pendingContext.mode||fresh.baseRevision!==pendingContext.baseRevision||JSON.stringify(fresh.basePackage)!==pendingContext.basePackage||!window.BlanktimeValue.equal(fresh.pkg,pending)){
-        preview();$('package-preview').append(text('p','教材、目標課程、匯入模式或版本已變更，請核對更新後的預覽，再按一次確認匯入。'));return;
+      let fresh=prepare();
+      if(!matchesPreview(fresh,pendingContext,pending)){refreshChangedPreview();return;}
+      if(fresh.droppedChapters?.length){
+        const context=pendingContext,pkg=pending;confirming=true;$('package-confirm').disabled=true;
+        let accepted=false;
+        try{accepted=await window.BlanktimeDialogs.ask('整份取代將刪除 '+fresh.droppedChapters.length+' 個原有章節：'+fresh.droppedChapters.map(l=>l.title).join('、')+'。未包含的章節不會保留；若只要追加或更新單章，請取消並改用合併模式。確定取代？',{title:'確認移除原有章節',accept:'刪除這些章節並取代',danger:true});}
+        finally{confirming=false;$('package-confirm').disabled=false;}
+        if(!accepted)return;
+        if(store.owner!==context.owner){invalidate();$('package-preview').textContent='帳號已變更，請重新預覽後再匯入。';return;}
+        if(!$('material-import-dialog').open)return;
+        if(pendingContext!==context||pending!==pkg){refreshChangedPreview();return;}
+        fresh=prepare();if(!matchesPreview(fresh,context,pkg)){refreshChangedPreview();return;}
       }
       const merged=pendingContext.mode==='merge',target=pendingContext.targetId;
       if(merged)data.mergePackageChapters(target,fresh.incoming);else data.importPackage(pending,target);
@@ -130,7 +149,8 @@
       '請用《考古題導向的漸進式精熟教學法》整理我的教材，來源優先：教授筆記／投影片 ＞ 歷屆考古題 ＞ 原文書。採強制兩階段，不得先吐整學期壓縮模板。',
       '階段一：先列整學期總目錄（courseId、固定chNN章節ID與章名、逐課觀念、期中／期末考期、已讀頁次與缺漏），必附批次規劃表（批次1～k、章號、觀念數、來源頁次），請我核對並指定起始批次後才精寫。',
       '每批合計最多8課。相鄰小章合計≤8可同批（4+4），各自保留chapterId；大章N>8以k=ceil(N/8)均勻拆分：12→6/6、14→7/7、36→8/7/7/7/7、9→5/4，避免8+1。子章須獨立遞增且未佔用的chNN前綴，如ch04-mos-1、ch05-mos-2，不可共用ch04；原地更新沿用既有完整chapterId與穩定conceptId，不重吐舊批。每章／子章必須在單一批次完整交付，勿把同一chapterId拆成部分觀念反覆覆蓋。',
-      '階段二：同對話輸入「繼續」即依核對批次表產出下一批，不強制開新對話或重傳仍可讀教材。直接寫UTF-8 minified的batch-01.json等獨立檔案，每批立即驗證、提供下載保底，聊天室只回報3～5行：批次與觀念數、頁次、實際驗證結果、warnings；禁止先印全文教學草稿再印JSON第二遍。檔案失效請明說並要求補回必要來源或已下載批次。',
+      '階段二：同對話輸入「繼續」即依核對批次表產出下一批，不強制開新對話或重傳仍可讀教材。直接寫UTF-8 minified的batch-01.json等獨立檔案，每批立即驗證、提供下載保底，聊天室只回報4～6行：批次與觀念數、頁次、實際驗證結果、warnings及必報進度行（下載連結可合併成行）；禁止先印全文教學草稿再印JSON第二遍。檔案失效請明說並要求補回必要來源或已下載批次。',
+      '每次交付JSON（含純聊天室）必報「總進度與剩餘章節」一行，以核對後總目錄及實際交付計算，不重複計算重發／原地更新章節；章數、批數分開計算。例：進度：已完成2/12章（第2/15批），還剩10個章節（13批）待產出；下一批：第3章ch03-xxx（預估7課），回覆「繼續」即產出下一批，全部完成後回覆「合併」打包。沒有確切總目錄則明寫「尚未建立整學期總目錄，無法計算剩餘章節數」，不得猜數字。最後一批改報「進度：全部X/X章（共k批）已產出完成，還剩0個章節；可回覆「合併」由程式打包成單檔，或直接分批合併匯入網站。」純聊天室無寫檔工具則僅引導網站合併，不承諾下載。',
       '全部批次完成後，我輸入「合併」時，用程式讀取既有批次檔，核對同一courseId、章號防撞，依章號合併lessons/study、去重warnings並安全升版，驗證後提供單一blanktime.study-package/v1精簡.json下載，不讓AI重寫全文。無寫檔／下載工具則每輪直接輸出單行minified JSON，提醒在網站選目標課程的「合併新增／原地更新章節」逐批拼入，勿在聊天室重印合併大JSON或提供假下載連結。',
       '省Token只省重複輸出、多餘縮排和非必要SVG，絕不縮水單課深度：每課從零一次一個核心觀念、具體類比與主動減壓、table/list講透因果差異、公式來源／符號／單位／適用條件、逐步列式與代入數值例題、key/shortcut/note框、四選一變化題及四項解析、solution完整推導與examShortcut速解、nextPreview；以7分制分開評估選對和獨立推導。takeaway、直覺與key框不可重貼同句，solution不可複製examShortcut，不得用1～2句口號模板充數；沒有SVG小節順編不跳號。',
       '輸出blanktime.study-package/v1，title保持乾淨課名、正式課名不變。每批獨立驗證；prerequisiteIds僅指本章存在的較早conceptId，跨章／跨批先備寫concept.prerequisites文字。來源集中lesson.sources／concept.sources，缺漏列warnings，不捏造頁碼／考古題，不加審計段／重複origin／空泛先備；sections按教學順序，僅collapsible:true收合。數學符號、星號、上標與單位完整在LaTeX內，例如$\\mathrm{cm}^{-3}$、$R_C^*$，禁止$R_C$*等混寫；JSON反斜線須合法轉義。',
