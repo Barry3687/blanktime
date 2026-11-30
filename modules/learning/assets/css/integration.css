@@ -33,13 +33,13 @@ body{font-variant-numeric:tabular-nums;}
 #lesson-content table{border-collapse:collapse;width:100%;min-width:280px;}
 #lesson-content :is(th,td){padding:10px 14px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top;}
 #lesson-content th{color:var(--ink);font-weight:650;}
-#lesson-content .lesson-key-box{max-width:64ch;margin:24px auto;padding:18px 22px;border:1px solid var(--line-strong);border-radius:12px;background:var(--accent-soft);text-align:center;}
+
 #lesson-content .lesson-key-box h3{margin:0 0 10px;font-size:1rem;}
 #lesson-content textarea{display:block;width:100%;min-width:0;box-sizing:border-box;min-height:110px;padding:12px 14px;margin:10px 0 16px;background:var(--bg);color:var(--ink);border:1px solid var(--line-strong);border-radius:8px;font:inherit;resize:vertical;}
 #lesson-content .quiz-submit{display:block;width:100%;min-height:48px;margin:16px 0;background:var(--accent);color:var(--accent-ink);font-weight:650;}
 #lesson-content .quiz-copy-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px;}
 #lesson-content .quiz-copy-actions button{margin:0;min-height:44px;padding:8px 14px;font-size:.875rem;}
-#lesson-content .next-preview{padding:14px 0;border-top:1px solid var(--line);color:var(--muted);}
+
 #lesson-content .lesson-controls{display:flex;gap:10px;flex-wrap:wrap;margin:24px 0;}#lesson-content .lesson-controls button{margin:0;min-height:44px;}
 #lesson-content .option>span{min-width:0;}#lesson-content .solution[hidden]{display:none!important;}
 
@@ -48,7 +48,20 @@ body{font-variant-numeric:tabular-nums;}
 #lesson-content .prerequisite-chips span{font-size:.8rem;padding:4px 10px;border:1px solid var(--line);border-radius:999px;color:var(--muted);background:var(--surface-2);}
 #lesson-content table{border:1px solid var(--line);border-radius:8px;}#lesson-content th{background:var(--surface-2);}#lesson-content tbody td:first-child{font-weight:650;}
 #lesson-content caption{padding:10px 0;color:var(--muted);font-size:.875rem;caption-side:bottom;}
-#lesson-content .lesson-box--shortcut{border-left:3px solid var(--accent);text-align:left;background:var(--surface-2);}
-#lesson-content .lesson-box--note{background:var(--surface);color:var(--muted);text-align:left;border-color:var(--line);}
-#lesson-content .next-preview{padding:16px 20px;margin:24px 0;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);}
+
+
+
 #lesson-content .next-preview h3{font-size:.875rem;color:var(--muted);margin:0;}#lesson-content .next-preview p{margin:8px 0 0;}
+
+/* Consistent teaching frames, including formulas and nested solution boxes. */
+#lesson-content :is(.formula,.lesson-key-box,.next-preview){width:100%;max-width:100%;box-sizing:border-box;border-radius:12px;padding:18px 22px;margin:20px 0;border:1px solid var(--line);}
+#lesson-content .formula{font-size:1.18rem;color:var(--ink);background:var(--surface);overflow-x:auto;}
+#lesson-content .lesson-key-box{background:var(--accent-soft);border:1px solid var(--line-strong);text-align:center;}
+#lesson-content .lesson-box--key{background:var(--accent-soft);border:1px solid var(--line-strong);text-align:center;}
+#lesson-content .lesson-box--note{background:var(--surface);border:1px solid var(--line);color:var(--muted);text-align:left;}
+#lesson-content .lesson-box--shortcut{background:var(--surface-2);border:1px solid var(--accent);text-align:left;}
+#lesson-content .next-preview{background:var(--surface-2);color:var(--muted);}
+#lesson-content .lesson-key-box>:first-child{margin-top:0;}
+#lesson-content .lesson-key-box>:last-child{margin-bottom:0;}
+mjx-container svg{shape-rendering:geometricPrecision;overflow:visible;}
+@media(max-width:600px){#lesson-content .formula{font-size:1.08rem;}}
