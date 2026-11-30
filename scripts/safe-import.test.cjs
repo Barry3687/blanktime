@@ -22,6 +22,6 @@ for(const race of ['remote','input','mode','closed','owner']){
  release(true);await operation;assert.ok(!q.D.library().courses['safe-material']||q.D.library().courses['safe-material'].lessons[0].id==='ch01-chapter',race+' bypassed stale-confirmation protection');
 }
 // The production renderHub label expression must preserve existing chapter numbering.
-const label=uiSource.match(/button\((\/\^\(\?:第[^\n]+?),\(\)=>openConcept\(hubId/)[1];for(const [title,expected] of [['第2章 MOS操作區','第2章 MOS操作區'],['  第 二 章 電路','  第 二 章 電路'],['Chapter 12 Basics','Chapter 12 Basics'],['ch04 MOS','ch04 MOS'],['MOS操作區','第1章・MOS操作區']]){assert.equal(vm.runInNewContext(label,{chapter:{title},i:0}),expected);}
+const label=uiSource.match(/  function chapterLabel\(title,index\)\{([^\n]+)\}/)[0];for(const [title,expected] of [['第2章 MOS操作區','第2章 MOS操作區'],['  第 二 章 電路','  第 二 章 電路'],['Chapter 12 Basics','Chapter 12 Basics'],['ch04 MOS','ch04 MOS'],['MOS操作區','第1章・MOS操作區']]){assert.equal(vm.runInNewContext(label+';chapterLabel(title,0)',{title}),expected);}
 console.log('PASS: real importMaterial defaults to merge, higher-revision single chapter keeps both chapters, explicit replace warnings/shortcut/cancel/accept, automatic vs manual mode, old strict preview, concurrent confirmation and remote/input/mode/account/close races, chapter-prefix labels.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

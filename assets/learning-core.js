@@ -34,6 +34,24 @@
     const countdown=diff===null?'':diff<0?'期限已過':diff<3600000?'不到 1 小時':diff<86400000?'剩餘 '+Math.ceil(diff/3600000)+' 小時':'剩餘 '+Math.ceil(diff/86400000)+' 天';
     return {courseId:pkg.courseId,title:formalTitle(pkg,schedule),materialTitle:pkg.title,revision:pkg.revision,total:ids.size,done:done.size,pending:ids.size-done.size,chapters,at,deadlineTitle:deadline.title,deadlineEventId:deadline.event?.id||null,warning:diff!==null&&diff<=3*86400000,countdown,classes:(schedule.courses||[]).filter(c=>c.linkedCourseId===pkg.courseId).map(c=>({code:c.code||'',professor:c.professor||'',room:c.room||'',weekday:c.weekday,start:c.start,end:c.end}))};
   }
+
+  function searchCourseConcepts(pkg,query,{completed=[]}={}){
+    const plain=value=>String(value??'').normalize('NFKC').replace(/\\[()[\]]/g,'').replace(/[{}$]/g,'').replace(/\s+/g,' ').trim();
+    const words=plain(query).toLowerCase().split(/\s+/).filter(Boolean);if(!words.length)return [];
+    const done=new Set(completed),results=[];
+    for(const [chapterIndex,chapter] of (pkg?.lessons||[]).entries())for(const [conceptIndex,concept] of (chapter.concepts||[]).entries()){
+      const parts=[chapter.title,concept.title,concept.goal,concept.takeaway,...(concept.prerequisites||[])];
+      for(const section of concept.sections||[]){parts.push(section.title);for(const block of section.blocks||[]){
+        if(block.type==='text'||block.type==='formula')parts.push(block.text,block.formula);
+        if(block.type==='list')parts.push(...(block.items||[]));
+        if(block.type==='table')parts.push(...(block.headers||[]),...(block.rows||[]).flat(),block.caption);
+        if(block.type==='box')parts.push(block.title,block.text,block.formula,...(block.items||[]),...(block.lines||[]));
+      }}
+      const texts=parts.map(plain).filter(Boolean),haystack=texts.join(' ').toLowerCase();if(!words.every(word=>haystack.includes(word)))continue;
+      const score=text=>words.filter(word=>text.toLowerCase().includes(word)).length,candidates=[...texts.slice(2),...texts.slice(0,2)],excerpt=candidates.reduce((best,text)=>score(text)>score(best)?text:best,'')||texts[0]||'',at=Math.max(0,excerpt.toLowerCase().indexOf(words.find(word=>excerpt.toLowerCase().includes(word))||words[0])-32),snippet=(at?'…':'')+excerpt.slice(at,at+140)+(excerpt.length>at+140?'…':'');
+      results.push({chapterId:chapter.id,chapterTitle:chapter.title,chapterIndex,conceptId:concept.id,conceptIndex,title:concept.title,completed:done.has(concept.id),snippet});
+    }return results;
+  }
   function next(pkg,completed=[],last=''){
     const all=pkg.lessons.flatMap(l=>l.concepts.map(c=>({chapterId:l.id,conceptId:c.id})));
     return all.find(x=>x.conceptId===last&&!completed.includes(x.conceptId))||all.find(x=>!completed.includes(x.conceptId))||all[0]||null;
@@ -110,5 +128,5 @@
     nextSchedule.events=nextSchedule.events.filter(e=>!removed.includes(e));nextSchedule.tombstones=[...new Set([...(nextSchedule.tombstones||[]),...removed.map(e=>e.id)])];
     return {lastChapter:false,nextPkg,conceptIds,completed:completed.filter(id=>!deleted.has(id)),lastId:deleted.has(lastId)?null:lastId,mastery:nextMastery,schedule:P.validate(nextSchedule)};
   }
-  const api={normalizePackage,sameContent,automaticRevision,mergeChapters,removeConceptPlans,nextAvailableCourseId,prepareMaterialImport,removeChapter,catalog,catalogSummary,bindMaterial,summary,next,position,moved,recent,courseTasks};if(typeof module!=='undefined')module.exports=api;else scope.BlanktimeLearningCore=api;
+  const api={searchCourseConcepts,normalizePackage,sameContent,automaticRevision,mergeChapters,removeConceptPlans,nextAvailableCourseId,prepareMaterialImport,removeChapter,catalog,catalogSummary,bindMaterial,summary,next,position,moved,recent,courseTasks};if(typeof module!=='undefined')module.exports=api;else scope.BlanktimeLearningCore=api;
 })(typeof window==='undefined'?globalThis:window);

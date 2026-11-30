@@ -232,3 +232,16 @@ html.reading-large .learning-reading-area{font-size:1.125rem;}
 .bt-learning-panel #lesson-content .lesson-key-box>:last-child{margin-bottom:0;}
 .bt-learning-panel mjx-container[jax="CHTML"]{color:inherit;max-width:100%;overflow-x:auto;overflow-y:hidden;}
 @media(max-width:600px){.bt-learning-panel #lesson-content .formula{font-size:1.05rem;}}
+
+/* Static input survives background hub refreshes; only results are reconciled. */
+#hub-concept-search-wrap{display:grid;gap:10px;min-width:0;margin:18px 0 24px;}
+#hub-concept-search-wrap[hidden],.hub-search-results[hidden]{display:none;}
+#hub-concept-search-wrap label{font-weight:650;color:var(--ink);}
+#hub-concept-search{width:100%;min-width:0;max-width:100%;box-sizing:border-box;min-height:44px;padding:10px 12px;border:1px solid var(--line-strong);border-radius:10px;background:var(--bg);color:var(--ink);}
+#hub-concept-search::placeholder{color:var(--muted);opacity:1;}
+.hub-search-results{display:grid;gap:10px;min-width:0;max-height:60dvh;overflow:auto;overscroll-behavior:contain;}
+.hub-search-results>p{margin:0;color:var(--muted);overflow-wrap:anywhere;}
+.hub-search-result{display:grid;gap:6px;width:100%;min-width:0;max-width:100%;min-height:44px;padding:12px 14px;text-align:left;white-space:normal;overflow-wrap:anywhere;border:1px solid var(--line-strong);border-radius:10px;background:var(--surface-2);color:var(--ink);font-variant-numeric:tabular-nums;}
+.hub-search-result span{font-size:.875rem;color:var(--muted);}
+.hub-search-result:hover{background:var(--surface-3);border-color:var(--accent);}
+#hub-concept-search:focus-visible,.hub-search-result:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
