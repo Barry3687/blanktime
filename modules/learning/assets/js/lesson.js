@@ -150,6 +150,8 @@ function renderConcept() {
     event.preventDefault();
     const selected = new FormData(form).get("answer");
     if (selected === null) return;
+    if(!Number.isInteger(Number(selected))||Number(selected)<0||Number(selected)>=concept.quiz.options.length)return;
+    if(spa)window.BlanktimeLearningUI.touchRecentCourse(currentCourseId);
     const correct = Number(selected) === concept.quiz.answer;
     quizState.choice = Number(selected);
     quizState.attempted = true;
@@ -180,6 +182,7 @@ function renderConcept() {
       const correct = core.checkNumeric(number.value, n.answer, n.tolerance);
       quizState.numericFeedback = correct === null ? "請輸入有限的數字，單位不需輸入。" : correct ? "數值正確。" : "數值還不一致，請檢查單位、代入與計算。";
       nresult.textContent = quizState.numericFeedback;
+      if(spa&&correct!==null)window.BlanktimeLearningUI.touchRecentCourse(currentCourseId);
     });
     target.append(numeric);
   }
@@ -189,7 +192,7 @@ function renderConcept() {
   const controls=element('div',undefined,'lesson-controls');
   const previous=button('← 上一課',()=>navigate(currentIndex-1),'secondary-button');previous.disabled=currentIndex===0;
   const continueButton=button(currentIndex===lesson.concepts.length-1?'我已理解，完成本章 ✓':'我已理解，下一個觀念 →',()=>{
-    savedProgress.complete(concept.id);refreshProgress();
+    savedProgress.complete(concept.id);if(spa)window.BlanktimeLearningUI.touchRecentCourse(currentCourseId);refreshProgress();
     if(currentIndex+1<lesson.concepts.length)navigate(currentIndex+1);
     else{continueButton.textContent='本章已完成 ✓';const next=catalog.chapters[catalog.chapters.findIndex(c=>c.id===lesson.id)+1];if(next&&!controls.querySelector('a')){const link=element('a','前往下一章 →','secondary-button');link.href='../'+next.path;if(spa)link.onclick=e=>{e.preventDefault();window.BlanktimeLearningUI.openConcept(currentCourseId,next.concepts[0].id);};controls.append(link);}}
   },'action-button confirm-understood');

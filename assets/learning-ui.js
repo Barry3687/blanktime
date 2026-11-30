@@ -24,12 +24,18 @@
     $('learning-reader').hidden=false;$('learning-overview').hidden=true;$('learning-course-title').textContent=catalog().find(r=>r.courseId===id)?.title||pkg.title;
     $('learning-course-title').dataset.courseId=id;$('learning-chapter-nav').replaceChildren();
     for(const lesson of pkg.lessons){const b=button(lesson.title,()=>openConcept(id,(lesson.concepts.find(c=>!D.progress(id).includes(c.id))||lesson.concepts[0]).id));b.setAttribute('aria-current',String(lesson.concepts.some(c=>c.id===conceptId)));$('learning-chapter-nav').append(b);}
-    let history=[];try{history=JSON.parse(S.getItem('blanktime:recent-courses:v1')||'[]');}catch{}try{S.setItem('blanktime:recent-courses:v1',JSON.stringify([id,...C.recent(history,catalogMap()).filter(x=>x!==id)]));}catch{toast('最近課程順序無法保存，仍可繼續閱讀。');}
     lastPackage=pkg;reader.open(pkg,conceptId);renderRecent();$('sidebar').classList.remove('is-open');$('menu-toggle').setAttribute('aria-expanded','false');$('learning-reader').querySelector('.learning-reading-area').scrollTop=0;
+  }
+  function touchRecentCourse(id){
+    if(!D.library().courses[id])return;
+    let history=[];try{history=JSON.parse(S.getItem('blanktime:recent-courses:v1')||'[]');}catch{}
+    try{S.setItem('blanktime:recent-courses:v1',JSON.stringify([id,...C.recent(Array.isArray(history)?history:[],catalogMap()).filter(x=>x!==id)]));}
+    catch{toast('最近課程順序無法保存，仍可繼續學習。');return;}
+    renderOverview();
   }
   function renderRecent(){
     const courses=catalogMap();let ids=[];try{ids=JSON.parse(S.getItem('blanktime:recent-courses:v1')||'[]');}catch{}if(!Array.isArray(ids))ids=[];
-    for(const name of ['overview-recent','reader-recent','hub-recent']){const host=$(name);host.replaceChildren();for(const id of C.recent(ids,courses)){const b=button(courses[id].title,()=>openHub(id));b.dataset.courseId=id;b.setAttribute('aria-current',String((view==='hub'?hubId:reader?.courseId)===id));host.append(b);}if(!host.children.length)host.append(node('p','新增課程後，可在這裡快速切換課程。'));}
+    for(const name of ['overview-recent','reader-recent','hub-recent']){const host=$(name);host.replaceChildren();for(const id of C.recent(ids,courses)){const b=button(courses[id].title,()=>openHub(id));b.dataset.courseId=id;b.setAttribute('aria-current',String((view==='hub'?hubId:view==='reader'?reader?.courseId:null)===id));host.append(b);}if(!host.children.length)host.append(node('p','新增課程後，可在這裡快速切換課程。'));}
   }
   function renderOverview(){
     renderRecent();
@@ -49,7 +55,6 @@
   function openHub(id){
     const row=catalog().find(r=>r.courseId===id);if(!row){toast('課程已刪除或尚未同步');return;}if(row.material)D.select(id);hubId=id;view='hub';hubSignature=null;reader?.invalidate();hubPreview=null;
     $('learning-reader').hidden=true;$('learning-overview').hidden=true;$('learning-course-hub').hidden=false;
-    let history=[];try{history=JSON.parse(S.getItem('blanktime:recent-courses:v1')||'[]');S.setItem('blanktime:recent-courses:v1',JSON.stringify([id,...C.recent(history,catalogMap()).filter(x=>x!==id)]));}catch{toast('最近課程順序無法保存。');}
     renderHub();renderRecent();window.scrollTo({top:0,behavior:'auto'});
   }
   function renderHub(){
@@ -125,7 +130,7 @@
     if(!$('material-course-dialog').open)$('material-course-dialog').showModal();
   }
   $('material-import-close').onclick=()=>$('material-import-dialog').close();$('material-course-close').onclick=()=>$('material-course-dialog').close();
-  window.BlanktimeLearningUI=Object.freeze({catalog,overview,home,openHub,openConcept,openCourse,importMaterial,details,removeCourse,removeChapter,backup:()=>window.BlanktimeSettings.open('backup'),toast,refresh});
+  window.BlanktimeLearningUI=Object.freeze({touchRecentCourse,catalog,overview,home,openHub,openConcept,openCourse,importMaterial,details,removeCourse,removeChapter,backup:()=>window.BlanktimeSettings.open('backup'),toast,refresh});
   const menu=window.BlanktimeCourseMenu.bind(document.querySelector('[data-panel="materials"]'),target=>{const card=target.closest('[data-course-id]');if(card)return {id:card.dataset.courseId,element:card};if(target.closest('#concept-nav')&&reader?.courseId)return {id:reader.courseId,element:$('learning-course-title')};return null;},id=>[['進入學習',()=>openCourse(id)],['課程詳細資訊',()=>details(id)],['加入／更新教材',()=>importMaterial(id)],['完整備份',()=>window.BlanktimeSettings.open('backup')],['刪除課程',()=>removeCourse(id)]]);
   function newCourse(){const dialog=$('study-course-dialog');$('study-course-form').reset();$('study-course-error').textContent='';dialog.showModal();}
   $('study-course-close').onclick=()=>$('study-course-dialog').close();$('learning-new-course').onclick=newCourse;$('learning-new-course-head').onclick=newCourse;
