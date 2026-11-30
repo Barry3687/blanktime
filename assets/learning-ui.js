@@ -35,7 +35,7 @@
   }
   function renderRecent(){
     const courses=catalogMap();let ids=[];try{ids=JSON.parse(S.getItem('blanktime:recent-courses:v1')||'[]');}catch{}if(!Array.isArray(ids))ids=[];
-    for(const name of ['overview-recent','reader-recent','hub-recent']){const host=$(name);host.replaceChildren();for(const id of C.recent(ids,courses)){const b=button(courses[id].title,()=>openHub(id));b.dataset.courseId=id;b.setAttribute('aria-current',String((view==='hub'?hubId:view==='reader'?reader?.courseId:null)===id));host.append(b);}if(!host.children.length)host.append(node('p','新增課程後，可在這裡快速切換課程。'));}
+    for(const name of ['overview-recent','hub-recent']){const host=$(name);if(!host)continue;host.replaceChildren();for(const id of C.recent(ids,courses)){const b=button(courses[id].title,()=>openHub(id));b.dataset.courseId=id;b.setAttribute('aria-current',String((view==='hub'?hubId:view==='reader'?reader?.courseId:null)===id));host.append(b);}if(!host.children.length)host.append(node('p','新增課程後，可在這裡快速切換課程。'));}
   }
   function renderOverview(){
     renderRecent();
