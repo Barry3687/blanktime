@@ -67,6 +67,31 @@
     for(const id of ids)if(id!==packageId&&out.deadlines[id]?.at){const old=out.deadlines[id];if(current?.at&&current.at!==old.at){out.events.push({id:'migrated-deadline:'+id+':'+now,title:row.title+'・複習期限',courseId:packageId,date:P.dateKey(new Date(old.at)),deadline:old.at,type:'exam',source:'user',importance:95,includeCalendar:true,includeMatrix:true,completed:false,updatedAt:now});}else{current={...old,updatedAt:now};out.deadlines[packageId]=current;}out.deadlines[id]={at:null,updatedAt:now};}
     return P.validate(out);
   }
+  function mergeChapters(existingPkg,incomingPkg,options={}){
+    const validate=options.validatePackage||scope.BlanktimeValidate||(typeof module!=='undefined'?require('../skills/blanktime-study-coach/scripts/validate-package.cjs').validatePackage:null);
+    if(!validate)throw Error('教材驗證器尚未載入');
+    const existing=JSON.parse(JSON.stringify(existingPkg)),incoming=JSON.parse(JSON.stringify(incomingPkg));
+    for(const pkg of [existing,incoming])if(Array.isArray(pkg.warnings))pkg.warnings=pkg.warnings.filter(w=>typeof w!=='string'||w.trim()).map(w=>typeof w==='string'?w.trim():w);
+    validate(existing);validate(incoming); // Incoming prerequisites must be valid without help from the old package.
+    const prefixes=new Map(),prefix=id=>id.match(/^ch(\d{2})-/)?.[1];
+    for(const chapter of [...existing.lessons,...incoming.lessons]){const key=prefix(chapter.id),used=prefixes.get(key);if(used&&used!==chapter.id)throw Error('章號 ch'+key+' 已使用章節 ID「'+used+'」；請沿用相同章節 ID 原地更新，或改用未使用的章號（本次為「'+chapter.id+'」）。');prefixes.set(key,chapter.id);}
+    const lessons=new Map(existing.lessons.map(l=>[l.id,l])),study=new Map(existing.study.map(c=>[c.chapterId,c])),addedChapters=[],updatedChapters=[],removedConceptIds=[];
+    const changed=new Set(incoming.lessons.map(l=>l.id));
+    for(const chapter of incoming.lessons){const old=lessons.get(chapter.id);if(old){updatedChapters.push(chapter.id);const kept=new Set(chapter.concepts.map(c=>c.id));removedConceptIds.push(...old.concepts.filter(c=>!kept.has(c.id)).map(c=>c.id));}else addedChapters.push(chapter.id);lessons.set(chapter.id,chapter);}
+    for(const chapter of incoming.study)study.set(chapter.chapterId,chapter);
+    const mergedPkg={...existing};mergedPkg.lessons=[...lessons.values()].sort((a,b)=>Number(prefix(a.id))-Number(prefix(b.id)));mergedPkg.study=mergedPkg.lessons.map(l=>study.get(l.id));
+    const order=new Map(mergedPkg.lessons.flatMap(l=>l.concepts).map((c,i)=>[c.id,i]));
+    for(const chapter of mergedPkg.study)if(!changed.has(chapter.chapterId))for(const task of chapter.tasks)task.prerequisiteIds=task.prerequisiteIds.filter(id=>order.has(id)&&order.get(id)<order.get(task.conceptId));
+    mergedPkg.warnings=[...new Set([...existing.warnings,...incoming.warnings])];mergedPkg.revision=Math.max(existing.revision,incoming.revision)+1;
+    if(!Number.isSafeInteger(mergedPkg.revision)||mergedPkg.revision<=existing.revision||mergedPkg.revision<=incoming.revision)throw Error('教材版本超出安全範圍，請先備份並重新建立課程');
+    validate(mergedPkg);
+    return {mergedPkg,addedChapters,updatedChapters,removedConceptIds,retainedChapters:existing.lessons.length-updatedChapters.length};
+  }
+  function removeConceptPlans(schedule,courseId,conceptIds,now=Date.now()){
+    if(!Number.isFinite(now))throw Error('排程檢查時間錯誤');const removedIds=new Set(conceptIds),out=JSON.parse(JSON.stringify(schedule));
+    const removed=out.events.filter(e=>e.courseId===courseId&&e.type==='study'&&e.source==='plan'&&(removedIds.has(e.conceptId)||conceptIds.some(id=>e.taskId===courseId+':'+id))&&!P.retainPlan(e,now));
+    out.events=out.events.filter(e=>!removed.includes(e));out.tombstones=[...new Set([...(out.tombstones||[]),...removed.map(e=>e.id)])];return {schedule:P.validate(out),removedEventIds:removed.map(e=>e.id)};
+  }
   function removeChapter(pkg,chapterId,{completed=[],lastId=null,mastery={},schedule=P.blank(),now=Date.now()}={}){
     const chapter=pkg.lessons.find(l=>l.id===chapterId);if(!chapter)throw Error('這個章節已刪除或不存在，請重新查看課程');
     const conceptIds=chapter.concepts.map(c=>c.id),deleted=new Set(conceptIds);
@@ -79,5 +104,5 @@
     nextSchedule.events=nextSchedule.events.filter(e=>!removed.includes(e));nextSchedule.tombstones=[...new Set([...(nextSchedule.tombstones||[]),...removed.map(e=>e.id)])];
     return {lastChapter:false,nextPkg,conceptIds,completed:completed.filter(id=>!deleted.has(id)),lastId:deleted.has(lastId)?null:lastId,mastery:nextMastery,schedule:P.validate(nextSchedule)};
   }
-  const api={nextAvailableCourseId,prepareMaterialImport,removeChapter,catalog,catalogSummary,bindMaterial,summary,next,position,moved,recent,courseTasks};if(typeof module!=='undefined')module.exports=api;else scope.BlanktimeLearningCore=api;
+  const api={mergeChapters,removeConceptPlans,nextAvailableCourseId,prepareMaterialImport,removeChapter,catalog,catalogSummary,bindMaterial,summary,next,position,moved,recent,courseTasks};if(typeof module!=='undefined')module.exports=api;else scope.BlanktimeLearningCore=api;
 })(typeof window==='undefined'?globalThis:window);

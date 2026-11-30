@@ -30,6 +30,18 @@
     try { store.setItem(ACTIVE, pkg.courseId); } catch {}
     return pkg;
   }
+  function mergePackageChapters(targetCourseId,incomingPkg,now=Date.now()){
+    const next=library(),existing=next.courses[targetCourseId];
+    if(next.removed[targetCourseId])throw Error('這個課程 ID 已永久清除，無法合併教材');
+    if(next.trash[targetCourseId])throw Error('目標課程在垃圾桶內，請先還原再合併');
+    if(!existing)throw Error('請選擇已有使用中教材的目標課程，才能合併章節');
+    const result=window.BlanktimeLearningCore.mergeChapters(existing,incomingPkg,{validatePackage:window.BlanktimeValidate});window.BlanktimeValidate(result.mergedPkg);
+    const pk='blanktime:learning:progress:'+targetCourseId,sk='blanktime:planner:v1',removed=new Set(result.removedConceptIds),last=store.getItem(pk+':last');
+    const schedule=JSON.parse(store.getItem(sk)||'null')||window.BlanktimePlannerCore.blank(),clean=window.BlanktimeLearningCore.removeConceptPlans(schedule,targetCourseId,result.removedConceptIds,now);
+    next.courses[targetCourseId]=result.mergedPkg;if(next.states[targetCourseId])next.states[targetCourseId].package=result.mergedPkg;
+    store.batch([[KEY,JSON.stringify(next)],[pk,JSON.stringify(progress(targetCourseId).filter(id=>!removed.has(id)))],[pk+':last',removed.has(last)?null:last],[sk,JSON.stringify(clean.schedule)]],'chapter-merge');
+    window.dispatchEvent(new Event('blanktime:library-refresh'));return {...result,removedEventIds:clean.removedEventIds};
+  }
   function deleteChapter(courseId,chapterId,now=Date.now()){
     const next=library(),pkg=next.courses[courseId];if(!pkg)throw Error('這門課的教材已不在課程清單，請重新查看');
     const progressKey='blanktime:learning:progress:'+courseId,masteryKey='blanktime:mastery:'+courseId,scheduleKey='blanktime:planner:v1';
@@ -81,7 +93,7 @@
     select(courseId);window.dispatchEvent(new Event('blanktime:course-selected'));document.querySelector('[data-page="materials"]').click();
     window.BlanktimeLearningUI.openConcept(courseId,target.id);
   }
-  window.BlanktimeData = {deleteChapter,library, activeId, active, select, importPackage, catalog, json, progress,putDocument,expire,lifecycle,openConcept};
+  window.BlanktimeData = {mergePackageChapters,deleteChapter,library, activeId, active, select, importPackage, catalog, json, progress,putDocument,expire,lifecycle,openConcept};
   const chapter = new URLSearchParams(location.search).get('chapter');
   if (chapter) document.body.dataset.chapter = chapter;
 })();

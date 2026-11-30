@@ -61,3 +61,12 @@ PDF/PPT/照片原檔及附件不內嵌 JSON，與教材包一起保存在使用�
 - 所有文字可用 `**粗體**` 與換行，只有純 DOM emphasis/br，不支援 HTML。行內公式用 `$...$` 或 `\(...\)`，獨立公式用 formula 或 `\[...\]`；JSON 反斜線須雙寫，美元符號用 `\$` 轉義。
 
 完整自編範例：[chalkboard-package.json](../examples/chalkboard-package.json)，minimal-package.json 舊格式仍須通過。推導採7分制核對，分開評估選對與獨立推導，不因答對或看解析自動升熟悉度。
+
+
+## 兩階段逐章交付與網站合併
+
+先產出整學期總目錄表（courseId、chNN-slug、章名、觀念清單、考期、已讀頁碼與缺漏），請使用者核對並選一章，確認後才精寫一份約 3～10 課的單章教材包。不重傳舊章；更新沿用完整 chapterId 與穩定 conceptId。每份單章須獨立通過驗證：tasks[].prerequisiteIds 僅能指本章存在的較早觀念，跨章依賴寫 concept.prerequisites 文字。
+
+網站選定已有教材的課程後，明確選「合併新增／原地更新章節」。相同完整章 ID 替換、未使用章號新增；相同 chNN 卻不同 slug 拒絕，請沿用既有 ID。合併按章號排序，保留目標 courseId／課名及其他章節，revision=max(舊版,單章版)+1；輸入 JSON 不改寫。預覽顯示新增／更新／保留與已移除觀念的進度、未開始自動排程清理數。仍存在觀念的理解與所有章節熟悉度保留。預設整份匯入維持嚴格衝突檢查；不要為逐章追加重拼整學期檔案。
+
+內容不可濃縮成口號：直覺要具體類比，核心要 table/list 因果比較，例題分步列式代入；takeaway、直覺與 key 框分工不重貼；solution 詳解不能複製 examShortcut。沒圖順編不跳號；單位、星號與上標完整包在 LaTeX 中（如 `$\mathrm{cm}^{-3}$`、`$R_C^*$`）。
