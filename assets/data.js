@@ -30,6 +30,17 @@
     try { store.setItem(ACTIVE, pkg.courseId); } catch {}
     return pkg;
   }
+  function deleteChapter(courseId,chapterId,now=Date.now()){
+    const next=library(),pkg=next.courses[courseId];if(!pkg)throw Error('這門課的教材已不在課程清單，請重新查看');
+    const progressKey='blanktime:learning:progress:'+courseId,masteryKey='blanktime:mastery:'+courseId,scheduleKey='blanktime:planner:v1';
+    const schedule=JSON.parse(store.getItem(scheduleKey)||'null')||window.BlanktimePlannerCore.blank();
+    const result=window.BlanktimeLearningCore.removeChapter(pkg,chapterId,{completed:progress(courseId),lastId:store.getItem(progressKey+':last'),mastery:JSON.parse(store.getItem(masteryKey)||'{}'),schedule,now});
+    if(result.lastChapter){lifecycle(courseId,'trash');return result;}
+    window.BlanktimeValidate(result.nextPkg);next.courses[courseId]=result.nextPkg;if(next.states[courseId])next.states[courseId].package=result.nextPkg;
+    // Commit all local keys before notifications; a failed write rolls everything back.
+    store.batch([[KEY,JSON.stringify(next)],[progressKey,JSON.stringify(result.completed)],[progressKey+':last',result.lastId],[masteryKey,JSON.stringify(result.mastery)],[scheduleKey,JSON.stringify(result.schedule)]],'chapter-delete');
+    window.dispatchEvent(new Event('blanktime:library-refresh'));return result;
+  }
   function catalog() {
     const pkg = active();
     return {version:1, chapters: (pkg?.lessons || []).map(lesson => ({id:lesson.id, title:lesson.title, path:`chapters/lesson.html?chapter=${encodeURIComponent(lesson.id)}&v=learning-grid1`, concepts:lesson.concepts.map(c => ({id:c.id,title:c.title}))}))};
@@ -70,7 +81,7 @@
     select(courseId);window.dispatchEvent(new Event('blanktime:course-selected'));document.querySelector('[data-page="materials"]').click();
     window.BlanktimeLearningUI.openConcept(courseId,target.id);
   }
-  window.BlanktimeData = {library, activeId, active, select, importPackage, catalog, json, progress,putDocument,expire,lifecycle,openConcept};
+  window.BlanktimeData = {deleteChapter,library, activeId, active, select, importPackage, catalog, json, progress,putDocument,expire,lifecycle,openConcept};
   const chapter = new URLSearchParams(location.search).get('chapter');
   if (chapter) document.body.dataset.chapter = chapter;
 })();

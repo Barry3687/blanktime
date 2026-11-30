@@ -16,7 +16,17 @@
   const pendingKey='blanktime:sync:pending:v1', C=window.BlanktimeCourseState;
   const purged=id=>!!window.BlanktimeData?.library().removed?.[id];
   function sweep(){window.BlanktimeData?.expire?.();for(const [id,doc] of Object.entries(window.BlanktimeData?.library().removed||{}))for(const kind of ['progress','mastery'])if(!pending[kind+':'+id]&&!repository().snapshot(kind,id)?.payload?._coursePurged)queue(kind,id,{_coursePurged:doc.stateId,completed:[],lastId:null},{purge:true});}
-  function applyRows(rows){rows.sort((a,b)=>Number(b.kind==='course')-Number(a.kind==='course')).forEach(apply);sweep();}
+  function pruneChapterRecords(){
+    // A remote device may finish a removed concept while its course copy is stale.
+    for(const [id,doc] of Object.entries(C.documents(window.BlanktimeData.library()))){if(C.status(doc)==='purged')continue;
+      for(const kind of ['progress','mastery']){if(pending[kind+':'+id])continue;const old=repository().snapshot(kind,id)?.payload;if(!old||old._coursePurged)continue;
+        const next=kind==='progress'?cleanProgress(id,old):cleanMastery(id,old);if(window.BlanktimeValue.equal(old,next))continue;
+        const patch={};if(kind==='mastery')for(const key of Object.keys(old))if(!Object.hasOwn(next,key))patch[key]=null;
+        queue(kind,id,next,kind==='mastery'?{patch,base:old}:{reset:false});
+      }
+    }
+  }
+  function applyRows(rows){rows.sort((a,b)=>Number(b.kind==='course')-Number(a.kind==='course')).forEach(apply);sweep();pruneChapterRecords();}
   function savePending(){try{store.setItem(pendingKey,JSON.stringify(pending),'internal');}catch{note('本機空間不足，變更尚未同步，請先備份。');}}
   function repository(){return connection.repository;}
   function notifyChanges(){window.dispatchEvent(new Event('blanktime:library-refresh'));}
@@ -25,6 +35,12 @@
     if(identityChanged){window.LectureWorkspace?.resetMaterials?.();window.BlanktimeLearningUI?.home();}
     notifyChanges();
   }
+  function currentPackage(id){
+    const local=C.documents(window.BlanktimeData.library())[id],remote=connection?.repository?.snapshot('course',id)?.payload;
+    return [local,remote].filter(doc=>doc&&C.status(doc)!=='purged').map(C.pkg).filter(pkg=>Array.isArray(pkg?.lessons)).sort((a,b)=>b.revision-a.revision)[0]||null;
+  }
+  function cleanProgress(id,payload){const pkg=currentPackage(id);if(!pkg)return payload;const ids=new Set(pkg.lessons.flatMap(l=>l.concepts.map(c=>c.id)));return {...payload,completed:(payload.completed||[]).filter(id=>ids.has(id)),lastId:ids.has(payload.lastId)?payload.lastId:null};}
+  function cleanMastery(id,payload){const pkg=currentPackage(id);if(!pkg)return payload;const ids=new Set(pkg.lessons.map(l=>l.id));return Object.fromEntries(Object.entries(payload||{}).filter(([id])=>ids.has(id)));}
   function apply(row){
     if(!row||!user)return;
     if(row.kind==='course'&&C.status(row.payload)==='purged'){
@@ -42,11 +58,11 @@
       }
       if(row.kind==='progress') {
         if(purged(row.document_id)){store.removeItem(pk(row.document_id),'remote');store.removeItem(pk(row.document_id)+':last','remote');return;}
-        store.setItem(pk(row.document_id),JSON.stringify(row.payload.completed||[]),'remote');
-        if(row.payload.lastId)store.setItem(pk(row.document_id)+':last',row.payload.lastId,'remote');
+        const progress=cleanProgress(row.document_id,row.payload);store.setItem(pk(row.document_id),JSON.stringify(progress.completed||[]),'remote');
+        if(progress.lastId)store.setItem(pk(row.document_id)+':last',progress.lastId,'remote');
         else store.removeItem(pk(row.document_id)+':last','remote');
       }
-      if(row.kind==='mastery'&&!purged(row.document_id))store.setItem(mk(row.document_id),JSON.stringify(row.payload),'remote');
+      if(row.kind==='mastery'&&!purged(row.document_id))store.setItem(mk(row.document_id),JSON.stringify(cleanMastery(row.document_id,row.payload)),'remote');
       if(row.kind==='timer' && timerBusy===0)store.setItem('window-seat-pomodoro-v1',JSON.stringify(row.payload),'remote');
       if(row.kind==='schedule'){window.BlanktimePlannerCore.validate(row.payload);store.setItem('blanktime:planner:v1',JSON.stringify(row.payload),'remote');}
     } finally {applying=false;}
@@ -82,31 +98,34 @@ return C.resolve(remote,item.payload,item.baseCourse);
             if(item.purge||purged(item.id)||C?.status(repository().snapshot('course',item.id)?.payload)==='purged')return {_coursePurged:item.payload._coursePurged||'purged',completed:[],lastId:null,generation:'purged'};
             if(item.reset) {
               if((repository().snapshot('progress',item.id)?.revision||0)!==item.baseRevision)throw Error('另一台裝置已更新進度，請重新確認重設。');
-              return {...item.payload,generation:item.version};
+              return {...cleanProgress(item.id,item.payload),generation:item.version};
             }
             if((remote?.generation||'initial')!==item.baseGeneration)throw Error('另一台裝置重設過進度，請核對本機紀錄後重試。');
-            return {...api.mergeProgress(item.payload,remote),generation:remote?.generation||'initial'};
+            return {...cleanProgress(item.id,api.mergeProgress(item.payload,remote)),generation:remote?.generation||'initial'};
           }
           if(item.kind==='mastery') {
             if(item.purge||purged(item.id)||C?.status(repository().snapshot('course',item.id)?.payload)==='purged')return {_coursePurged:item.payload._coursePurged||'purged'};
-            const result={...(remote||{})};
+            const result={...(remote||{})},pkg=currentPackage(item.id),allowed=pkg?new Set(pkg.lessons.map(l=>l.id)):null;
             for(const [chapter,value] of Object.entries(item.patch||item.payload)) {
+              if(allowed&&!allowed.has(chapter)){delete result[chapter];continue;}
               if(remote && remote[chapter]!==undefined && remote[chapter]!==item.base?.[chapter] && remote[chapter]!==value)throw Error('章節熟悉度與另一台裝置有衝突，請先核對。');
-              result[chapter]=value;
+              if(value===null)delete result[chapter];else result[chapter]=value;
             }
-            return result;
+            return cleanMastery(item.id,result);
           }
           if(item.kind==='schedule') {
             const base=item.baseState||window.BlanktimePlannerCore.blank();
             if(remote){for(const kind of ['events','courses','studyCourses'])for(const row of item.payload[kind]||[]){const before=(base[kind]||[]).find(x=>x.id===row.id),cloud=(remote[kind]||[]).find(x=>x.id===row.id);if(before&&cloud&&!window.BlanktimeValue.equal(before,row)&&!window.BlanktimeValue.equal(before,cloud)&&!window.BlanktimeValue.equal(row,cloud))throw Error('同一事項在兩台裝置都有修改，請先核對。');}}
-            const merged=window.BlanktimePlannerCore.merge(item.payload,remote);
+            const local=copy(item.payload);
+            for(const id of item.protectPlanDeletes||[]){const other=remote?.events?.find(e=>e.id===id);if(other&&(window.BlanktimePlannerCore.retainPlan(other,Date.now())||other.source!=='plan'||other.type!=='study'))local.tombstones=local.tombstones.filter(key=>key!==id);}
+            const merged=window.BlanktimePlannerCore.merge(local,remote);
             if(remote&&!window.BlanktimeValue.equal(remote.prefs,base.prefs)){if(!window.BlanktimeValue.equal(item.payload.prefs,base.prefs)&&!window.BlanktimeValue.equal(item.payload.prefs,remote.prefs))throw Error('讀書時段設定有衝突，請先核對。');merged.prefs=remote.prefs;}
             merged.deadlines=window.BlanktimePlannerCore.mergeDeadlines(item.payload,remote,base);for(const key of ['academicMarks','calendarPrefs','uiPrefs']){const value=window.BlanktimePlannerCore.mergeSetting(item.payload,remote,key,base);if(value!==undefined)merged[key]=value;}return merged;
           }
           return item.payload;
         });
         if(token!==epoch)return;
-        if(pending[key]?.version===item.version){delete pending[key];savePending();apply(row);if(item.kind==='course')sweep();}
+        if(pending[key]?.version===item.version){delete pending[key];savePending();apply(row);if(item.kind==='course'){sweep();pruneChapterRecords();}}
         else if(item.kind==='progress'&&pending[key]){
           // A local edit may arrive while our reset is in flight. Its base is
           // now our acknowledged write, rather than the pre-reset generation.
@@ -127,11 +146,11 @@ return C.resolve(remote,item.payload,item.baseCourse);
         const lib=JSON.parse(newValue||'{"courses":{}}'),old=JSON.parse(oldValue||'{"courses":{}}');
         for(const [id,doc] of Object.entries(C.documents(lib)))if(!window.BlanktimeValue.equal(C.documents(old)[id],doc))queue('course',id,doc,{baseCourse:pending['course:'+id]?.baseCourse||C.documents(old)[id]||null});
       }
-      if(key==='blanktime:planner:v1'&&newValue){const previous=pending['schedule:shared'];queue('schedule','shared',JSON.parse(newValue),{baseState:previous?.baseState||JSON.parse(oldValue||'null')||window.BlanktimePlannerCore.blank()});}
+      if(key==='blanktime:planner:v1'&&newValue){const previous=pending['schedule:shared'],state=JSON.parse(newValue),before=JSON.parse(oldValue||'null')||window.BlanktimePlannerCore.blank();const protectPlanDeletes=[...new Set([...(previous?.protectPlanDeletes||[]),...(source==='chapter-delete'?before.events.filter(e=>e.type==='study'&&e.source==='plan'&&state.tombstones.includes(e.id)&&!before.tombstones.includes(e.id)).map(e=>e.id):[])])];queue('schedule','shared',state,{baseState:previous?.baseState||before,protectPlanDeletes});}
       const progress=key.match(/^blanktime:learning:progress:([a-z0-9-]+)(:last)?$/);
-      if(progress){const id=progress[1],completed=JSON.parse(store.getItem(pk(id))||'[]');queue('progress',id,{completed,lastId:store.getItem(pk(id)+':last')},{reset:!progress[2]&&completed.length===0});}
+      if(progress){const id=progress[1],completed=JSON.parse(store.getItem(pk(id))||'[]');queue('progress',id,{completed,lastId:store.getItem(pk(id)+':last')},{reset:!progress[2]&&completed.length===0&&source!=='chapter-delete'});}
       const mastery=key.match(/^blanktime:mastery:([a-z0-9-]+)$/);
-      if(mastery){const current=JSON.parse(newValue||'{}'),base=JSON.parse(oldValue||'{}'),patch={};for(const [id,v] of Object.entries(current))if(base[id]!==v)patch[id]=v;const prior=pending['mastery:'+mastery[1]];queue('mastery',mastery[1],current,{patch:{...(prior?.patch||{}),...patch},base:prior?.base||base});}
+      if(mastery){const current=JSON.parse(newValue||'{}'),base=JSON.parse(oldValue||'{}'),patch={};for(const id of new Set([...Object.keys(base),...Object.keys(current)]))if(base[id]!==current[id])patch[id]=Object.hasOwn(current,id)?current[id]:null;const prior=pending['mastery:'+mastery[1]];queue('mastery',mastery[1],current,{patch:{...(prior?.patch||{}),...patch},base:prior?.base||base});}
     }catch(e){note('本機內容已保留，尚未同步：'+e.message);}
   });
   let activation=0,resyncing=null;
