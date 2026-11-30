@@ -8,7 +8,7 @@ function validatePackage(data) {
   requireCondition(data?.format === "blanktime.study-package/v1", "教材包版本錯誤");
   requireCondition(/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(data.courseId ?? ""), "courseId 格式錯誤");
   requireCondition(nonempty(data.title), "缺少課程標題");
-  requireCondition(Number.isInteger(data.revision) && data.revision > 0, "revision 必須是正整數");
+  requireCondition(data.revision === undefined || Number.isInteger(data.revision) && data.revision > 0, "revision 若填寫必須是正整數");
   requireCondition(Array.isArray(data.warnings) && data.warnings.every(nonempty), "warnings 格式錯誤");
   requireCondition(Array.isArray(data.lessons) && data.lessons.length > 0, "缺少章節");
   const chapters = new Set();

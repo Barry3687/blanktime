@@ -8,12 +8,18 @@
     const tail=baseId.match(/^(.*)-(\d+)$/),stem=tail?tail[1]:baseId;let number=tail?BigInt(tail[2])+1n:2n;if(number<2n)number=2n;
     for(;;number++){const suffix='-'+number.toString(),room=160-suffix.length;if(room<1)throw Error('無法分配教材識別碼，請縮短原識別碼');const prefix=stem.slice(0,room).replace(/-+$/,'');if(!prefix)throw Error('無法分配教材識別碼');const id=prefix+suffix;if(!used.has(id))return id;}
   }
+  function normalizePackage(pkg){const next=JSON.parse(JSON.stringify(pkg));if(next.revision===undefined)next.revision=1;return next;}
+  function sameContent(a,b){const x={...a},y={...b};delete x.revision;delete y.revision;return samePackage(x,y);}
+  function automaticRevision(current,pkg){
+    const next=normalizePackage(pkg);if(current&&sameContent(current,next)){next.revision=current.revision;return next;}
+    if(current)next.revision=Math.max(current.revision||0,next.revision||0)+1;
+    if(!Number.isSafeInteger(next.revision)||next.revision<=0)throw Error('教材內部同步序號超出安全範圍，請先備份並重新建立課程');return next;
+  }
   function prepareMaterialImport(pkg,library,schedule,targetId=''){
     const originalId=pkg.courseId,reason=Object.hasOwn(library.removed||{},originalId)?'removed':Object.hasOwn(library.trash||{},originalId)?'trash':null;
-    const next=JSON.parse(JSON.stringify(pkg));if(reason)next.courseId=nextAvailableCourseId(originalId,library);
+    let next=normalizePackage(pkg);if(reason)next.courseId=nextAvailableCourseId(originalId,library);
     const current=library.courses?.[next.courseId];
-    if(current&&next.revision<current.revision)throw Error('版本較舊，請使用最新教材包。');
-    if(current&&next.revision===current.revision&&!samePackage(current,next))throw Error('相同版本有內容衝突，請提高 revision 後再匯入。');
+    next=automaticRevision(current,next);
     if(targetId)bindMaterial(schedule,library.courses||{},targetId,next.courseId);
     return {pkg:next,originalId,reason,targetId};
   }
@@ -70,7 +76,7 @@
   function mergeChapters(existingPkg,incomingPkg,options={}){
     const validate=options.validatePackage||scope.BlanktimeValidate||(typeof module!=='undefined'?require('../skills/blanktime-study-coach/scripts/validate-package.cjs').validatePackage:null);
     if(!validate)throw Error('教材驗證器尚未載入');
-    const existing=JSON.parse(JSON.stringify(existingPkg)),incoming=JSON.parse(JSON.stringify(incomingPkg));
+    const existing=normalizePackage(existingPkg),incoming=normalizePackage(incomingPkg);
     for(const pkg of [existing,incoming])if(Array.isArray(pkg.warnings))pkg.warnings=pkg.warnings.filter(w=>typeof w!=='string'||w.trim()).map(w=>typeof w==='string'?w.trim():w);
     validate(existing);validate(incoming); // Incoming prerequisites must be valid without help from the old package.
     const prefixes=new Map(),prefix=id=>id.match(/^ch(\d{2})-/)?.[1];
@@ -79,11 +85,11 @@
     const changed=new Set(incoming.lessons.map(l=>l.id));
     for(const chapter of incoming.lessons){const old=lessons.get(chapter.id);if(old){updatedChapters.push(chapter.id);const kept=new Set(chapter.concepts.map(c=>c.id));removedConceptIds.push(...old.concepts.filter(c=>!kept.has(c.id)).map(c=>c.id));}else addedChapters.push(chapter.id);lessons.set(chapter.id,chapter);}
     for(const chapter of incoming.study)study.set(chapter.chapterId,chapter);
-    const mergedPkg={...existing};mergedPkg.lessons=[...lessons.values()].sort((a,b)=>Number(prefix(a.id))-Number(prefix(b.id)));mergedPkg.study=mergedPkg.lessons.map(l=>study.get(l.id));
+    let mergedPkg={...existing};mergedPkg.lessons=[...lessons.values()].sort((a,b)=>Number(prefix(a.id))-Number(prefix(b.id)));mergedPkg.study=mergedPkg.lessons.map(l=>study.get(l.id));
     const order=new Map(mergedPkg.lessons.flatMap(l=>l.concepts).map((c,i)=>[c.id,i]));
     for(const chapter of mergedPkg.study)if(!changed.has(chapter.chapterId))for(const task of chapter.tasks)task.prerequisiteIds=task.prerequisiteIds.filter(id=>order.has(id)&&order.get(id)<order.get(task.conceptId));
-    mergedPkg.warnings=[...new Set([...existing.warnings,...incoming.warnings])];mergedPkg.revision=Math.max(existing.revision,incoming.revision)+1;
-    if(!Number.isSafeInteger(mergedPkg.revision)||mergedPkg.revision<=existing.revision||mergedPkg.revision<=incoming.revision)throw Error('教材版本超出安全範圍，請先備份並重新建立課程');
+    mergedPkg.warnings=[...new Set([...existing.warnings,...incoming.warnings])];mergedPkg.revision=incoming.revision;
+    mergedPkg=automaticRevision(existing,mergedPkg);
     validate(mergedPkg);
     return {mergedPkg,addedChapters,updatedChapters,removedConceptIds,retainedChapters:existing.lessons.length-updatedChapters.length};
   }
@@ -104,5 +110,5 @@
     nextSchedule.events=nextSchedule.events.filter(e=>!removed.includes(e));nextSchedule.tombstones=[...new Set([...(nextSchedule.tombstones||[]),...removed.map(e=>e.id)])];
     return {lastChapter:false,nextPkg,conceptIds,completed:completed.filter(id=>!deleted.has(id)),lastId:deleted.has(lastId)?null:lastId,mastery:nextMastery,schedule:P.validate(nextSchedule)};
   }
-  const api={mergeChapters,removeConceptPlans,nextAvailableCourseId,prepareMaterialImport,removeChapter,catalog,catalogSummary,bindMaterial,summary,next,position,moved,recent,courseTasks};if(typeof module!=='undefined')module.exports=api;else scope.BlanktimeLearningCore=api;
+  const api={normalizePackage,sameContent,automaticRevision,mergeChapters,removeConceptPlans,nextAvailableCourseId,prepareMaterialImport,removeChapter,catalog,catalogSummary,bindMaterial,summary,next,position,moved,recent,courseTasks};if(typeof module!=='undefined')module.exports=api;else scope.BlanktimeLearningCore=api;
 })(typeof window==='undefined'?globalThis:window);

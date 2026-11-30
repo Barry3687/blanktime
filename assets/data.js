@@ -14,15 +14,14 @@
     if (!Object.hasOwn(library().courses, id)) throw Error('找不到課程');
     store.setItem(ACTIVE, id);
   }
-  function importPackage(pkg, targetId='') {
-    window.BlanktimeValidate(pkg);
+  function importPackage(pkg, targetId='', {prepared=false}={}) {
+    pkg=window.BlanktimeLearningCore.normalizePackage(pkg);window.BlanktimeValidate(pkg);
     const next = library(), previous = next.courses[pkg.courseId];
     if(next.removed[pkg.courseId])throw Error('這個課程 ID 已永久清除，請以新的 courseId 建立課程');
     if(next.trash[pkg.courseId])throw Error('課程在垃圾桶內，請先還原再更新教材');
-    if (previous) {
-      if (pkg.revision < previous.revision) throw Error('這是較舊版本，原教材已保留。');
-      if (pkg.revision === previous.revision && !window.BlanktimeValue.equal(pkg,previous)) throw Error('相同版本含有不同內容，請提高 revision 後再匯入。');
-    }
+    if(prepared){if(previous&&(pkg.revision<previous.revision||pkg.revision===previous.revision&&!window.BlanktimeValue.equal(pkg,previous)))throw Error('教材已更新，請重新預覽後再匯入。');}
+    else pkg=window.BlanktimeLearningCore.automaticRevision(previous,pkg);
+    window.BlanktimeValidate(pkg);
     // One library write commits the validated package; progress has a separate key.
     next.courses = { ...next.courses, [pkg.courseId]: pkg };
     if(next.states[pkg.courseId])next.states[pkg.courseId].package=pkg;

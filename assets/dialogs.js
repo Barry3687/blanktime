@@ -2,8 +2,16 @@
   'use strict';
   try{if(scope.parent!==scope&&scope.parent.BlanktimeDialogs){scope.BlanktimeDialogs=scope.parent.BlanktimeDialogs;return;}}catch{}
   const doc=scope.document;
+  function isBackdropHit(dialog,event){
+    if(event.target!==dialog||event.type==='click'&&event.detail===0&&event.clientX===0&&event.clientY===0)return false;
+    const b=dialog.getBoundingClientRect();return event.clientX<b.left||event.clientX>b.right||event.clientY<b.top||event.clientY>b.bottom;
+  }
+  const decorated=new WeakSet();
   function decorate(dialog){
-    dialog.addEventListener('click',e=>{if(e.target!==dialog)return;const b=dialog.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)dialog.close();});
+    if(decorated.has(dialog))return;decorated.add(dialog);let startedOnBackdrop=false;
+    dialog.addEventListener(typeof scope.PointerEvent==='function'?'pointerdown':'mousedown',e=>{startedOnBackdrop=(e.button===0||e.pointerType==='touch'||e.button===undefined)&&isBackdropHit(dialog,e);});
+    dialog.addEventListener('click',e=>{const ok=startedOnBackdrop;startedOnBackdrop=false;if(ok&&isBackdropHit(dialog,e))dialog.close();});
+    for(const event of ['close','pointercancel','keydown'])dialog.addEventListener(event,()=>{startedOnBackdrop=false;});
     for(const b of dialog.querySelectorAll('button'))if(b.id?.endsWith('-close')){b.textContent='✕';b.setAttribute('aria-label','關閉');b.classList.add('dialog-close');}
   }
   for(const dialog of doc.querySelectorAll('dialog'))decorate(dialog);
@@ -21,5 +29,5 @@
       dialog.addEventListener('close',()=>{active=null;dialog.remove();resolve(accepted);},{once:true});dialog.showModal();
     });
   }
-  scope.BlanktimeDialogs={ask};
+  scope.BlanktimeDialogs={ask,decorate,isBackdropHit};
 })(window);

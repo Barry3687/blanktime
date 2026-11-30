@@ -6,7 +6,7 @@
   function validate(doc,validatePackage){
     if(doc?.format!==FORMAT){validatePackage?.(doc);if(!doc?.courseId||!Number.isInteger(doc.revision))throw Error('課程格式錯誤');return doc;}
     if(!/^[a-z0-9][a-z0-9-]*$/.test(doc.courseId)||!['active','trashed','purged'].includes(doc.status)||typeof doc.stateId!=='string'||!doc.stateId||!Number.isFinite(doc.changedAt))throw Error('課程狀態格式錯誤');
-    if(doc.status!=='purged'){if(doc.package?.courseId!==doc.courseId)throw Error('課程識別碼不符');validatePackage?.(doc.package);}
+    if(doc.status!=='purged'){if(doc.package?.courseId!==doc.courseId)throw Error('課程識別碼不符');if(!Number.isSafeInteger(doc.package.revision)||doc.package.revision<=0)throw Error('課程內部同步序號錯誤');validatePackage?.(doc.package);}
     else if(doc.package!==null)throw Error('永久清除紀錄不可保留教材');
     if(doc.status==='trashed'&&(!Number.isFinite(doc.deletedAt)||doc.purgeAt!==doc.deletedAt+30*DAY))throw Error('垃圾桶保留期限錯誤');
     return doc;

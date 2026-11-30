@@ -20,6 +20,10 @@
   const unique=new Map();for(const r of records)if(typeof r.id==='string'&&Number.isFinite(r.at)&&r.at>0&&r.at<=now)unique.set(r.id,r);
   const list=[...unique.values()];return {today:list.filter(r=>r.at>=start&&r.at<end).length,week:list.filter(r=>r.at>=week&&r.at<tomorrow).length};
  }
+ function completedEvents(schedule,now=Date.now()){
+  const types=new Set(['task','assignment','report','exam','meeting','study']),items=(schedule.events||[]).filter(e=>e.completed===true&&types.has(e.type)).slice().sort((a,b)=>b.date.localeCompare(a.date)||(b.end||b.start||'').localeCompare(a.end||a.start||'')||(b.updatedAt||0)-(a.updatedAt||0));
+  const today=P.dateKey(new Date(now)),from=P.addDays(today,-6);return {items,total:items.length,weekCount:items.filter(e=>e.date>=from&&e.date<=today).length,latest:items[0]||null};
+ }
  function learningStats(courses,progress,mastery,schedule,now=Date.now()){
   const rows=C.catalog(schedule,courses).map(row=>C.catalogSummary(row,progress(row.courseId),mastery(row.courseId),schedule,now)),grades={'A+':0,A:0,B:0,C:0,F:0,'未評估':0};
   for(const row of rows)for(const chapter of row.chapters)grades[chapter.mastery in grades?chapter.mastery:'未評估']++;
@@ -31,5 +35,5 @@
   const order=new Map(recent.map((id,i)=>[id,i]));return out.sort((a,b)=>sort==='deadline'?(a.at?Date.parse(a.at):Infinity)-(b.at?Date.parse(b.at):Infinity)||a.title.localeCompare(b.title):sort==='progress'?(a.total?a.done/a.total:0)-(b.total?b.done/b.total:0)||a.title.localeCompare(b.title):(order.get(a.courseId)??1e9)-(order.get(b.courseId)??1e9));
  }
  function shortcutAllowed(event,dialogOpen){return !dialogOpen&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&!event.isComposing&&!event.repeat&&!event.target?.closest?.('input,textarea,select,[contenteditable]:not([contenteditable="false"])');}
- const api={holidays,markNames,calendarLabels,timerCounts,learningStats,filterCourses,shortcutAllowed};scope.BlanktimeInsightsCore=api;if(typeof module!=='undefined')module.exports=api;
+ const api={completedEvents,holidays,markNames,calendarLabels,timerCounts,learningStats,filterCourses,shortcutAllowed};scope.BlanktimeInsightsCore=api;if(typeof module!=='undefined')module.exports=api;
 })(typeof window==='undefined'?globalThis:window);

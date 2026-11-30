@@ -60,3 +60,5 @@ dialog{color:var(--ink);background:var(--surface);border:1px solid var(--line-st
 .weekly-spill .wk-event{position:relative;width:100%;height:auto;min-height:44px;margin-top:8px;}
 
 .material-replace-warning{display:grid;gap:12px;padding:16px;margin:0 0 18px;border:2px solid var(--warn-bar);border-left-width:5px;border-radius:12px;background:var(--surface-2);color:var(--warn-ink);}.material-replace-warning button{justify-self:start;white-space:normal;max-width:100%;text-align:left;}
+
+#completed-items-dialog{width:min(760px,calc(100vw - 24px));}.completed-filter{display:grid;gap:8px;max-width:240px;}.completed-items-list{display:grid;gap:10px;}.completed-event{display:grid;gap:8px;width:100%;min-width:0;text-align:left;padding:14px;border-left:3px solid var(--accent);background:var(--surface-2);overflow-wrap:anywhere;white-space:normal;font-variant-numeric:tabular-nums;}.completed-event.is-exam{border-left-color:var(--warn-bar);}.completed-event.is-study{border-left-color:var(--accent);}.completed-event span{color:var(--muted);}.completed-note{white-space:pre-wrap;}
