@@ -126,7 +126,17 @@
     host.append(text('p', '讀書進度與章節熟悉度分開記錄，答對一題不會自動升級。可在上方預覽一週規則排程，確認後加入每日安排。'));
   }
   $('copy-prompt').onclick = async () => {
-    const prompt = '先執行強制兩階段工作流：階段一依來源優先序掃描，先列整學期總目錄表（建議courseId、固定ch01/ch02章節ID與章名、逐課觀念、期中/期末考期、已讀頁次與缺漏），請我核對並指定這輪先精寫哪1章；未確認禁止產出20～100課的單句模板JSON。階段二只精寫指定1章約3～10課的完整教材包，沿用chapterId與conceptId，不重吐其他已完成章。單章prerequisiteIds僅指本章存在的較早conceptId，跨章先備寫concept.prerequisites文字。每課須達零基礎可獨立學懂的家教深度，禁止1～2句口號縮水，例題逐步列式代入；takeaway、直覺比喻與key框各有分工絕不重貼同句；solution完整推導不得複製examShortcut速解。沒SVG小節順編不跳號；星號、上標、單位完整放在LaTeX內，例如$\\mathrm{cm}^{-3}$、$R_C^*$，禁止$R_C$*等混寫。逐章匯入請選已有教材的目標課程，明確選「合併新增／原地更新章節」並核對預覽；預設整份匯入仍嚴格檢查版本與ID。請依《考古題導向的漸進式精熟教學法》整理我的教材，教授筆記／投影片 ＞ 歷屆考古題 ＞ 原文書。從零開始、一次只教一個核心觀念，主動減壓；title 保持乾淨課名。輸出 blanktime.study-package/v1 JSON。每課清楚goal副標與先備，依五步節奏：①直覺理解 → ②必要的黑底白線SVG → ③核心原理與table對照／list類比 → ④公式來源、符號單位與適用／不適用條件 → ⑤帶數字短例題與box(variant:shortcut)考場速解法；box另有key核心框與note提醒，內容使用text/formula/items，table至少一欄一列、可附caption，來源頁碼集中lesson.sources與concept.sources，禁止捏造考古題 → 一道四選一變化題（以7分制分開核對選項正確與獨立推導，含solution、examShortcut與四選項explanations，可選practice無選項短題含referenceSteps）→ nextPreview。sections保留教學順序，僅collapsible:true收合。文字可用**粗體**與換行，所有數學符號用$...$或LaTeX。禁止來源與編寫狀態審計段、每段重複origin、空泛模板和教材指定的基礎知識佔位句。看圖更清楚才加安全黑底白線SVG（diagram kind:svg，svg/alt/caption、正數viewBox、≤40960 UTF-8 bytes）：#0D0E12黑底、#F4F4F6主線、#8C92A4輔助、#58A6FF方向，必要時低飽和結構色塊與清楚標籤；禁止script、foreignObject、事件、style、外連，僅同圖defs marker可url(#id)。先有課程再放教材，指定目標課程保留正式課名與既有期限。Skill與完整安全規則：'+new URL('skills/blanktime-study-coach/SKILL.md',location.href).href+'；完整新範例：'+new URL('skills/blanktime-study-coach/examples/chalkboard-package.json',location.href).href;
+    const prompt = [
+      '請用《考古題導向的漸進式精熟教學法》整理我的教材，來源優先：教授筆記／投影片 ＞ 歷屆考古題 ＞ 原文書。採強制兩階段，不得先吐整學期壓縮模板。',
+      '階段一：先列整學期總目錄（courseId、固定chNN章節ID與章名、逐課觀念、期中／期末考期、已讀頁次與缺漏），必附批次規劃表（批次1～k、章號、觀念數、來源頁次），請我核對並指定起始批次後才精寫。',
+      '每批合計最多8課。相鄰小章合計≤8可同批（4+4），各自保留chapterId；大章N>8以k=ceil(N/8)均勻拆分：12→6/6、14→7/7、36→8/7/7/7/7、9→5/4，避免8+1。子章須獨立遞增且未佔用的chNN前綴，如ch04-mos-1、ch05-mos-2，不可共用ch04；原地更新沿用既有完整chapterId與穩定conceptId，不重吐舊批。每章／子章必須在單一批次完整交付，勿把同一chapterId拆成部分觀念反覆覆蓋。',
+      '階段二：同對話輸入「繼續」即依核對批次表產出下一批，不強制開新對話或重傳仍可讀教材。直接寫UTF-8 minified的batch-01.json等獨立檔案，每批立即驗證、提供下載保底，聊天室只回報3～5行：批次與觀念數、頁次、實際驗證結果、warnings；禁止先印全文教學草稿再印JSON第二遍。檔案失效請明說並要求補回必要來源或已下載批次。',
+      '全部批次完成後，我輸入「合併」時，用程式讀取既有批次檔，核對同一courseId、章號防撞，依章號合併lessons/study、去重warnings並安全升版，驗證後提供單一blanktime.study-package/v1精簡.json下載，不讓AI重寫全文。無寫檔／下載工具則每輪直接輸出單行minified JSON，提醒在網站選目標課程的「合併新增／原地更新章節」逐批拼入，勿在聊天室重印合併大JSON或提供假下載連結。',
+      '省Token只省重複輸出、多餘縮排和非必要SVG，絕不縮水單課深度：每課從零一次一個核心觀念、具體類比與主動減壓、table/list講透因果差異、公式來源／符號／單位／適用條件、逐步列式與代入數值例題、key/shortcut/note框、四選一變化題及四項解析、solution完整推導與examShortcut速解、nextPreview；以7分制分開評估選對和獨立推導。takeaway、直覺與key框不可重貼同句，solution不可複製examShortcut，不得用1～2句口號模板充數；沒有SVG小節順編不跳號。',
+      '輸出blanktime.study-package/v1，title保持乾淨課名、正式課名不變。每批獨立驗證；prerequisiteIds僅指本章存在的較早conceptId，跨章／跨批先備寫concept.prerequisites文字。來源集中lesson.sources／concept.sources，缺漏列warnings，不捏造頁碼／考古題，不加審計段／重複origin／空泛先備；sections按教學順序，僅collapsible:true收合。數學符號、星號、上標與單位完整在LaTeX內，例如$\\mathrm{cm}^{-3}$、$R_C^*$，禁止$R_C$*等混寫；JSON反斜線須合法轉義。',
+      '每批≤8課僅挑最需要結構／電路／場線／波形直覺的1～3課畫精簡安全SVG（無需圖可0），其餘用table/list；刪冗餘空白與無用defs，不犧牲可讀性。diagram kind:svg必附svg/alt/caption、正數viewBox、≤40960 UTF-8 bytes；#0D0E12黑底、#F4F4F6主線、#8C92A4輔助、#58A6FF方向，必要時柔和結構填色及文字標籤；禁止script、foreignObject、事件、style、外連，僅同圖defs marker可url(#id)。',
+      '預設整份匯入仍嚴格檢查版本與ID，追加時明確選合併並核對預覽。完整Skill與格式／合併規則：'+new URL('skills/blanktime-study-coach/SKILL.md',location.href).href+'；自編範例：'+new URL('skills/blanktime-study-coach/examples/chalkboard-package.json',location.href).href
+    ].join('\n');
 
     try { await navigator.clipboard.writeText(prompt); $('prompt-status').textContent = '已複製，貼到 ChatGPT／Gemini 並附上教材即可。'; }
     catch { $('prompt-status').textContent = prompt; }

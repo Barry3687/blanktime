@@ -63,10 +63,22 @@ PDF/PPT/照片原檔及附件不內嵌 JSON，與教材包一起保存在使用�
 完整自編範例：[chalkboard-package.json](../examples/chalkboard-package.json)，minimal-package.json 舊格式仍須通過。推導採7分制核對，分開評估選對與獨立推導，不因答對或看解析自動升熟悉度。
 
 
-## 兩階段逐章交付與網站合併
+## 兩階段分批交付與網站合併
 
-先產出整學期總目錄表（courseId、chNN-slug、章名、觀念清單、考期、已讀頁碼與缺漏），請使用者核對並選一章，確認後才精寫一份約 3～10 課的單章教材包。不重傳舊章；更新沿用完整 chapterId 與穩定 conceptId。每份單章須獨立通過驗證：tasks[].prerequisiteIds 僅能指本章存在的較早觀念，跨章依賴寫 concept.prerequisites 文字。
+先產出整學期總目錄（courseId、chNN-slug、章名、觀念清單、考期、已讀頁次與缺漏）與「批次 1 ～ 批次 k」規劃表（章號／觀念數／來源頁次）；請使用者核對後才精寫。**每批合計最多 8 課**；相鄰小章可同批（4＋4＝8），仍保留各章 chapterId。N > 8 的大章用 k=ceil(N/8) 均勻拆為獨立子章：12＝6/6、14＝7/7、36＝8/7/7/7/7，不留 8＋1。每段各自用獨立遞增 chNN（ch04-mos-1、ch05-mos-2），conceptId 用相應前綴，絕不共用 ch04。不擅自改動已匯入 ID；更新相同章沿用完整 chapterId 與穩定 conceptId。
 
-網站選定已有教材的課程後，明確選「合併新增／原地更新章節」。相同完整章 ID 替換、未使用章號新增；相同 chNN 卻不同 slug 拒絕，請沿用既有 ID。合併按章號排序，保留目標 courseId／課名及其他章節，revision=max(舊版,單章版)+1；輸入 JSON 不改寫。預覽顯示新增／更新／保留與已移除觀念的進度、未開始自動排程清理數。仍存在觀念的理解與所有章節熟悉度保留。預設整份匯入維持嚴格衝突檢查；不要為逐章追加重拼整學期檔案。
+每批僅含本批完整章／子章的 lessons 與 study；不重傳舊章，也不可把同一 chapterId 的部分觀念分散到多批（原地更新會整章替換）。每份批次獨立驗證：tasks[].prerequisiteIds 僅能指本章存在的較早觀念，跨章／跨批依賴寫 concept.prerequisites 文字，即使小章同批也一致。
 
-內容不可濃縮成口號：直覺要具體類比，核心要 table/list 因果比較，例題分步列式代入；takeaway、直覺與 key 框分工不重貼；solution 詳解不能複製 examShortcut。沒圖順編不跳號；單位、星號與上標完整包在 LaTeX 中（如 `$\mathrm{cm}^{-3}$`、`$R_C^*$`）。
+### UTF-8 精簡 JSON 與交付
+
+網站支援 **minified 單行 UTF-8 JSON**；去掉檔案縮排不等於刪掉教材內容，字串中的必要換行與 LaTeX 反斜線須合法轉義。使用 JSON.stringify(pkg) 或 Python json.dumps(pkg,ensure_ascii=False,separators=(',',':')) 寫檔，不以字串替換壓縮公式／SVG／正文。
+
+同一對話每輪「繼續」按規劃表交付下一批。可寫檔時直接產生 batch-01.json 等檔案、每批立即驗證與提供下載，回報 3～5 行（批次及觀念數／頁次／驗證／warnings），禁止先印教學草稿再印整份 JSON。無檔案工具時直接交付單行 JSON，引導網站逐批合併，不重印最終大 JSON。每批 SVG 限最必要的 1～3 課，無需圖時可 0；其餘優先 table/list，教學深度與安全規則不變。
+
+### 網站逐批合併／程式最後合併
+
+- **網站逐批**：選定已有教材的課程，明確選「合併新增／原地更新章節」。相同完整章 ID 替換、未使用章號新增；相同 chNN 卻不同 slug 拒絕，請沿用既有 ID。合併按章號排序，保留目標 courseId／課名及其他章節，revision=max(舊版,本批版)+1；輸入 JSON 不改寫。預覽顯示新增／更新／保留與已移除觀念的進度、未開始自動排程清理數。仍存在觀念的理解與所有章節熟悉度保留。預設整份匯入維持嚴格衝突檢查。
+- **程式最後合併**：使用者輸入「合併」時，確認已完成批次檔全數存在，按批次順序 JSON.parse 讀取並逐份 validatePackage；核對 format/courseId 一致、完整章／子章未缺漏。可在專案根目錄用 Node require('./assets/learning-core.js').mergeChapters(existing,incoming,{validatePackage}) 逐批合併，讓 lessons/study 章號排序一致、warnings 去重、安全遞增 revision，並保留同章原地更新語意；同前綴不同 slug 應報錯，不能改 ID 偷渡。不要將不同課程包因 helper 保留首份 courseId 而混併。
+- 合併後再次驗證整份教材包及 SVG，確認 lessons／study／conceptId 完整且先備有效，再以 UTF-8 minified JSON 寫入新檔，保留各批原檔並立即提供下載。只合併已產出內容、不讓 AI 重寫全文；缺檔則請使用者補回已下載批次。此為同工作時段可讀檔案的程式操作，不保證跨環境檔案永久存在。最終檔可一次匯入空白課程；若目標已有其他教材而只要追加，仍選網站合併模式，避免整份更新誤覆蓋。
+
+內容不可濃縮成口號：直覺要具體類比，核心要 table/list 因果比較，例題分步列式代入；takeaway、直覺與 key 框分工不重貼；solution 詳解不能複製 examShortcut。沒圖順編不跳號；單位、星號與上標完整包在 LaTeX 中（如 `$\mathrm{cm}^{-3}$`、`$R_C^*$`）。來源頁次與品質門檻不因精簡 JSON 或分批而減少。
