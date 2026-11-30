@@ -1,0 +1,4 @@
+MathJax 3.2.2 (Apache-2.0)
+Source: https://registry.npmjs.org/mathjax/-/mathjax-3.2.2.tgz
+Original tex-chtml.js SHA-256: 0a6ded5abbce13331658dd239f34382abd06492c74b71b61e8caa8112ec55fa5
+Local distribution changes: font-face URLs/formats changed from WOFF to WOFF2; three unused speech/CDN fallback URL prefixes replaced with ./offline-disabled/ (menus disabled). No mathematical layout algorithm changes. All 23 official WOFF fonts losslessly repackaged as WOFF2 with FontTools 4.69.1 and Brotli 1.2.1. LICENSE retained unmodified.

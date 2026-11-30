@@ -1,9 +1,11 @@
 (function(scope){
   'use strict';
-  // A single local SVG engine lives for the entire workspace session.
-  scope.MathJax ||= {tex:{inlineMath:[['\\(','\\)'],['$','$']],processEscapes:true,displayMath:[['\\[','\\]']],packages:['base','ams','newcommand','noundefined','configmacros']},svg:{fontCache:'local',scale:1.06,minScale:0.78},options:{enableMenu:false},startup:{typeset:false}};
-  if(!scope.MathJax.startup?.promise)scope.MathJax.svg={...scope.MathJax.svg,fontCache:'local',scale:1.06,minScale:0.78};
-  const source=new URL('modules/learning/assets/vendor/mathjax/tex-svg.js?v=3.2.2',new URL('../',document.currentScript.src)).href;
+  // One local CommonHTML engine and font directory for the entire workspace session.
+  const base=new URL('../',document.currentScript.src);
+  const fontURL=new URL('modules/learning/assets/vendor/mathjax/output/chtml/fonts/woff-v2',base).href;
+  scope.MathJax ||= {tex:{inlineMath:[['\\(','\\)'],['$','$']],processEscapes:true,displayMath:[['\\[','\\]']],packages:['base','ams','newcommand','noundefined','configmacros']},chtml:{fontURL,scale:1.04,minScale:0.78,adaptiveCSS:true},options:{enableMenu:false},startup:{typeset:false}};
+  if(!scope.MathJax.startup?.promise)scope.MathJax.chtml={...scope.MathJax.chtml,fontURL,scale:1.04,minScale:0.78,adaptiveCSS:true};
+  const source=new URL('modules/learning/assets/vendor/mathjax/tex-chtml.js?v=3.2.2',base).href;
   let loading=null;
   scope.ensureLocalMathJax=function(){
     if(scope.MathJax?.startup?.promise)return scope.MathJax.startup.promise;

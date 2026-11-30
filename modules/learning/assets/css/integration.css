@@ -63,5 +63,5 @@ body{font-variant-numeric:tabular-nums;}
 #lesson-content .next-preview{background:var(--surface-2);color:var(--muted);}
 #lesson-content .lesson-key-box>:first-child{margin-top:0;}
 #lesson-content .lesson-key-box>:last-child{margin-bottom:0;}
-mjx-container svg{shape-rendering:geometricPrecision;overflow:visible;}
-@media(max-width:600px){#lesson-content .formula{font-size:1.08rem;}}
+mjx-container[jax="CHTML"]{color:inherit;max-width:100%;overflow-x:auto;overflow-y:hidden;}
+@media(max-width:600px){#lesson-content .formula{font-size:1.05rem;}}
