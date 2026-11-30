@@ -67,7 +67,7 @@
     host.append(node('p',results.length?'找到 '+results.length+' 個符合的觀念':'找不到符合「'+query+'」的觀念'));
     if(!results.length){host.append(button('清除搜尋',()=>{resetConceptSearch();input.focus();}));return;}
     for(const result of results){const courseId=hubId,item=button('',()=>openConcept(courseId,result.conceptId));item.className='hub-search-result';item.dataset.conceptId=result.conceptId;
-      item.append(node('span',result.completed?'✓ 已理解':'未理解'),node('span',chapterLabel(result.chapterTitle,result.chapterIndex)),node('strong','第'+(result.conceptIndex+1)+'課・'+result.title),node('span',result.snippet));host.append(item);
+      const meta=node('span','');meta.className='hub-search-meta';meta.append(node('span',result.completed?'✓ 已理解':'未理解'),node('span',chapterLabel(result.chapterTitle,result.chapterIndex)));const snippet=node('span',result.snippet);snippet.className='hub-search-snippet';item.append(meta,node('strong','第'+(result.conceptIndex+1)+'課・'+result.title),snippet);host.append(item);
     }
   }
   $('hub-concept-search').oninput=()=>renderConceptSearch();
