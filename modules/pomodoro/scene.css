@@ -11,7 +11,7 @@ dialog{position:fixed;inset:0 0 0 auto;margin:0;height:100dvh;max-height:100dvh;
 body.reduced *,body.reduced *:before,body.reduced *:after{animation:none!important;transition:none!important}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}@media(max-width:1400px){.journal{left:4%;width:225px;padding:18px 17px 14px 27px;bottom:7%}.timer{right:5.4%;width:320px}.time{font-size:53px}.workspace{left:25%;width:43%}.coffee{left:23%;width:100px}.lamp{right:2%;width:145px}.scene-caption h2{font-size:31px}.plant{width:115px}.bottom-note{left:47%}}@media(max-height:800px){.timer{bottom:5%;padding:14px 16px 13px}.journal{bottom:5%}.scene-caption{top:27%}.scene-caption h2{font-size:29px}.lamp{top:34%;height:32%}.workspace{height:40%}}@media(max-width:1000px){.app{min-width:1000px}.top-right{position:fixed;right:20px}.live-clock{display:none}}
 
 /* Second iteration: panoramic painted window seat. */
-.world{background:#a9977a}.painted-bg{position:absolute;inset:0;background-size:cover;background-position:center center;transition:filter 3s ease;transform:scale(1.005)}
+.world{background:#a9977a}.painted-bg{position:absolute;inset:0;background-size:cover;background-position:center 85%;transition:filter 3s ease;transform:scale(1.005)}
 .window{inset:0 0 26%;border:0;background:none!important;box-shadow:none}.window:after{display:none}.rain-shade{background:#405c7824}.light-wash{position:absolute;inset:0;pointer-events:none;transition:background 3s}
 body[data-period=morning] .painted-bg{filter:brightness(.94) saturate(.87)}
 body[data-period=morning] .light-wash{background:linear-gradient(120deg,#f6be9b22,transparent 65%)}
@@ -106,7 +106,7 @@ body[data-city=seoul][data-period=morning] .painted-bg{background-image:url(asse
 body[data-city=seoul][data-period=sunset] .painted-bg{background-image:url(assets/b58aaa1a7c34ce68.webp)}
 
 .painted-bg{background-image:var(--day-scene)}
-.painted-bg:after{content:"";position:absolute;inset:0;background-image:var(--day-scene);background-size:cover;background-position:center;opacity:0;pointer-events:none}
+.painted-bg:after{content:"";position:absolute;inset:0;background-image:var(--day-scene);background-size:cover;background-position:center 85%;opacity:0;pointer-events:none}
 body[data-period=morning] .painted-bg:after{opacity:var(--dawn-reveal,0);transition:opacity 1s linear}
 body[data-period=morning] .painted-bg{filter:brightness(var(--dawn-brightness,.85))}
 body[data-period=morning][data-weather=rain] .painted-bg{filter:brightness(calc(var(--dawn-brightness,.85)*.86)) saturate(.8)}
