@@ -2,7 +2,7 @@
   'use strict';
   const store = window.BlanktimeStore || localStorage;
   const $ = id => document.getElementById(id), data = window.BlanktimeData;
-  let pending = null;
+  let pending = null, pendingContext = null;
   const text = (tag, value) => { const n = document.createElement(tag); n.textContent = value; return n; };
   function status(message) { window.BlanktimeLearningUI.toast(message); }
   function refreshCourses() {
@@ -12,7 +12,7 @@
     window.BlanktimeLearningUI.refresh();
   }
   function reloadLearning() { window.BlanktimeLearningUI.home(); }
-  function invalidate() { pending = null; $('package-confirm').hidden = true; $('package-preview').replaceChildren(); }
+  function invalidate() { pending = null; pendingContext = null; $('package-confirm').hidden = true; $('package-preview').replaceChildren(); }
   $('package-text').addEventListener('input', invalidate);
   $('package-file').onchange = async () => {
     invalidate();
@@ -22,30 +22,40 @@
     try { $('package-text').value = await file.text(); $('package-check').click(); }
     catch (e) { $('package-preview').textContent = '檔案讀取失敗：' + e.message; }
   };
-  $('package-check').onclick = () => {
+  function prepare(){
+    const input=$('package-text').value,pkg=JSON.parse(input.replace(/^\uFEFF/,'')),counts=window.BlanktimeValidate(pkg);
+    const targetId=$('material-target').value,lib=data.library(),schedule=window.BlanktimePlanner.read();
+    const result=window.BlanktimeLearningCore.prepareMaterialImport(pkg,lib,schedule,targetId);if(result.pkg.courseId!==pkg.courseId)window.BlanktimeValidate(result.pkg);return {...result,input,counts};
+  }
+  function preview(){
     invalidate();
-    try {
-      const pkg = JSON.parse($('package-text').value.replace(/^\uFEFF/, ''));
-      const result = window.BlanktimeValidate(pkg);
-      const current = data.library().courses[pkg.courseId];
-      if (current && pkg.revision < current.revision) throw Error('版本較舊，請使用最新教材包。');
-      if (current && pkg.revision === current.revision && !window.BlanktimeValue.equal(pkg,current)) throw Error('相同版本有內容衝突，請提高 revision 後再匯入。');
-      pending = pkg;
-      $('package-preview').append(text('h3', pkg.title), text('p', `版本 ${pkg.revision} · ${result.chapters} 章 · ${result.concepts} 個觀念`));
-      const list = document.createElement('ul');
-      pkg.lessons.forEach(l => list.append(text('li', `${l.title} · ${l.concepts.length} 個觀念`)));
-      $('package-preview').append(list);
-      for (const warning of pkg.warnings) $('package-preview').append(text('p', '待核對：' + warning));
-      $('package-confirm').hidden = false;
-    } catch (e) { $('package-preview').textContent = '尚未匯入：' + e.message; }
-  };
-  $('package-confirm').onclick = () => {
-    if (!pending) return;
-    try {
-      data.importPackage(pending,$('material-target').value); data.select(pending.courseId);
-      $('package-text').value='';$('package-file').value='';invalidate(); refreshCourses(); reloadLearning(); $('material-import-dialog').close();
+    try{
+      const result=prepare(),pkg=result.pkg,counts=result.counts;
+      pending=pkg;pendingContext={input:result.input,targetId:result.targetId,owner:store.owner};
+      const host=$('package-preview');host.append(text('h3',pkg.title),text('p',`版本 ${pkg.revision} · ${counts.chapters} 章 · ${counts.concepts} 個觀念`));
+      if(result.reason==='removed')host.append(text('p','原教材識別碼（'+result.originalId+'）曾永久清除，為避免與舊裝置紀錄衝突，本次匯入將自動改用新識別碼 '+pkg.courseId+'（課程名稱與全部章節不變）。原始 JSON 文字不會被改寫。'));
+      if(result.reason==='trash'){
+        host.append(text('p','同識別碼的舊教材目前在 30 天垃圾桶內，可直接以新識別碼 '+pkg.courseId+' 匯入此份新教材，或改至設定還原舊教材。原始 JSON 文字不會被改寫。'));
+        const actions=text('div','');actions.className='dialog-actions';const restore=text('button','前往 30 天垃圾桶還原');restore.type='button';restore.onclick=()=>{$('material-import-dialog').close();window.BlanktimeSettings.open('trash');};actions.append(restore);host.append(actions);
+      }
+      const list=document.createElement('ul');for(const lesson of pkg.lessons)list.append(text('li',lesson.title+' · '+lesson.concepts.length+' 個觀念'));host.append(list);
+      for(const warning of pkg.warnings)host.append(text('p','待核對：'+warning));$('package-confirm').hidden=false;
+    }catch(e){invalidate();$('package-preview').textContent='尚未匯入：'+e.message;}
+  }
+  $('package-check').onclick=preview;
+  $('material-target').addEventListener('change',()=>{if($('package-text').value.trim())preview();else invalidate();});
+  $('package-confirm').onclick=()=>{
+    if(!pending||!pendingContext)return;
+    if(store.owner!==pendingContext.owner){invalidate();$('package-preview').textContent='帳號已變更，請重新預覽後再匯入。';return;}
+    try{
+      const fresh=prepare();
+      if(fresh.input!==pendingContext.input||fresh.targetId!==pendingContext.targetId||!window.BlanktimeValue.equal(fresh.pkg,pending)){
+        preview();$('package-preview').append(text('p','教材、目標課程或可用識別碼已變更，請核對更新後的預覽，再按一次確認匯入。'));return;
+      }
+      data.importPackage(pending,pendingContext.targetId);data.select(pending.courseId);
+      $('package-text').value='';$('package-file').value='';invalidate();refreshCourses();reloadLearning();$('material-import-dialog').close();
       status('教材已匯入。可以開始學習，讀書計畫也會顯示章節。');
-    } catch (e) { $('package-preview').textContent = '未完成匯入：' + e.message + '。原教材仍保留。'; }
+    }catch(e){invalidate();$('package-preview').textContent='尚未匯入：'+e.message+'。請重新預覽，原教材仍保留。';}
   };
   const progressKey = id => 'blanktime:learning:progress:' + id;
   const masteryKey = id => 'blanktime:mastery:' + id;

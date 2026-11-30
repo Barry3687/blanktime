@@ -1,6 +1,23 @@
 (function(scope){
   'use strict';
   const P=scope.BlanktimePlannerCore||(typeof module!=='undefined'?require('./planner-core.js'):null);
+  function nextAvailableCourseId(baseId,library){
+    if(typeof baseId!=='string'||!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(baseId))throw Error('教材識別碼格式錯誤');
+    const used=new Set(['courses','trash','removed','states'].flatMap(key=>Object.keys(library?.[key]||{})));
+    if(!used.has(baseId))return baseId;
+    const tail=baseId.match(/^(.*)-(\d+)$/),stem=tail?tail[1]:baseId;let number=tail?BigInt(tail[2])+1n:2n;if(number<2n)number=2n;
+    for(;;number++){const suffix='-'+number.toString(),room=160-suffix.length;if(room<1)throw Error('無法分配教材識別碼，請縮短原識別碼');const prefix=stem.slice(0,room).replace(/-+$/,'');if(!prefix)throw Error('無法分配教材識別碼');const id=prefix+suffix;if(!used.has(id))return id;}
+  }
+  function prepareMaterialImport(pkg,library,schedule,targetId=''){
+    const originalId=pkg.courseId,reason=Object.hasOwn(library.removed||{},originalId)?'removed':Object.hasOwn(library.trash||{},originalId)?'trash':null;
+    const next=JSON.parse(JSON.stringify(pkg));if(reason)next.courseId=nextAvailableCourseId(originalId,library);
+    const current=library.courses?.[next.courseId];
+    if(current&&next.revision<current.revision)throw Error('版本較舊，請使用最新教材包。');
+    if(current&&next.revision===current.revision&&!samePackage(current,next))throw Error('相同版本有內容衝突，請提高 revision 後再匯入。');
+    if(targetId)bindMaterial(schedule,library.courses||{},targetId,next.courseId);
+    return {pkg:next,originalId,reason,targetId};
+  }
+  function samePackage(a,b){const V=scope.BlanktimeValue||(typeof module!=='undefined'?require('./value.js'):null);return V.equal(a,b);}
   function formalTitle(pkg,schedule){return [...(schedule.courses||[]),...(schedule.studyCourses||[])].find(c=>c.linkedCourseId===pkg.courseId&&c.title?.trim())?.title||pkg.title;}
   function summary(pkg,completed=[],mastery={},schedule={},now=Date.now()){
     const ids=new Set(pkg.lessons.flatMap(l=>l.concepts.map(c=>c.id)));
@@ -62,5 +79,5 @@
     nextSchedule.events=nextSchedule.events.filter(e=>!removed.includes(e));nextSchedule.tombstones=[...new Set([...(nextSchedule.tombstones||[]),...removed.map(e=>e.id)])];
     return {lastChapter:false,nextPkg,conceptIds,completed:completed.filter(id=>!deleted.has(id)),lastId:deleted.has(lastId)?null:lastId,mastery:nextMastery,schedule:P.validate(nextSchedule)};
   }
-  const api={removeChapter,catalog,catalogSummary,bindMaterial,summary,next,position,moved,recent,courseTasks};if(typeof module!=='undefined')module.exports=api;else scope.BlanktimeLearningCore=api;
+  const api={nextAvailableCourseId,prepareMaterialImport,removeChapter,catalog,catalogSummary,bindMaterial,summary,next,position,moved,recent,courseTasks};if(typeof module!=='undefined')module.exports=api;else scope.BlanktimeLearningCore=api;
 })(typeof window==='undefined'?globalThis:window);
