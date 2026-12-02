@@ -21,7 +21,7 @@ function validatePackage(data) {
     const sourceIds = new Set();
     for (const source of lesson.sources) {
       requireCondition(nonempty(source.id) && !sourceIds.has(source.id) && nonempty(source.title)
-        && nonempty(source.pages) && nonempty(source.pdfPages), "來源欄位缺漏或重複");
+        && (source.pages === undefined || nonempty(source.pages)) && (source.pdfPages === undefined || nonempty(source.pdfPages)), "來源欄位缺漏或重複");
       sourceIds.add(source.id);
     }
     requireCondition(Array.isArray(lesson.concepts) && lesson.concepts.length > 0, "缺少觀念");

@@ -1,6 +1,55 @@
 (function(scope){
   'use strict';
   const P=scope.BlanktimePlannerCore||(typeof module!=='undefined'?require('./planner-core.js'):null);
+
+  function nextChapterPrefix(pkg){
+    const max=Math.max(0,...(pkg?.lessons||[]).map(l=>Number(l.id?.match(/^ch(\d{2})-/)?.[1]||0)));
+    if(max>=99)throw Error('章號已到 ch99，無法再新增兩位數章號；請另建課程，既有章節仍可原地重寫。');
+    return 'ch'+String(max+1).padStart(2,'0');
+  }
+  const studyTracks={
+    stem:{label:'理工計算與考試',steps:'直覺比喻 → 必要的關鍵黑底白線 SVG → 原理與適用條件 → 核心公式（符號、來源、單位）→ 帶數字分步例題＋考場速解法',practice:'四選一概念／計算題與7分制推導核對；教授筆記／投影片 ＞ 歷屆考古題 ＞ 原文書。'},
+    language:{label:'語言學習（日文／英文／韓文等）',steps:'使用情境與語氣直覺 → 句型結構拆解 → 易混淆文法 table（如 は vs が、禮貌體／普通體）→ 帶讀音／假名／翻譯的拆解例句 → 常見誤用 box note＋速記口訣 box shortcut',practice:'四選一採情境選句／語氣辨析；practice 為造句或翻譯實作，附批改重點；不強塞理工公式。'},
+    skill:{label:'樂器與實作技能（吉他／鋼琴／繪畫／剪輯等）',steps:'聽覺或手感目標 → 必要的黑底白線靜態 SVG（吉他指板和弦圖／鋼琴鍵盤音程圖／4/4拍節奏格子）→ 正確姿勢與分解步驟 list → 常見手型或節奏錯誤 box note → 今日5–10分鐘分速練習菜單 box shortcut',practice:'四選一採指法／節奏／樂理或操作判讀；practice 為實際彈奏／操作自我檢核清單。不宣稱網站聽過或驗證了彈奏。'},
+    general:{label:'通識、商管、程式與通用知識',steps:'生活直覺與核心問題 → 必要的模型／流程架構圖 → 關鍵概念比較 table → 真實案例或程式碼拆解 → 實戰判斷口訣 box shortcut',practice:'四選一採案例判斷／除錯辨識；practice 為開放式情境分析短題，附檢核重點。'}
+  };
+  function buildStudyPrompt({courseTitle='',courseId='',existingPkg=null,track='stem',hasSource=true,action='roadmap',rewriteChapterId='',goalText='',skillUrl='',exampleUrl=''}={}){
+    if(!Object.hasOwn(studyTracks,track))throw Error('請選擇有效的學習領域');if(!['roadmap','next','rewrite'].includes(action))throw Error('請選擇這輪想做的事');
+    const chapters=existingPkg?.lessons||[],style=studyTracks[track],id=existingPkg?.courseId||courseId;
+    const lines=['請依留白日程教材教練製作繁體中文、一次一個觀念的完整微課。課程：'+(courseTitle||existingPkg?.title||'請依下方目標先確認課程名稱')+'。',
+      '學習領域：'+track+'（'+style.label+'）；目前程度／目標：'+(goalText.trim()||'請先釐清必要的程度與目標缺口，不重問已提供資訊')+'。',
+      /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)?'固定 courseId：'+id+'；後續批次沿用，不擅自改課名與ID。':'請為這門課規劃穩定的英文小寫連字號 courseId；網站目標課程識別碼不是教材包ID，不直接照抄。',
+      hasSource?'有參考教材：我會附講義／PDF／考古題／其他來源，請先實際逐頁核對，lesson.sources 的 pages／pdfPages 只填真實頁次；看不清或未讀範圍列 warnings，絕不捏造。':'無參考教材：從零規劃系統化自學課綱；lesson.sources 仍須非空且有唯一 id／title，例如 {"id":"plan","title":"自學課綱規劃（無外部 PDF）"}。省略 pages／pdfPages，不填假頁碼，也不假稱引用課本或考古題。',
+      '目前已有 '+chapters.length+' 章。'+(chapters.length?'既有章節（不要重複新增已學內容）：\n'+chapters.map(l=>l.id+'｜'+l.title).join('\n'):'尚無已匯入章節。')];
+    if(action==='roadmap')lines.push('本輪只做階段一：'+(chapters.length?'擴充後續學習總目錄，保留既有章節與ID':'規劃完整學習總目錄')+'，列固定章號／章名／逐課觀念／來源或規劃依據；附每批≤8課的均勻批次規劃表。先別輸出JSON，請我核對後才進入階段二。');
+    else if(action==='next')lines.push(chapters.length?'階段二：請從 '+nextChapterPrefix(existingPkg)+' 起編新章節，只輸出本批供網站合併匯入，勿重吐舊章。':'階段二：從 ch01 起精寫第1批（≤8課），每章／子章完整交付；若未建立總目錄請明說，不猜整體剩餘量。');
+    else{const chapter=chapters.find(l=>l.id===rewriteChapterId);if(!chapter)throw Error('請選擇要深化／重寫的既有章節');lines.push('原地深化重寫：鎖定完整 chapterId '+chapter.id+'（'+chapter.title+'），沿用原完整 chapterId 與穩定 conceptId，不另換slug。現有觀念：'+chapter.concepts.map(c=>c.id+'｜'+c.title).join('；')+'。保留整章所有仍需的觀念，只輸出這一完整章供合併更新；若超過8課，先與我協商保留ID的處理方案，絕不部分覆蓋或偷改章號。');}
+    lines.push('本領域五步教學：'+style.steps+'。'+style.practice,
+      '兩階段與品質硬門檻：先總目錄＋批次規劃表，再按確認範圍精寫（明確選直接首批／原地重寫則照本輪範圍）。每批合計最多8課；相鄰小章合計≤8可同批但保留獨立chapterId。N>8以k=ceil(N/8)均勻拆分，如12→6/6、14→7/7、36→8/7/7/7/7；各子章用獨立遞增chNN防撞。不得把單課壓成口號、重複模板，takeaway／直覺／key分工；quiz.solution完整詳解不可複製examShortcut。',
+      '使用 blanktime.study-package/v1。每批只含本批完整章的lessons／study；tasks用30／60分鐘，prerequisiteIds只填本章存在且較早的觀念，跨章先備寫concept.prerequisites文字；quiz有唯一正解的四選一與四項解析。已有教材在網站選「合併新增／原地更新章節」，不整份取代。',
+      '省Token但不省教學：同對話回覆「繼續」接下一批；支援寫檔時直接寫UTF-8 minified batch-01.json等檔案，每批立即驗證並提供下載，不先印全文草稿再印JSON。全部完成後回覆「合併」，以程式合併已有檔案並驗證，勿由AI重寫整份。純聊天室則輸出單行JSON，網站逐批合併。',
+      '每批僅挑最必要的1～3課畫圖（可0），其餘比較／步驟用table/list。SVG黑底#0D0E12、白線#F4F4F6、輔助#8C92A4，必填svg/alt/caption、正數viewBox、≤40960 bytes；僅svg-safety.js白名單靜態幾何與文字，禁止script／foreignObject／style／事件／外連，僅同圖defs marker可url(#id)。',
+      '每次交付僅4～6行簡短回報：本批觀念數、真實來源頁次或自學規劃依據、實際驗證結果、warnings、下載與「進度：已完成X/Y章（第b/k批），還剩N個章節（M批）；下一批…，回覆『繼續』」。無確切總目錄必寫「尚未建立整學期總目錄，無法計算剩餘章節數」，不得猜數字。最後一批明示剩0章，可回覆『合併』或網站逐批匯入。',
+      '完整Skill：'+skillUrl+'\n格式與自編範例：'+exampleUrl);
+    return lines.join('\n\n');
+  }
+  function extractPackageJson(raw){
+    if(typeof raw!=='string'||!raw.trim())throw Error('未偵測到完整教材資料，請帶回AI產出的教材檔案或完整內容。');
+    const input=raw.replace(/^\uFEFF/,'').trim();let syntax=null;
+    try{return JSON.parse(input);}catch(e){syntax=e;}
+    for(const match of input.matchAll(/```(?:json)?[ \t]*\r?\n?([\s\S]*?)```/gi)){try{return JSON.parse(match[1].trim());}catch(e){syntax=e;}}
+    let start=-1,depth=0,quoted=false,escaped=false,found=false;
+    for(let i=0;i<input.length;i++){const ch=input[i];if(start<0){if(ch!=='{')continue;start=i;depth=1;found=true;continue;}
+      if(quoted){if(escaped)escaped=false;else if(ch==='\\')escaped=true;else if(ch==='"')quoted=false;continue;}
+      if(ch==='"')quoted=true;else if(ch==='{')depth++;else if(ch==='}'&&--depth===0){try{return JSON.parse(input.slice(start,i+1));}catch(e){syntax=e;start=-1;}}
+    }
+    if(start>=0||/^[\[{]/.test(input)&&/end of JSON|unterminated/i.test(syntax?.message||''))throw Error('內容似乎在結尾被 AI 截斷，請回到原對話要求補齊並重新下載完整教材檔案。');
+    if(found||/^[\[{]/.test(input))throw Error('教材資料有語法錯誤，請AI檢查引號、逗號與公式反斜線轉義後重給完整檔案。'+(syntax?.message?'（'+syntax.message+'）':''));
+    throw Error('未偵測到完整教材資料，請複製AI產出的完整教材內容，或直接選擇教材檔案。');
+  }
+  function buildFixPrompt(errorMessage,courseTitle=''){
+    return '請修正「'+(courseTitle||'這門課')+'」的 blanktime.study-package/v1 教材包。網站回報：'+String(errorMessage||'教材資料不完整')+'\n請保留原courseId、完整chapterId與穩定conceptId，補齊截斷結尾、必填欄位、四選項及各選項解析，修正JSON引號／逗號／LaTeX反斜線轉義，保留完整單章教學深度；無PDF來源可省略pages／pdfPages，不填空字串或假頁碼。重新驗證並交付完整UTF-8精簡單章.json檔下載，不只貼修補片段，也不要重寫其他已完成章節。';
+  }
   function nextAvailableCourseId(baseId,library){
     if(typeof baseId!=='string'||!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(baseId))throw Error('教材識別碼格式錯誤');
     const used=new Set(['courses','trash','removed','states'].flatMap(key=>Object.keys(library?.[key]||{})));
@@ -128,5 +177,5 @@
     nextSchedule.events=nextSchedule.events.filter(e=>!removed.includes(e));nextSchedule.tombstones=[...new Set([...(nextSchedule.tombstones||[]),...removed.map(e=>e.id)])];
     return {lastChapter:false,nextPkg,conceptIds,completed:completed.filter(id=>!deleted.has(id)),lastId:deleted.has(lastId)?null:lastId,mastery:nextMastery,schedule:P.validate(nextSchedule)};
   }
-  const api={searchCourseConcepts,normalizePackage,sameContent,automaticRevision,mergeChapters,removeConceptPlans,nextAvailableCourseId,prepareMaterialImport,removeChapter,catalog,catalogSummary,bindMaterial,summary,next,position,moved,recent,courseTasks};if(typeof module!=='undefined')module.exports=api;else scope.BlanktimeLearningCore=api;
+  const api={nextChapterPrefix,buildStudyPrompt,extractPackageJson,buildFixPrompt,searchCourseConcepts,normalizePackage,sameContent,automaticRevision,mergeChapters,removeConceptPlans,nextAvailableCourseId,prepareMaterialImport,removeChapter,catalog,catalogSummary,bindMaterial,summary,next,position,moved,recent,courseTasks};if(typeof module!=='undefined')module.exports=api;else scope.BlanktimeLearningCore=api;
 })(typeof window==='undefined'?globalThis:window);

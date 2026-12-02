@@ -55,7 +55,7 @@
     S.setItem('window-seat-pomodoro-v1',JSON.stringify(timer),'remote');restoreDraft=null;$('settings-restore-confirm').hidden=true;status('完整備份已合併還原，原倒數與既有進度保留。');
   }catch(e){status('還原尚未全部完成，本機資料保留：'+e.message);}};
   $('settings-sync-now').onclick=async()=>{await window.BlanktimeCloudSession?.retry();syncInfo();};
-  $('settings-material-prompt').onclick=()=>{$('copy-prompt').click();status('教材整理指令已複製；若剪貼簿受限可到教材匯入區查看文字。');};
+  $('settings-material-prompt').onclick=async()=>{window.BlanktimeMaterialWizard?.useCourse(window.BlanktimeLearningUI?.promptCourseId?.()||'');const ok=await $('copy-prompt').onclick();status(ok?'目前課程的專屬指令已複製。':'剪貼簿受限，請至「加入教材 → 預覽指令與格式參考」手動複製。');};
   $('settings-course-prompt').onclick=()=>{$('planner-prompt').click();status('課表整理指令已複製；若剪貼簿受限可到課表匯入視窗查看文字。');};
   window.addEventListener('blanktime:library-refresh',()=>{renderTrash();apply();});window.addEventListener('blanktime:sync-state',()=>{syncInfo();apply();});
   window.addEventListener('blanktime:store-change',e=>{if(e.detail.key==='blanktime:planner:v1'){syncAppearance();apply();}if(e.detail.key===prefKey){try{cacheAppearance(JSON.parse(e.detail.newValue||'{}'));}catch{}apply();}});
