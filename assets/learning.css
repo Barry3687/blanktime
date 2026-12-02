@@ -250,3 +250,49 @@ html.reading-large .learning-reading-area{font-size:1.125rem;}
 .hub-search-result .hub-search-meta{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:.8125rem;color:var(--muted);line-height:1.5;}
 .hub-search-result .hub-search-meta span{font-size:inherit;}
 .hub-search-snippet{line-height:1.5;}
+
+.concept-note-panel {
+  display:grid; gap:8px; margin:20px 0; padding:18px;
+  border:1px solid var(--line-strong); border-radius:12px; background:var(--surface);
+}
+.concept-note-panel label {font-weight:650}
+.concept-note-panel small {color:var(--muted)}
+.concept-note-panel textarea,.study-tools-dialog textarea {width:100%;min-width:0;box-sizing:border-box;resize:vertical}
+.concept-bookmark {min-height:44px;margin-bottom:12px}
+.concept-bookmark[aria-pressed="true"],.mock-jump [aria-current="true"] {background:var(--accent-soft);border-color:var(--accent);color:var(--ink)}
+.study-tools-dialog {width:min(860px,calc(100vw - 24px));max-width:none;max-height:90dvh;overflow:auto}
+#cheat-sheet-dialog {width:min(1060px,calc(100vw - 24px))}
+.study-tools-dialog,.study-tools-dialog * {box-sizing:border-box}
+.study-tools-dialog :is(p,h3,h4,h5,legend,span) {overflow-wrap:anywhere}
+.study-tools-dialog fieldset {min-inline-size:0;border:1px solid var(--line);border-radius:10px;padding:12px}
+.study-tools-dialog :is(#mock-exam-body,#cheat-sheet-body) {display:grid;gap:12px;min-width:0}
+#cheat-sheet-filters {display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:14px}
+#cheat-sheet-filters select {max-width:min(260px,70vw)}
+.study-tool-card {min-width:0;border:1px solid var(--line-strong);border-radius:12px;background:var(--surface-2);padding:14px;white-space:normal}
+.study-tool-card header {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.study-tool-card :is(h3,h4,h5,p) {margin:8px 0}
+.study-tool-card .formula {max-width:100%;overflow:auto}
+.study-tool-card .lesson-figure {max-width:100%;margin:12px 0;overflow:auto}
+.study-tool-card .lesson-figure svg {width:100%;min-width:0;height:auto}
+.study-tool-card .is-chalkboard-svg {background:#0D0E12;color:#F4F4F6;padding:12px;border-radius:10px}
+.cheat-table {overflow-x:auto}
+.cheat-table table {border-collapse:collapse;width:100%}
+.cheat-table :is(td,th) {border:1px solid var(--line-strong);padding:6px;text-align:left;overflow-wrap:anywhere}
+.mock-option {display:flex;align-items:flex-start;gap:10px;padding:8px 4px;cursor:pointer}
+.mock-option input {flex:none;width:18px;height:18px}
+.mock-jump button {min-width:44px;font-variant-numeric:tabular-nums}
+.mock-jump [data-answered="true"] {border-bottom:3px solid var(--accent)}
+@media print {
+  body:has(#cheat-sheet-dialog[open]) {background:white!important;color:black!important;overflow:visible!important}
+  body:has(#cheat-sheet-dialog[open]) > :not(#cheat-sheet-dialog) {display:none!important}
+  #cheat-sheet-dialog[open] {
+    position:static;inset:auto;width:100%;max-width:none;height:auto;max-height:none;
+    overflow:visible;margin:0;padding:0;border:0;box-shadow:none;
+    background:white!important;color:black!important;color-scheme:light;
+  }
+  #cheat-sheet-dialog[open]::backdrop,#cheat-sheet-filters,#cheat-sheet-close,.cheat-sheet-card button {display:none!important}
+  #cheat-sheet-dialog[open] #cheat-sheet-body {display:block;overflow:visible}
+  .cheat-sheet-card {display:block;break-inside:avoid;margin:0 0 10px;background:white;color:black;border-color:#bbb}
+  .cheat-sheet-card .formula {overflow:visible;background:white;color:black;border-color:#bbb}
+  .cheat-sheet-card .is-chalkboard-svg {print-color-adjust:exact;-webkit-print-color-adjust:exact}
+}

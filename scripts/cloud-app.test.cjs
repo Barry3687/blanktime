@@ -23,7 +23,7 @@ function harness(search='',sharedRows=new Map()){
     CustomEvent:class{constructor(type,{detail}){this.type=type;this.detail=detail;}},Event:class{constructor(type){this.type=type;}},setInterval(){},setTimeout,
     fetch:async url=>({ok:true,json:async()=>url==='cloud/config.json'?{supabaseUrl:'https://test.supabase.co',publishableKey:'sb_publishable_test',redirectUrl:'https://example.test/'}:{external:{google:true}}})});
   const run=file=>vm.runInContext(fs.readFileSync(path.join(__dirname,'..',file),'utf8'),context,{filename:file});
-  for(const file of ['assets/value.js','assets/storage.js','assets/planner-core.js','assets/learning-core.js','assets/course-state.js','skills/blanktime-study-coach/scripts/svg-safety.js','assets/package-validator.js','assets/data.js','cloud/client.js'])run(file);
+  for(const file of ['assets/value.js','assets/storage.js','assets/study-meta.js','assets/planner-core.js','assets/learning-core.js','assets/course-state.js','skills/blanktime-study-coach/scripts/svg-safety.js','assets/package-validator.js','assets/data.js','cloud/client.js'])run(file);
   const originalOwner=window.BlanktimeStore.setOwner;window.BlanktimeStore.setOwner=id=>{ownerChanges.push(id);originalOwner(id);};
   const rowKey=(owner,kind,id)=>owner+':'+kind+':'+id;
   const seed=(owner,kind,id,payload,revision=1)=>rows.set(rowKey(owner,kind,id),{user_id:owner,kind,document_id:id,payload:clone(payload),revision});
@@ -128,6 +128,17 @@ async function main(){
   deviceA.seed(A,'course',pkg.courseId,pkg);deviceA.seed(A,'progress',pkg.courseId,{completed:['ch01-c01'],lastId:'ch01-c01'});
   deviceA.seed(A,'mastery',pkg.courseId,{'ch01-ratio':'F'});
   await deviceA.start();await deviceB.start();
+  const conceptId='ch01-c01',da=deviceA.window.BlanktimeData,dbd=deviceB.window.BlanktimeData;
+  da.updateStudyMeta(pkg.courseId,()=>({notes:{[conceptId]:{text:'筆記',updatedAt:30}},bookmarks:{[conceptId]:{starred:true,updatedAt:30}},reviews:{[conceptId]:{lastReviewedAt:30,intervalDays:1,streak:0,updatedAt:30}}}));
+  await settle();await deviceA.retry();await deviceB.retry();
+  assert.equal(dbd.studyMeta(pkg.courseId).notes[conceptId].text,'筆記');
+  dbd.updateStudyMeta(pkg.courseId,m=>({...m,notes:{[conceptId]:{text:'',updatedAt:40}}}));
+  await settle();await deviceB.retry();await deviceA.retry();
+  assert.equal(da.studyMeta(pkg.courseId).notes[conceptId].text,'');
+  da.resetStudyProgress(pkg.courseId);await settle();await deviceA.retry();await deviceB.retry();
+  assert.equal(dbd.progress(pkg.courseId).length,0);assert.equal(dbd.studyMeta(pkg.courseId).reviews,undefined);
+  assert.equal(dbd.studyMeta(pkg.courseId).bookmarks[conceptId].starred,true);assert.equal(dbd.studyMeta(pkg.courseId).notes[conceptId].text,'');
+  deviceA.window.BlanktimeStore.setItem('blanktime:learning:progress:'+pkg.courseId,JSON.stringify([conceptId]));await settle();await deviceA.retry();await deviceB.retry();
   deviceA.window.BlanktimeData.lifecycle(pkg.courseId,'trash');await settle();await deviceA.retry();await deviceB.retry();
   assert.ok(deviceB.window.BlanktimeData.library().trash[pkg.courseId]);
   assert.deepEqual(Array.from(deviceB.window.BlanktimeData.progress(pkg.courseId)),['ch01-c01']);
@@ -135,9 +146,10 @@ async function main(){
   assert.ok(deviceA.window.BlanktimeData.library().courses[pkg.courseId]);assert.equal(deviceA.window.BlanktimeData.library().courses[pkg.courseId].lessons[0].concepts[0].sections[0].blocks.find(b=>b.kind==='svg').svg,svgBlock.svg);assert.deepEqual(JSON.parse(JSON.stringify(deviceA.window.BlanktimeData.library().courses[pkg.courseId].lessons[0].concepts[0])),microConcept);
   assert.equal(JSON.parse(deviceA.window.BlanktimeStore.getItem('blanktime:mastery:'+pkg.courseId))['ch01-ratio'],'F');
   const scheduleKey='blanktime:planner:v1',pa=deviceA.window.BlanktimePlannerCore;
-  let sa=pa.blank();sa.deadlines={[pkg.courseId]:{at:'2026-12-03T10:00:00+08:00',updatedAt:1}};
+  let sa=pa.blank();sa.reminderPrefs={examEnabled:true,updatedAt:3};sa.deadlines={[pkg.courseId]:{at:'2026-12-03T10:00:00+08:00',updatedAt:1}};
   deviceA.window.BlanktimeStore.setItem(scheduleKey,JSON.stringify(sa));await settle();await deviceA.retry();await deviceB.retry();
   assert.equal(JSON.parse(deviceB.window.BlanktimeStore.getItem(scheduleKey)).deadlines[pkg.courseId].at,sa.deadlines[pkg.courseId].at);
+  assert.equal(JSON.parse(deviceB.window.BlanktimeStore.getItem(scheduleKey)).reminderPrefs.examEnabled,true);
   sa=JSON.parse(deviceA.window.BlanktimeStore.getItem(scheduleKey));
   sa.courses=[{id:'fixed',title:'固定課程',weekday:4,start:'09:00',end:'12:00',from:'2026-11-01',to:'2026-12-31',exceptions:[],skipHolidays:true,updatedAt:1}];
   sa=pa.reschedule(sa,'fixed','2026-11-26','2026-11-27','10:05','12:05',Date.now(),'makeup');
@@ -161,6 +173,7 @@ async function main(){
   assert.ok(deviceB.window.BlanktimeData.library().removed[pkg.courseId]);
   assert.equal(deviceB.window.BlanktimeData.progress(pkg.courseId).length,0);
   assert.equal(db.get(A+':course:'+pkg.courseId).payload.status,'purged');
+  assert.equal(deviceB.window.BlanktimeStore.getItem('blanktime:study-meta:'+pkg.courseId),null);
   assert.equal(JSON.parse(deviceB.window.BlanktimeStore.getItem('blanktime:sync:pending:v1'))['course:'+pkg.courseId],undefined);
   // New event metadata follows the existing schedule CAS path across clients.
   let linkedState=JSON.parse(deviceA.window.BlanktimeStore.getItem(scheduleKey));

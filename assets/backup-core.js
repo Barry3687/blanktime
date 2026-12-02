@@ -1,6 +1,7 @@
 (function(scope){
   'use strict';
   const C=scope.BlanktimeCourseState||(typeof module!=='undefined'?require('./course-state.js'):null),P=scope.BlanktimePlannerCore||(typeof module!=='undefined'?require('./planner-core.js'):null);
+  const meta=()=>scope.BlanktimeStudyMeta||(typeof module!=='undefined'?require('./study-meta.js'):null);
   const copy=x=>JSON.parse(JSON.stringify(x));
   function records(rows){if(!Array.isArray(rows)||rows.some(r=>typeof r.id!=='string'||!Number.isFinite(r.at)||r.at<=0))throw Error('番茄鐘紀錄格式錯誤');return [...new Map(rows.map(r=>[r.id,{id:r.id,at:r.at}])).values()].sort((a,b)=>a.at-b.at);}
   function validate(b,validator){
@@ -10,6 +11,7 @@
       const ids=new Set(p.lessons.flatMap(l=>l.concepts.map(c=>c.id))),progress=b.progress?.[id]||[],mastery=b.mastery?.[id]||{};
       if(!Array.isArray(progress)||progress.some(x=>!ids.has(x)))throw Error('理解進度資料錯誤');
       if(!mastery||Array.isArray(mastery)||typeof mastery!=='object'||Object.entries(mastery).some(([k,v])=>!p.lessons.some(l=>l.id===k)||!['','A+','A','B','C','F',null].includes(v)))throw Error('章節熟悉度資料錯誤');
+      if(b.studyMeta?.[id]){const raw=b.studyMeta[id],clean=meta().clean(raw,ids);if(Object.entries(raw).some(([field,rows])=>!rows||typeof rows!=='object'||Array.isArray(rows)||Object.keys(rows).length!==Object.keys(clean[field]||{}).length))throw Error('學習狀態資料錯誤');}
       if(b.lastPositions?.[id]&&!ids.has(b.lastPositions[id]))throw Error('接續位置不在教材內');
     }
     if(b.format==='blanktime.backup/v2'){P.validate(b.schedule);records(b.timerRecords);if(b.preferences&&(!['standard','large'].includes(b.preferences.font)||typeof b.preferences.reduced!=='boolean'))throw Error('閱讀偏好資料錯誤');}
@@ -28,9 +30,11 @@
       if(C.status(chosen)!=='purged'){
         out.progress[id]=[...new Set([...(out.progress[id]||[]),...(backup.progress?.[id]||[])])];
         out.mastery[id]={...(backup.mastery?.[id]||{}),...(out.mastery[id]||{})};
+        if(out.studyMeta?.[id]||backup.studyMeta?.[id]){const pkg=C.pkg(chosen),allowed=new Set(pkg.lessons.flatMap(l=>l.concepts.map(c=>c.id)));(out.studyMeta||={})[id]=meta().clean(meta().merge(out.studyMeta?.[id],backup.studyMeta?.[id]),allowed);}
         out.lastPositions[id] ||= backup.lastPositions?.[id]||null;
       }
     }
+    if(out.studyMeta)for(const id of Object.keys(out.library.removed||{}))delete out.studyMeta[id];
     if(backup.format==='blanktime.backup/v2'){
       out.schedule=P.merge(backup.schedule,out.schedule||P.blank());out.timerRecords=records([...(out.timerRecords||[]),...backup.timerRecords]);
       out.preferences=copy(backup.preferences||out.preferences||{font:'standard',reduced:false});if(out.schedule.uiPrefs)out.preferences={...out.preferences,...out.schedule.uiPrefs};

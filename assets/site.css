@@ -75,3 +75,19 @@ dialog{color:var(--ink);background:var(--surface);border:1px solid var(--line-st
 @media(max-width:600px){#material-import-dialog{padding:14px;}.material-wizard .material-step{padding:14px;}.material-prompt-grid{grid-template-columns:minmax(0,1fr);}.material-ai-actions>*{flex:1 1 130px;}.package-dropzone{padding:18px 12px;}.material-wizard .dialog-actions>button{max-width:100%;}}
 
 .material-fix-text{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%;font:inherit;padding:12px;background:var(--bg);border:1px solid var(--line);border-radius:8px;}
+
+.daily-study-guide {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.daily-study-guide[hidden],.urgency-bar[hidden] {display:none}
+.daily-study-guide section,.daily-study-course {min-width:0}
+.daily-study-course {display:grid;gap:6px;padding:10px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.daily-study-course button {justify-self:start;max-width:100%;text-align:left;white-space:normal}
+.urgency-bar {padding:6px clamp(10px,2vw,24px);background:var(--accent-soft);border-bottom:1px solid var(--line)}
+.urgency-bar button {max-width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere}
+#reminder-form {display:grid;gap:10px;margin-top:14px}
+#reminder-form label {display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+#reminder-form input[type="number"] {width:9rem;max-width:100%}
+#reminder-form input[type="checkbox"] {width:1rem;height:1rem;flex:none}
+.calendar-export-actions {align-items:center}
+.calendar-export-actions a {color:var(--accent);padding:8px;overflow-wrap:anywhere}
+.calendar-export-actions :is(p,textarea) {width:100%;min-width:0}
+@media (max-width:650px) {.daily-study-guide {grid-template-columns:minmax(0,1fr)}}

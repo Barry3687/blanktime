@@ -95,15 +95,49 @@ function copyActions(concept,input,host,practice=false){
     try{await navigator.clipboard.writeText(text);status.textContent='已複製，貼至 ChatGPT／Gemini 即可；網站不會自動傳送。';}catch{let fallback=host.querySelector('.copy-fallback');if(!fallback){fallback=element('textarea',undefined,'copy-fallback');fallback.readOnly=true;fallback.setAttribute('aria-label','手動複製求助內容');host.append(fallback);}fallback.value=text;status.textContent='請從文字框手動複製。';}
   },'secondary-button'));host.append(actions,status);
 }
+let flushNote=()=>{},syncNote=()=>{};
+function personalNote(concept){
+  const id=currentCourseId,owner=window.BlanktimeStore.owner,D=window.BlanktimeData;
+  const panel=element('section',undefined,'concept-note-panel');
+  const label=element('label','我的本課筆記（自動同步並收錄於重點速查表）');
+  const input=element('textarea');input.id='concept-personal-note';input.maxLength=4000;input.rows=4;label.htmlFor=input.id;
+  const status=element('small','');status.setAttribute('role','status');
+  let timer, baseline=D.studyMeta(id).notes?.[concept.id]?.text||'';
+  input.value=baseline;panel.append(label,input,status);
+  const save=()=>{
+    clearTimeout(timer);
+    if(owner!==window.BlanktimeStore.owner||baseline===input.value)return;
+    const text=input.value;
+    try{
+      D.updateStudyMeta(id,m=>({...m,notes:{...m.notes,[concept.id]:{text,updatedAt:Date.now()}}}));
+      baseline=text;status.textContent='已自動儲存';
+    }catch{status.textContent='筆記暫未儲存，請再次編輯或離開欄位重試。';}
+  };
+  input.oninput=()=>{clearTimeout(timer);status.textContent='儲存中…';timer=setTimeout(save,350);};
+  input.onblur=()=>{save();syncNote();};
+  flushNote=save;
+  syncNote=()=>{
+    if(document.activeElement===input||input.value!==baseline||owner!==window.BlanktimeStore.owner)return;
+    baseline=D.studyMeta(id).notes?.[concept.id]?.text||'';input.value=baseline;
+  };
+  return panel;
+}
 function renderConcept() {
+  flushNote();flushNote=()=>{};syncNote=()=>{};
   const token = ++renderToken;
   const concept = lesson.concepts[currentIndex];
   savedProgress.visit(concept.id);
+  const D=window.BlanktimeData,C=window.BlanktimeLearningCore;
+  if(spa)D.updateStudyMeta(currentCourseId,m=>({...m,visited:{...m.visited,[concept.id]:Date.now()}}));
   const quizState = quizStates.get(concept.id) || { choice: null, attempted: false, correct: false, revealed: false, feedback: "先選一個答案，再確認你的理解。", numericInput: "", numericFeedback: "" };
   quizStates.set(concept.id, quizState);
   if (window.MathJax?.typesetClear) window.MathJax.typesetClear([target]);
   target.replaceChildren();
   target.append(element("p", `觀念 ${currentIndex + 1} / ${lesson.concepts.length}`, "eyebrow"), element("h1", concept.title));
+  if(spa){
+    const star=button('',()=>D.updateStudyMeta(currentCourseId,m=>({...m,bookmarks:{...m.bookmarks,[concept.id]:{starred:!m.bookmarks?.[concept.id]?.starred,updatedAt:Date.now()}}})),'secondary-button concept-bookmark');
+    star.id='concept-bookmark';target.append(star);
+  }
   document.title = `${concept.title} · 留白日程`;
   if(concept.goal)target.append(rich('p',concept.goal,'lead concept-goal'));
   const prerequisites=(concept.prerequisites||[]).filter(x=>x.trim()&&!/^(教材指定的基礎知識|無|無需|無先備知識|無需先備知識)[。.]?$/.test(x.trim()));
@@ -155,11 +189,13 @@ function renderConcept() {
     if(!Number.isInteger(Number(selected))||Number(selected)<0||Number(selected)>=concept.quiz.options.length)return;
     if(spa)window.BlanktimeLearningUI.touchRecentCourse(currentCourseId);
     const correct = Number(selected) === concept.quiz.answer;
+    if(spa&&!correct)D.updateStudyMeta(currentCourseId,m=>C.recordLessonQuiz(m,concept.id,{correct}));
     quizState.choice = Number(selected);
     quizState.attempted = true;
     quizState.correct = correct;
     quizState.revealed = true;
     quizState.feedback = correct ? "答對了！下方已列出解析，確認理解後再繼續。" : `這次選擇不正確。提示：${concept.quiz.hint} 下方已列出完整解析。`;
+    if(spa&&!correct)quizState.feedback+=" 已收入錯題本，於模擬考連續答對 2 次即可移出。";
     feedback.textContent = quizState.feedback;
     feedback.classList.toggle("correct", correct);
     solution.hidden = false;
@@ -191,15 +227,16 @@ function renderConcept() {
   if(concept.practice){const p=concept.practice,panel=element('section',undefined,'quiz-panel practice-panel');panel.append(element('h2','進階無選項短題'),rich('p',p.prompt));const draft=draftInput(concept,true),label=element('label','你的短題推導');label.htmlFor=draft.id;panel.append(label,draft);const answer=element('details');answer.append(element('summary','參考步驟與考場精簡寫法'));for(const step of Array.isArray(p.referenceSteps)?p.referenceSteps:[p.referenceSteps])answer.append(rich('p',step));if(p.examShortcut)answer.append(rich('p',p.examShortcut));answer.addEventListener('toggle',()=>{if(answer.open)renderMath(answer);});panel.append(answer);copyActions(concept,draft,panel,true);target.append(panel);}
   const nextTitle=concept.nextPreview||lesson.concepts[currentIndex+1]?.title;
   if(nextTitle){const preview=element('aside',undefined,'next-preview');preview.append(element('h3','下一課預告'),rich('p',nextTitle));target.append(preview);}
+  if(spa)target.append(personalNote(concept));
   const controls=element('div',undefined,'lesson-controls');
   const previous=button('← 上一課',()=>navigate(currentIndex-1),'secondary-button');previous.disabled=currentIndex===0;
   const continueButton=button(currentIndex===lesson.concepts.length-1?'我已理解，完成本章 ✓':'我已理解，下一個觀念 →',()=>{
-    savedProgress.complete(concept.id);if(spa)window.BlanktimeLearningUI.touchRecentCourse(currentCourseId);refreshProgress();
+    savedProgress.complete(concept.id);if(spa){D.updateStudyMeta(currentCourseId,m=>C.recordConceptUnderstood(m,concept.id));window.BlanktimeLearningUI.touchRecentCourse(currentCourseId);}refreshProgress();
     if(currentIndex+1<lesson.concepts.length)navigate(currentIndex+1);
     else{continueButton.textContent='本章已完成 ✓';const next=catalog.chapters[catalog.chapters.findIndex(c=>c.id===lesson.id)+1];if(next&&!controls.querySelector('a')){const link=element('a','前往下一章 →','secondary-button');link.href='../'+next.path;if(spa)link.onclick=e=>{e.preventDefault();window.BlanktimeLearningUI.openConcept(currentCourseId,next.concepts[0].id);};controls.append(link);}}
   },'action-button confirm-understood');
   continueButton.disabled=!(quizState.revealed||savedProgress.completed.includes(concept.id));controls.append(previous,continueButton);target.append(controls,sourcePanel);
-  refreshProgress();
+  syncProgress();
   renderMath(target, token);
 }
 function renderMath(host, token = renderToken) {
@@ -225,6 +262,7 @@ view.querySelector("#reset-progress")?.addEventListener("click", async () => {
   if (await BlanktimeDialogs.ask("要重設這門課程的理解進度嗎？登入時會同步到其他裝置。")) { savedProgress.reset(); quizStates.clear(); renderConcept(); }
 });
 function open(pkg,conceptId){
+  flushNote();flushNote=()=>{};syncNote=()=>{};
   const changed=currentCourseId!==pkg.courseId;
   if(changed){quizStates.clear();drafts.clear();answerImages.clear();}
   catalog=core.validateCatalog(BlanktimeData.catalog());
@@ -239,7 +277,7 @@ function open(pkg,conceptId){
   renderConcept();
 }
 let currentCourseId=null;
-function syncProgress(){if(lesson){refreshProgress();const c=lesson.concepts[currentIndex],b=target.querySelector('.confirm-understood'),q=quizStates.get(c.id);if(b)b.disabled=!(q?.revealed||savedProgress.completed.includes(c.id));}}
+function syncProgress(){if(lesson){syncNote();const star=target.querySelector("#concept-bookmark");if(star){const starred=!!window.BlanktimeData.studyMeta(currentCourseId).bookmarks?.[lesson.concepts[currentIndex].id]?.starred;star.textContent=starred?"★ 已收藏":"☆ 收藏重點";star.setAttribute("aria-pressed",String(starred));}refreshProgress();const c=lesson.concepts[currentIndex],b=target.querySelector('.confirm-understood'),q=quizStates.get(c.id);if(b)b.disabled=!(q?.revealed||savedProgress.completed.includes(c.id));}}
 if(!spa){
 (async () => {
   try {
@@ -263,7 +301,7 @@ if(!spa){
 
 
 }
-return {open,syncProgress,invalidate(){renderToken++;quizStates.clear();drafts.clear();lesson=null;currentCourseId=null;},get courseId(){return currentCourseId;},get conceptId(){return lesson?.concepts[currentIndex]?.id;}};
+return {open,syncProgress,invalidate(){flushNote();flushNote=()=>{};syncNote=()=>{};renderToken++;quizStates.clear();drafts.clear();lesson=null;currentCourseId=null;},get courseId(){return currentCourseId;},get conceptId(){return lesson?.concepts[currentIndex]?.id;}};
 }
 window.BlanktimeLessonView={create:createLessonView};
 if(!document.querySelector('#learning-reader')){

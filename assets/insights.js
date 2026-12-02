@@ -5,8 +5,71 @@
  const go=page=>document.querySelector('[data-page="'+page+'"]').click();
  const bar=(value,max,label)=>{const e=document.createElement('progress');e.max=max||1;e.value=value;e.setAttribute('aria-label',label);return e;};
  const json=(key,fallback)=>{try{return JSON.parse(S.getItem(key)||'null')||fallback;}catch{return fallback;}};
+ function action(text,fn){const b=node('button',text);b.type='button';b.onclick=fn;return b;}
+ let preview=null;
+ function renderGuide(schedule,now){
+  const host=$('daily-study-guide'),catalogRows=BlanktimeLearningUI.catalog(),packages=D.library().courses;
+  const guide=BlanktimeLearningCore.buildDailyStudyGuide({catalogRows,packages,getProgress:id=>D.progress(id),getMastery:id=>json('blanktime:mastery:'+id,{}),getMeta:D.studyMeta,schedule,now});
+  const signature=JSON.stringify(schedule);
+  if(preview&&(preview.signature!==signature||preview.owner!==S.owner||preview.date!==guide.date||preview.studyBase!==JSON.stringify(guide.learn)))preview=null;
+  const due=BlanktimeRemindersCore.urgentDeadline([...schedule.events,...P.deadlineEvents(schedule,Object.fromEntries(catalogRows.map(row=>[row.courseId,row])))],now);
+  const urgent=$('urgent-deadline'),open=$('urgent-deadline-open');urgent.hidden=!due;
+  if(due){
+   const left=due.at-now,when=new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(due.at);
+   open.textContent='⏰ '+(left>=3600000?Math.ceil(left/3600000)+' 小時':Math.ceil(left/60000)+' 分鐘')+'後到期：'+due.event.title+'（'+when+'）';
+   open.onclick=()=>due.event.source==='deadline'?(go('materials'),BlanktimeLearningUI.openHub(due.event.courseId)):BlanktimePlanner.showEventDetails(due.event.id);
+  }
+  host.hidden=!guide.review.length&&!guide.learn.length;if(host.hidden){host.replaceChildren();return;}
+  const review=node('section',undefined,'statistics-panel'),learn=node('section',undefined,'statistics-panel');
+  review.append(node('h2','🔁 今日待複習'));
+  for(const row of guide.review){
+   const panel=node('div',undefined,'daily-study-course');panel.append(node('strong',row.title),node('span','到期 '+row.due+' 題 · 錯題 '+row.wrong+' 題 · 約 '+row.minutes+' 分鐘'));
+   panel.append(action('開始複習模擬考 →',()=>BlanktimeStudySession.openExam(row.id,row.due?'due':'mistakes')));
+   if(row.due&&row.wrong)panel.append(action('練習錯題 →',()=>BlanktimeStudySession.openExam(row.id,'mistakes')));
+   review.append(panel);
+  }
+  if(!guide.review.length)review.append(node('p','今天沒有待複習的觀念。'));
+  learn.append(node('h2','📖 今日待學習'));
+  const tasks=[];
+  for(const row of guide.learn){
+   const panel=node('div',undefined,'daily-study-course');
+   const status=row.days===null?'平穩自學':row.days===0?'期限已到':'距期限 '+row.days+' 天';
+   panel.append(node('strong',row.title),node('span',status+' · 今日建議 '+row.recommended.length+' / '+row.quota+' 課'));
+   for(const task of row.recommended){
+    const time=task.event?' · 已排 '+task.event.start+'–'+task.event.end:'';
+    panel.append(action(task.title+time,()=>D.openConcept(row.id,task.conceptId)));
+    if(!task.event)tasks.push(task);
+   }
+   learn.append(panel);
+  }
+  if(!guide.learn.length)learn.append(node('p','目前沒有待理解的觀念。'));
+  if(guide.pending)learn.append(node('p','今日時間已滿，其餘順延至後續天數。'));
+  if(tasks.length&&!preview)learn.append(action('預覽排入今日空格',()=>{
+   const plan=P.createPlan(schedule,tasks,guide.date,1,Date.now(),null,{preservePlans:true});
+   preview={signature,owner:S.owner,date:guide.date,plan,studyBase:JSON.stringify(guide.learn)};render();
+  }));
+  if(preview){
+   const plan=preview.plan;
+   for(const event of plan.events)learn.append(node('p','預覽 · '+event.date+' '+event.start+'–'+event.end+' '+event.title));
+   for(const item of plan.pending)learn.append(node('p','待安排 · '+item.title+'（'+item.reason+'）'));
+   for(const warning of plan.warnings)learn.append(node('p',warning));
+   const row=node('div',undefined,'dialog-actions');
+   if(plan.events.some(e=>e.type==='study'))row.append(action('確認加入今日行程',()=>{
+    const current=BlanktimePlanner.read();
+    if(!preview||JSON.stringify(current)!==preview.signature||S.owner!==preview.owner||plan.events.some(e=>e.type!=='rest'&&P.day(e.date).getTime()+P.minutes(e.start)*60000<Date.now())){
+     preview=null;render();BlanktimeLearningUI.toast('行程已變更或時段已開始，請重新預覽。');return;
+    }
+    preview=null;
+    BlanktimePlanner.replace({...current,events:[...current.events,...plan.events.map(e=>({...e,id:crypto.randomUUID()}))]});
+    BlanktimeLearningUI.toast('已加入今日行程。');
+   }));
+   row.append(action('取消預覽',()=>{preview=null;render();}));learn.append(row);
+  }
+  host.replaceChildren(review,learn);
+ }
  function render(){
   if(!window.BlanktimePlanner)return;const schedule=BlanktimePlanner.read(),daily=BlanktimePlanner.readDaily(),now=Date.now(),date=P.dateKey(new Date(now));
+  renderGuide(schedule,now);
   const stats=I.learningStats(D.library().courses,id=>D.progress(id),id=>json('blanktime:mastery:'+id,{}),schedule,now);
   const items=P.forDay(schedule,daily).filter(e=>['task','assignment','report','exam','meeting','study'].includes(e.type)),finished=items.filter(e=>e.completed).length;
   $('summary-agenda').replaceChildren(node('small',daily===date?'今日行程進度':'所選日期行程進度'),node('strong',items.length?'已完成 '+finished+' / '+items.length+' 項':'今日尚無待辦'));
@@ -37,5 +100,6 @@
  function holidayStatus(message=''){const year=Number(BlanktimePlanner.readMonth().slice(0,4)),e=BlanktimeHolidays.entry(year);$('holiday-sync-status').textContent=message||(e?year+'・'+e.source+'・'+new Date(e.at).toLocaleString('zh-TW'):year+'・使用內建離線基本節日；線上尚未公告或無法連線時保留此資料。');}
  $('holiday-sync-now').onclick=async()=>{const b=$('holiday-sync-now');b.disabled=true;holidayStatus('同步中…');try{const f=$('calendar-settings-form').elements;if(!f.autoSync.checked){holidayStatus('自動同步已關閉；儲存後套用。');return;}const r=await BlanktimeHolidays.sync(Number(BlanktimePlanner.readMonth().slice(0,4)),true);holidayStatus(r?'':'目前無法取得線上資料，已保留離線年表。');}finally{b.disabled=false;}};
  window.BlanktimeInsights={render};render();
- window.addEventListener('blanktime:study',render);window.addEventListener('blanktime:planner-updated',render);window.addEventListener('storage',e=>{if(e.key==='blanktime:planner:v1')render();});window.addEventListener('blanktime:store-change',e=>{if(/^(blanktime:library:|blanktime:learning:|blanktime:mastery:|blanktime:planner:v1|window-seat-pomodoro-v1)/.test(e.detail.key))render();});
+ setInterval(()=>renderGuide(BlanktimePlanner.read(),Date.now()),60000);
+ window.addEventListener('blanktime:study',render);window.addEventListener('blanktime:planner-updated',render);window.addEventListener('storage',e=>{if(e.key==='blanktime:planner:v1')render();});window.addEventListener('blanktime:store-change',e=>{if(/^(blanktime:library:|blanktime:learning:|blanktime:mastery:|blanktime:study-meta:|blanktime:planner:v1|window-seat-pomodoro-v1)/.test(e.detail.key))render();});
 })();

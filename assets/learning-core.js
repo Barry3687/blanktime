@@ -84,12 +84,12 @@
     return {courseId:pkg.courseId,title:formalTitle(pkg,schedule),materialTitle:pkg.title,revision:pkg.revision,total:ids.size,done:done.size,pending:ids.size-done.size,chapters,at,deadlineTitle:deadline.title,deadlineEventId:deadline.event?.id||null,warning:diff!==null&&diff<=3*86400000,countdown,classes:(schedule.courses||[]).filter(c=>c.linkedCourseId===pkg.courseId).map(c=>({code:c.code||'',professor:c.professor||'',room:c.room||'',weekday:c.weekday,start:c.start,end:c.end}))};
   }
 
-  function searchCourseConcepts(pkg,query,{completed=[]}={}){
+  function searchCourseConcepts(pkg,query,{completed=[],notes={}}={}){
     const plain=value=>String(value??'').normalize('NFKC').replace(/\\[()[\]]/g,'').replace(/[{}$]/g,'').replace(/\s+/g,' ').trim();
     const words=plain(query).toLowerCase().split(/\s+/).filter(Boolean);if(!words.length)return [];
     const done=new Set(completed),results=[];
     for(const [chapterIndex,chapter] of (pkg?.lessons||[]).entries())for(const [conceptIndex,concept] of (chapter.concepts||[]).entries()){
-      const parts=[chapter.title,concept.title,concept.goal,concept.takeaway,...(concept.prerequisites||[])];
+      const parts=[chapter.title,concept.title,concept.goal,concept.takeaway,notes[concept.id]?.text,...(concept.prerequisites||[])];
       for(const section of concept.sections||[]){parts.push(section.title);for(const block of section.blocks||[]){
         if(block.type==='text'||block.type==='formula')parts.push(block.text,block.formula);
         if(block.type==='list')parts.push(...(block.items||[]));
@@ -177,5 +177,138 @@
     nextSchedule.events=nextSchedule.events.filter(e=>!removed.includes(e));nextSchedule.tombstones=[...new Set([...(nextSchedule.tombstones||[]),...removed.map(e=>e.id)])];
     return {lastChapter:false,nextPkg,conceptIds,completed:completed.filter(id=>!deleted.has(id)),lastId:deleted.has(lastId)?null:lastId,mastery:nextMastery,schedule:P.validate(nextSchedule)};
   }
-  const api={nextChapterPrefix,buildStudyPrompt,extractPackageJson,buildFixPrompt,searchCourseConcepts,normalizePackage,sameContent,automaticRevision,mergeChapters,removeConceptPlans,nextAvailableCourseId,prepareMaterialImport,removeChapter,catalog,catalogSummary,bindMaterial,summary,next,position,moved,recent,courseTasks};if(typeof module!=='undefined')module.exports=api;else scope.BlanktimeLearningCore=api;
+
+  const DAY=86400000;
+  const concepts=pkg=>(pkg?.lessons||[]).flatMap(chapter=>chapter.concepts.map(concept=>({chapterId:chapter.id,chapterTitle:chapter.title,conceptId:concept.id,concept})));
+  const put=(meta,field,id,value)=>({...meta,[field]:{...meta[field],[id]:value}});
+  function recordLessonQuiz(meta,id,{correct,now=Date.now()}){
+    if(correct)return {...meta};
+    const out=put(meta,'mistakes',id,{active:true,wrongCount:(meta.mistakes?.[id]?.wrongCount||0)+1,recoveryStreak:0,updatedAt:now});
+    return meta.reviews?.[id]?put(out,'reviews',id,{lastReviewedAt:now,intervalDays:1,streak:0,updatedAt:now}):out;
+  }
+  function recordConceptUnderstood(meta,id,{now=Date.now()}={}){
+    const out=put(meta,'visited',id,now);
+    return meta.reviews?.[id]?out:put(out,'reviews',id,{lastReviewedAt:now,intervalDays:1,streak:0,updatedAt:now});
+  }
+  function computeChapterMastery(lesson,meta={}){
+    const ids=lesson.concepts.map(c=>c.id),n=ids.length||1;
+    const count=fn=>ids.filter(fn).length;
+    const testedCount=count(id=>((meta.mock?.[id]?.correctCount||0)+(meta.mock?.[id]?.wrongCount||0))>0);
+    const correct=count(id=>meta.mock?.[id]?.correctCount>0),everCorrectRate=correct/n;
+    const lastPassRate=count(id=>meta.mock?.[id]?.lastResult==='correct')/n;
+    const activeMistakes=count(id=>meta.mistakes?.[id]?.active),streak2Rate=count(id=>meta.mock?.[id]?.streak>=2)/n;
+    const grade=!testedCount?'':everCorrectRate===1&&lastPassRate===1&&!activeMistakes&&streak2Rate>=.7?'A+':everCorrectRate===1&&lastPassRate>=.85&&activeMistakes<=1?'A':lastPassRate<.4?'F':lastPassRate<.65||activeMistakes/n>.3?'C':'B';
+    const nextHint=grade==='A+'?'本章完全精熟 ✓':correct<n?'距離 A 還差：尚有 '+(n-correct)+' 題未在模擬考答對過':activeMistakes?'錯題本還有 '+activeMistakes+' 題，模擬考連對 2 次可移出':'繼續練習直到本章最近作答皆正確，且至少七成觀念連對兩次。';
+    return {grade,testedCount,everCorrectRate,lastPassRate,activeMistakes,streak2Rate,nextHint};
+  }
+  function applyMockExamResults(pkg,meta,mastery,answers,now=Date.now()){
+    const list=new Map(concepts(pkg).map(row=>[row.conceptId,row])),used=new Set(),chapters=new Set();
+    let next={...meta},graduated=0;
+    for(const {conceptId:id,correct} of answers){
+      const row=list.get(id);if(!row||used.has(id)||typeof correct!=='boolean')continue;
+      used.add(id);chapters.add(row.chapterId);
+      const m=next.mock?.[id]||{},r=next.reviews?.[id]||{},mistake=next.mistakes?.[id];
+      next=put(next,'mock',id,{correctCount:(m.correctCount||0)+Number(correct),wrongCount:(m.wrongCount||0)+Number(!correct),streak:correct?(m.streak||0)+1:0,lastResult:correct?'correct':'wrong',updatedAt:now});
+      if(!correct)next=recordLessonQuiz(next,id,{correct,now});
+      else if(mistake?.active){
+        const recoveryStreak=(mistake.recoveryStreak||0)+1,active=recoveryStreak<2;
+        if(!active)graduated++;
+        next=put(next,'mistakes',id,{...mistake,recoveryStreak,active,updatedAt:now});
+      }
+      const streak=correct?(r.streak||0)+1:0,currentGrade=mastery[row.chapterId]??pkg.study?.find(c=>c.chapterId===row.chapterId)?.mastery;
+      const days=[1,3,7,14,30][Math.min(streak,4)];
+      next=put(next,'reviews',id,{lastReviewedAt:now,intervalDays:correct&&['C','F'].includes(currentGrade)?Math.max(1,Math.floor(days/2)):days,streak,updatedAt:now});
+    }
+    const grades={...mastery},changes=[];
+    for(const lesson of pkg.lessons.filter(l=>chapters.has(l.id))){
+      const result=computeChapterMastery(lesson,next);
+      changes.push({chapterId:lesson.id,title:lesson.title,from:mastery[lesson.id]??pkg.study?.find(c=>c.chapterId===lesson.id)?.mastery??'',...result});
+      grades[lesson.id]=result.grade;
+    }
+    return {meta:next,mastery:grades,graduated,changes};
+  }
+  function dueReviews(pkg,completed=[],mastery={},meta={},now=Date.now()){
+    const done=new Set(completed);
+    return concepts(pkg).flatMap(row=>{
+      const r=meta.reviews?.[row.conceptId];if(!r||!done.has(row.conceptId))return [];
+      const dueAt=r.lastReviewedAt+r.intervalDays*DAY;
+      return now>=dueAt?[{...row,dueAt,mastery:mastery[row.chapterId]||''}]:[];
+    }).sort((a,b)=>a.dueAt-b.dueAt);
+  }
+  function shuffled(rows,rng){
+    const out=[...rows];
+    for(let i=out.length-1;i>0;i--){const j=Math.min(i,Math.floor(rng()*(i+1)));[out[i],out[j]]=[out[j],out[i]];}
+    return out;
+  }
+  function buildMockExam(pkg,{scope='neighbors',anchorChapterId=null,completed=[],mastery={},meta={},count=10,now=Date.now(),rng=Math.random}={}){
+    const seen=new Set([...completed,...Object.keys(meta.visited||{})]);
+    const pool=concepts(pkg).filter(row=>seen.has(row.conceptId)&&row.concept.quiz?.options.length===4);
+    const due=new Set(dueReviews(pkg,completed,mastery,meta,now).map(r=>r.conceptId));
+    const active=row=>meta.mistakes?.[row.conceptId]?.active===true;
+    const focused=scope==='due'?pool.filter(r=>due.has(r.conceptId)):scope==='mistakes'?pool.filter(active):pool.filter(r=>meta.bookmarks?.[r.conceptId]?.starred);
+    const limit=count==='all'?Infinity:Math.max(0,Number(count)||0);
+    let chosen;
+    if(scope!=='neighbors')chosen=shuffled(focused,rng).slice(0,limit);
+    else{
+      const recent=[...pool].sort((a,b)=>(meta.visited?.[b.conceptId]||0)-(meta.visited?.[a.conceptId]||0))[0];
+      const lastDone=[...completed].reverse().map(id=>pool.find(q=>q.conceptId===id)).find(Boolean);
+      const anchor=pkg.lessons.findIndex(l=>l.id===(anchorChapterId||(meta.visited?.[recent?.conceptId]?recent?.chapterId:lastDone?.chapterId)||recent?.chapterId));
+      const start=Math.max(0,Math.min(anchor-1,pkg.lessons.length-3));
+      const neighbor=new Set(pkg.lessons.slice(start,start+3).map(l=>l.id));
+      const nearby=shuffled(pool.filter(r=>neighbor.has(r.chapterId)),rng).sort((a,b)=>Number(!!meta.mock?.[a.conceptId]?.correctCount)-Number(!!meta.mock?.[b.conceptId]?.correctCount));
+      const extras=shuffled(pool.filter(r=>!neighbor.has(r.chapterId)&&(active(r)||due.has(r.conceptId))),rng);
+      const total=Math.min(limit,nearby.length+extras.length),quota=Math.ceil(total*.75);
+      chosen=[...nearby.slice(0,quota),...extras.slice(0,total-quota)];
+      const used=new Set(chosen.map(r=>r.conceptId));
+      chosen.push(...[...nearby,...extras].filter(r=>!used.has(r.conceptId)).slice(0,total-chosen.length));
+    }
+    return {questions:chosen.map(row=>({...row,optionOrder:shuffled([0,1,2,3],rng)})),seenCount:pool.length,message:!pool.length?'先閱讀至少 1 個觀念，即可開啟模擬考':'此範圍沒有可作答的觀念。'};
+  }
+  function buildDailyStudyGuide({catalogRows,packages,getProgress,getMastery,getMeta,schedule,now=Date.now()}){
+    const date=P.dateKey(new Date(now)),review=[],learn=[];
+    for(const row of catalogRows){
+      const id=row.courseId,pkg=packages[id];if(!pkg)continue;
+      const completed=getProgress(id),mastery=getMastery(id),meta=getMeta(id);
+      const due=dueReviews(pkg,completed,mastery,meta,now),wrong=concepts(pkg).filter(r=>meta.mistakes?.[r.conceptId]?.active);
+      const upcoming=schedule.events.filter(e=>e.courseId===id&&!e.completed&&['exam','assignment','report'].includes(e.type)&&Date.parse(P.eventDeadline(e))>now),legacy=schedule.deadlines?.[id];
+      const deadline=P.courseDeadline({...schedule,events:upcoming,deadlines:{[id]:Date.parse(legacy?.at)>now?legacy:null}},id).at;
+      const days=deadline?Math.max(1,Math.ceil((Date.parse(deadline)-now)/DAY)):null;
+      if(due.length||wrong.length)review.push({id,title:row.title,due:due.length,wrong:wrong.length,days,minutes:2*new Set([...due,...wrong].map(r=>r.conceptId)).size});
+      const tasks=courseTasks(pkg,completed,mastery,schedule);
+      if(tasks.length){const learningDays=days===null?null:Math.max(1,days-(days>=10?2:days>=4?1:0));learn.push({id,title:row.title,deadline,days,learningDays,quota:learningDays?Math.ceil(tasks.length/learningDays):1,tasks,recommended:[]});}
+    }
+    const urgency=(a,b)=>(a.days??Infinity)-(b.days??Infinity);
+    review.sort(urgency);learn.sort(urgency);
+    const available=P.weeklyFreeSlots(schedule,date)[0].slots.reduce((sum,slot)=>sum+Math.max(0,(P.day(slot.date).getTime()+P.minutes(slot.start)*60000+slot.minutes*60000-Math.max(now,P.day(slot.date).getTime()+P.minutes(slot.start)*60000))/60000),0);
+    const today=P.forDay(schedule,date),reserved=type=>today.some(e=>e.type===type&&e.start&&P.minutes(e.end)-P.minutes(e.start)>=30&&P.day(e.date).getTime()+P.minutes(e.end)*60000>now)?0:30;
+    const booked=today.filter(e=>e.type==='study'&&e.start).reduce((sum,e)=>sum+P.minutes(e.end)-P.minutes(e.start),0);
+    const reviewMinutes=review.reduce((sum,r)=>sum+r.minutes,0);
+    const availableMinutes=Math.max(0,Math.floor(Math.min(available-reserved('rest')-reserved('flex'),schedule.prefs.maxStudyMinutes-booked)-reviewMinutes));
+    let left=availableMinutes,pending=0;
+    for(const row of learn){
+      const suggested=new Set(),blocked=new Set();
+      for(const task of row.tasks){
+        const event=today.find(e=>e.type==='study'&&e.courseId===task.courseId&&e.conceptId===task.conceptId&&!e.completed&&e.start);
+        if(!event&&row.recommended.length>=row.quota)continue;
+        const minutes=row.days===null?30:task.minutes;
+        if(!event&&(left<minutes||task.prerequisites.some(id=>blocked.has(id)||!suggested.has(id)&&row.tasks.some(t=>t.id===id)))){pending++;blocked.add(task.id);continue;}
+        row.recommended.push({...task,deadline:row.deadline,minutes,event});suggested.add(task.id);
+        if(!event)left-=minutes;
+      }
+    }
+    return {date,availableMinutes,review,learn,pending};
+  }
+  function buildCheatSheet(pkg,{mastery={},studyMeta={},chapterIds=null,weakOnly=false,focusOnly=false,notesOnly=false,includeDiagrams=true,includeTables=false}={}){
+    const selected=chapterIds===null?null:new Set(chapterIds);
+    return concepts(pkg).flatMap(({chapterId,chapterTitle,conceptId,concept})=>{
+      const grade=mastery[chapterId]??pkg.study?.find(c=>c.chapterId===chapterId)?.mastery??'';
+      const mistake=studyMeta.mistakes?.[conceptId]?.active===true,starred=studyMeta.bookmarks?.[conceptId]?.starred===true,personalNote=studyMeta.notes?.[conceptId]?.text||'';
+      if(selected&&!selected.has(chapterId)||weakOnly&&!['','C','F'].includes(grade)||focusOnly&&!mistake&&!starred||notesOnly&&!personalNote.trim())return [];
+      const blocks=(concept.sections||[]).flatMap(section=>section.blocks||[]),boxes=variant=>blocks.filter(b=>b.type==='box'&&b.variant===variant).map(b=>[b.title,b.text,...(b.items||[]),...(b.lines||[])].filter(Boolean).join(' ')).filter(Boolean);
+      const shortcuts=[...new Set([...boxes('shortcut'),concept.quiz?.examShortcut].filter(Boolean).map(s=>s.trim()))];
+      const copy=type=>JSON.parse(JSON.stringify(blocks.filter(b=>b.type===type)));
+      return [{chapterId,chapterTitle,conceptId,title:concept.title,mastery:grade,mistake,starred,takeaway:concept.takeaway||'',formulas:[...new Set(blocks.filter(b=>['formula','box'].includes(b.type)).map(b=>b.formula).filter(Boolean))],keys:boxes('key'),shortcuts,alerts:boxes('note'),diagrams:includeDiagrams?copy('diagram'):[],tables:includeTables?copy('table'):[],personalNote}];
+    });
+  }
+  const api={formalTitle,recordLessonQuiz,recordConceptUnderstood,applyMockExamResults,computeChapterMastery,buildMockExam,dueReviews,buildDailyStudyGuide,buildCheatSheet,nextChapterPrefix,buildStudyPrompt,extractPackageJson,buildFixPrompt,searchCourseConcepts,normalizePackage,sameContent,automaticRevision,mergeChapters,removeConceptPlans,nextAvailableCourseId,prepareMaterialImport,removeChapter,catalog,catalogSummary,bindMaterial,summary,next,position,moved,recent,courseTasks};if(typeof module!=='undefined')module.exports=api;else scope.BlanktimeLearningCore=api;
 })(typeof window==='undefined'?globalThis:window);

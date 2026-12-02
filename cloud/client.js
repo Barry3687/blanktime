@@ -58,7 +58,9 @@
   }
   function mergeProgress(local,remote) {
     const ids=[...new Set([...(remote?.completed || []),...(local?.completed || [])])];
-    return {completed:ids,lastId:local?.lastId || remote?.lastId || null};
+    const result={completed:ids,lastId:local?.lastId || remote?.lastId || null};
+    if(local?.studyMeta||remote?.studyMeta){const M=scope.BlanktimeStudyMeta||(typeof module!=='undefined'?require('../assets/study-meta.js'):null);const meta=M.merge(local?.studyMeta,remote?.studyMeta);if(Object.keys(meta).length)result.studyMeta=meta;}
+    return result;
   }
   function mergeRecords(a=[],b=[]) {
     const rows=new Map();

@@ -12,6 +12,7 @@
     $('account-open').title=message;$('account-open').textContent='帳號';
     window.dispatchEvent(new CustomEvent('blanktime:sync-state',{detail:{state,message,lastSync,email:user?.email||null}}));
   };
+  const sm=id=>'blanktime:study-meta:'+id;
   const pk=id=>'blanktime:learning:progress:'+id, mk=id=>'blanktime:mastery:'+id;
   const pendingKey='blanktime:sync:pending:v1', C=window.BlanktimeCourseState;
   const purged=id=>!!window.BlanktimeData?.library().removed?.[id];
@@ -39,7 +40,7 @@
     const local=C.documents(window.BlanktimeData.library())[id],remote=connection?.repository?.snapshot('course',id)?.payload;
     return [local,remote].filter(doc=>doc&&C.status(doc)!=='purged').map(C.pkg).filter(pkg=>Array.isArray(pkg?.lessons)).sort((a,b)=>b.revision-a.revision)[0]||null;
   }
-  function cleanProgress(id,payload){const pkg=currentPackage(id);if(!pkg)return payload;const ids=new Set(pkg.lessons.flatMap(l=>l.concepts.map(c=>c.id)));return {...payload,completed:(payload.completed||[]).filter(id=>ids.has(id)),lastId:ids.has(payload.lastId)?payload.lastId:null};}
+  function cleanProgress(id,payload){const pkg=currentPackage(id);if(!pkg)return payload;const ids=new Set(pkg.lessons.flatMap(l=>l.concepts.map(c=>c.id)));const out={...payload,completed:(payload.completed||[]).filter(id=>ids.has(id)),lastId:ids.has(payload.lastId)?payload.lastId:null};if(out.studyMeta){out.studyMeta=window.BlanktimeStudyMeta.clean(out.studyMeta,ids);if(!Object.keys(out.studyMeta).length)delete out.studyMeta;}return out;}
   function cleanMastery(id,payload){const pkg=currentPackage(id);if(!pkg)return payload;const ids=new Set(pkg.lessons.map(l=>l.id));return Object.fromEntries(Object.entries(payload||{}).filter(([id])=>ids.has(id)));}
   function apply(row){
     if(!row||!user)return;
@@ -58,7 +59,7 @@
       }
       if(row.kind==='progress') {
         if(purged(row.document_id)){store.removeItem(pk(row.document_id),'remote');store.removeItem(pk(row.document_id)+':last','remote');return;}
-        const progress=cleanProgress(row.document_id,row.payload);store.setItem(pk(row.document_id),JSON.stringify(progress.completed||[]),'remote');
+        const progress=cleanProgress(row.document_id,row.payload);if(progress.studyMeta||store.getItem(sm(row.document_id)))store.setItem(sm(row.document_id),JSON.stringify(progress.studyMeta||{}),'remote');store.setItem(pk(row.document_id),JSON.stringify(progress.completed||[]),'remote');
         if(progress.lastId)store.setItem(pk(row.document_id)+':last',progress.lastId,'remote');
         else store.removeItem(pk(row.document_id)+':last','remote');
       }
@@ -98,10 +99,12 @@ return C.resolve(remote,item.payload,item.baseCourse);
             if(item.purge||purged(item.id)||C?.status(repository().snapshot('course',item.id)?.payload)==='purged')return {_coursePurged:item.payload._coursePurged||'purged',completed:[],lastId:null,generation:'purged'};
             if(item.reset) {
               if((repository().snapshot('progress',item.id)?.revision||0)!==item.baseRevision)throw Error('另一台裝置已更新進度，請重新確認重設。');
-              return {...cleanProgress(item.id,item.payload),generation:item.version};
+              const merged=api.mergeProgress(item.payload,remote),payload={...item.payload};
+              if(merged.studyMeta){delete merged.studyMeta.reviews;if(Object.keys(merged.studyMeta).length)payload.studyMeta=merged.studyMeta;else delete payload.studyMeta;}
+              return {...cleanProgress(item.id,payload),generation:item.version};
             }
-            if((remote?.generation||'initial')!==item.baseGeneration)throw Error('另一台裝置重設過進度，請核對本機紀錄後重試。');
-            return {...cleanProgress(item.id,api.mergeProgress(item.payload,remote)),generation:remote?.generation||'initial'};
+            if((remote?.generation||'initial')!==item.baseGeneration&&!item.metaOnly)throw Error('另一台裝置重設過進度，請核對本機紀錄後重試。');
+            return {...cleanProgress(item.id,api.mergeProgress(item.metaOnly&&(remote?.generation||'initial')!==item.baseGeneration?{studyMeta:{notes:item.payload.studyMeta?.notes,bookmarks:item.payload.studyMeta?.bookmarks}}:item.payload,remote)),generation:remote?.generation||'initial'};
           }
           if(item.kind==='mastery') {
             if(item.purge||purged(item.id)||C?.status(repository().snapshot('course',item.id)?.payload)==='purged')return {_coursePurged:item.payload._coursePurged||'purged'};
@@ -120,7 +123,7 @@ return C.resolve(remote,item.payload,item.baseCourse);
             for(const id of item.protectPlanDeletes||[]){const other=remote?.events?.find(e=>e.id===id);if(other&&(window.BlanktimePlannerCore.retainPlan(other,Date.now())||other.source!=='plan'||other.type!=='study'))local.tombstones=local.tombstones.filter(key=>key!==id);}
             const merged=window.BlanktimePlannerCore.merge(local,remote);
             if(remote&&!window.BlanktimeValue.equal(remote.prefs,base.prefs)){if(!window.BlanktimeValue.equal(item.payload.prefs,base.prefs)&&!window.BlanktimeValue.equal(item.payload.prefs,remote.prefs))throw Error('讀書時段設定有衝突，請先核對。');merged.prefs=remote.prefs;}
-            merged.deadlines=window.BlanktimePlannerCore.mergeDeadlines(item.payload,remote,base);for(const key of ['academicMarks','calendarPrefs','uiPrefs']){const value=window.BlanktimePlannerCore.mergeSetting(item.payload,remote,key,base);if(value!==undefined)merged[key]=value;}return merged;
+            merged.deadlines=window.BlanktimePlannerCore.mergeDeadlines(item.payload,remote,base);for(const key of ['academicMarks','calendarPrefs','uiPrefs','reminderPrefs']){const value=window.BlanktimePlannerCore.mergeSetting(item.payload,remote,key,base);if(value!==undefined)merged[key]=value;}return merged;
           }
           return item.payload;
         });
@@ -148,7 +151,11 @@ return C.resolve(remote,item.payload,item.baseCourse);
       }
       if(key==='blanktime:planner:v1'&&newValue){const previous=pending['schedule:shared'],state=JSON.parse(newValue),before=JSON.parse(oldValue||'null')||window.BlanktimePlannerCore.blank();const protectPlanDeletes=[...new Set([...(previous?.protectPlanDeletes||[]),...(['chapter-delete','chapter-merge'].includes(source)?before.events.filter(e=>e.type==='study'&&e.source==='plan'&&state.tombstones.includes(e.id)&&!before.tombstones.includes(e.id)).map(e=>e.id):[])])];queue('schedule','shared',state,{baseState:previous?.baseState||before,protectPlanDeletes});}
       const progress=key.match(/^blanktime:learning:progress:([a-z0-9-]+)(:last)?$/);
-      if(progress){const id=progress[1],completed=JSON.parse(store.getItem(pk(id))||'[]');queue('progress',id,{completed,lastId:store.getItem(pk(id)+':last')},{reset:!progress[2]&&completed.length===0&&!['chapter-delete','chapter-merge'].includes(source)});}
+      const metaId=key.match(/^blanktime:study-meta:([a-z0-9-]+)$/)?.[1];
+      if(progress||metaId){const id=progress?.[1]||metaId,completed=JSON.parse(store.getItem(pk(id))||'[]'),studyMeta=JSON.parse(store.getItem(sm(id))||'{}'),payload={completed,lastId:store.getItem(pk(id)+':last')};
+        if(Object.keys(studyMeta).length)payload.studyMeta=studyMeta;
+        queue('progress',id,payload,{metaOnly:!!metaId&&(!pending['progress:'+id]||pending['progress:'+id].metaOnly===true),reset:source==='study-reset'||!!progress&&!progress[2]&&completed.length===0&&!['chapter-delete','chapter-merge'].includes(source)});
+      }
       const mastery=key.match(/^blanktime:mastery:([a-z0-9-]+)$/);
       if(mastery){const current=JSON.parse(newValue||'{}'),base=JSON.parse(oldValue||'{}'),patch={};for(const id of new Set([...Object.keys(base),...Object.keys(current)]))if(base[id]!==current[id])patch[id]=Object.hasOwn(current,id)?current[id]:null;const prior=pending['mastery:'+mastery[1]];queue('mastery',mastery[1],current,{patch:{...(prior?.patch||{}),...patch},base:prior?.base||base});}
     }catch(e){note('本機內容已保留，尚未同步：'+e.message);}
@@ -233,6 +240,8 @@ return C.resolve(remote,item.payload,item.baseCourse);
         if(old&&(old.revision>pkg.revision||(old.revision===pkg.revision&&!window.BlanktimeValue.equal(old,pkg))))continue;
         window.BlanktimeData.importPackage(pkg);
         const progress=JSON.parse(store.guestItem(pk(pkg.courseId))||'[]');const combined=[...new Set([...window.BlanktimeData.progress(pkg.courseId),...progress])];store.setItem(pk(pkg.courseId),JSON.stringify(combined));
+        const guestMeta=JSON.parse(store.guestItem(sm(pkg.courseId))||'{}');
+        window.BlanktimeData.updateStudyMeta(pkg.courseId,local=>window.BlanktimeStudyMeta.merge(local,guestMeta));
         const currentMastery=JSON.parse(store.getItem(mk(pkg.courseId))||'{}'),guestMastery=JSON.parse(store.guestItem(mk(pkg.courseId))||'{}');
         store.setItem(mk(pkg.courseId),JSON.stringify({...guestMastery,...currentMastery}));
         if(!store.getItem(pk(pkg.courseId)+':last')&&store.guestItem(pk(pkg.courseId)+':last'))store.setItem(pk(pkg.courseId)+':last',store.guestItem(pk(pkg.courseId)+':last'));

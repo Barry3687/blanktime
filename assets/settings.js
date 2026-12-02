@@ -29,10 +29,10 @@
     if(!$('settings-dialog').open)$('settings-dialog').showModal();
   }
   function snapshot(){
-    const library=D.library(),progress={},mastery={},lastPositions={};
-    for(const [id,doc] of Object.entries(C.documents(library)))if(C.status(doc)!=='purged'){progress[id]=D.progress(id);mastery[id]=JSON.parse(S.getItem(mk(id))||'{}');lastPositions[id]=S.getItem(pk(id)+':last');}
+    const library=D.library(),progress={},mastery={},lastPositions={},studyMeta={};
+    for(const [id,doc] of Object.entries(C.documents(library)))if(C.status(doc)!=='purged'){progress[id]=D.progress(id);mastery[id]=JSON.parse(S.getItem(mk(id))||'{}');lastPositions[id]=S.getItem(pk(id)+':last');const meta=D.studyMeta(id);if(Object.keys(meta).length)studyMeta[id]=meta;}
     const timer=JSON.parse(S.getItem('window-seat-pomodoro-v1')||'null');
-    return {format:'blanktime.backup/v2',createdAt:Date.now(),library,progress,mastery,lastPositions,schedule:window.BlanktimePlanner.read(),timerRecords:B.records(timer?.records||[]),preferences:preferences()};
+    return {format:'blanktime.backup/v2',createdAt:Date.now(),library,progress,mastery,lastPositions,...(Object.keys(studyMeta).length?{studyMeta}:{}),schedule:window.BlanktimePlanner.read(),timerRecords:B.records(timer?.records||[]),preferences:preferences()};
   }
   function snapshotKey(){const b=snapshot();delete b.createdAt;return window.BlanktimeValue.canonical(b);}
   for(const t of window.BlanktimeThemes.themes){const o=node('option',t.name+'（'+(t.scheme==='dark'?'深色':'淺色')+'）');o.value=t.id;$('pref-theme').append(o);}
@@ -48,7 +48,8 @@
     if(restoreBase!==snapshotKey())throw Error('資料已改變，請重新檢查備份');
     const b=restoreDraft,entries=[['blanktime:library:v1',JSON.stringify(b.library)],['blanktime:planner:v1',JSON.stringify(b.schedule)], [prefKey,JSON.stringify(b.preferences)]];
     for(const [id,progress] of Object.entries(b.progress)){if(b.library.removed?.[id])continue;entries.push([pk(id),JSON.stringify(progress)],[mk(id),JSON.stringify(b.mastery[id]||{})]);if(b.lastPositions[id])entries.push([pk(id)+':last',b.lastPositions[id]]);}
-    for(const id of Object.keys(b.library.removed||{}))entries.push([pk(id),null],[pk(id)+':last',null],[mk(id),null]);
+    for(const [id,meta] of Object.entries(b.studyMeta||{}))entries.push(['blanktime:study-meta:'+id,JSON.stringify(meta)]);
+    for(const id of Object.keys(b.library.removed||{}))entries.push([pk(id),null],[pk(id)+':last',null],[mk(id),null],['blanktime:study-meta:'+id,null]);
     S.batch(entries);D.expire();window.dispatchEvent(new Event('blanktime:library-refresh'));apply();
     const mergeTimer=remote=>{const local=JSON.parse(S.getItem('window-seat-pomodoro-v1')||'null');const out=remote||local;if(!out)throw Error('番茄鐘尚未載入，請重新檢查備份後再試');return {...out,records:B.records([...(out.records||[]),...b.timerRecords])};};
     const timer=window.BlanktimeCloudSession?.signedIn?await window.BlanktimeCloudSession.transactTimer(mergeTimer):mergeTimer(null);

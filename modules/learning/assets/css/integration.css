@@ -65,3 +65,6 @@ body{font-variant-numeric:tabular-nums;}
 #lesson-content .lesson-key-box>:last-child{margin-bottom:0;}
 mjx-container[jax="CHTML"]{color:inherit;max-width:100%;overflow-x:auto;overflow-y:hidden;}
 @media(max-width:600px){#lesson-content .formula{font-size:1.05rem;}}
+
+.concept-note-panel { min-width: 0; }
+.concept-note-panel textarea { width: 100%; box-sizing: border-box; }

@@ -1,0 +1,58 @@
+const assert=require('node:assert/strict');
+const C=require('../assets/learning-core.js'),M=require('../assets/study-meta.js'),P=require('../assets/planner-core.js');
+const {mergeProgress}=require('../cloud/client.js'),B=require('../assets/backup-core.js');
+const sample=require('../skills/blanktime-study-coach/examples/minimal-package.json');
+const original=sample.lessons[0].concepts[0],id=original.id,ch=sample.lessons[0].id,day=86400000;
+const make=(chapter,n)=>({id:chapter+'-sample',title:'章 '+chapter,concepts:Array.from({length:n},(_,i)=>({...original,id:chapter+'-c'+String(i+1).padStart(2,'0')}))});
+let meta=C.recordLessonQuiz({},id,{correct:false,now:1});
+assert.equal(meta.mistakes[id].wrongCount,1);
+assert.equal(C.recordLessonQuiz(meta,id,{correct:true,now:2}).mistakes[id].recoveryStreak,0);
+const apply=(m,correct,now)=>C.applyMockExamResults(sample,m,{},[{conceptId:id,correct},{conceptId:id,correct}],now);
+let result=apply(meta,true,2);
+assert.equal(result.meta.mistakes[id].recoveryStreak,1);
+assert.equal(result.meta.mock[id].correctCount,1);
+result=apply(result.meta,false,3);assert.equal(result.meta.mistakes[id].recoveryStreak,0);
+result=apply(result.meta,true,4);assert.equal(result.mastery[ch],'A');
+result=apply(result.meta,true,5);assert.equal(result.graduated,1);assert.equal(result.mastery[ch],'A+');
+assert.equal(M.merge(result.meta,meta).mistakes[id].active,false);
+assert.equal(C.dueReviews(sample,[id],{},C.recordConceptUnderstood({},id,{now:1}),day+1).length,1);
+assert.equal(C.dueReviews(sample,[id],{}, {},day+1).length,0);
+
+const lesson=make('ch02',10);
+const makeScores=n=>({mock:Object.fromEntries(lesson.concepts.slice(0,n).map(c=>[c.id,{correctCount:1,streak:1,lastResult:'correct'}]))});
+for(const [n,grade] of [[0,''],[2,'F'],[5,'C'],[8,'B'],[10,'A']])assert.equal(C.computeChapterMastery(lesson,makeScores(n)).grade,grade);
+const pkg={lessons:[make('ch01',4),make('ch02',4),make('ch03',4),make('ch04',4),make('ch05',4)]};
+const visited=Object.fromEntries(pkg.lessons.flatMap(l=>l.concepts).slice(0,-1).map(c=>[c.id,1]));
+const mistakes=Object.fromEntries(pkg.lessons[4].concepts.map(c=>[c.id,{active:true}]));
+const exam=C.buildMockExam(pkg,{anchorChapterId:'ch02-sample',count:10,meta:{visited,mistakes},rng:()=>.2});
+assert.equal(exam.questions.length,10);
+assert.equal(exam.questions.filter(q=>q.chapterId==='ch05-sample').length,2);
+for(const q of exam.questions){assert(q.conceptId in visited);assert.deepEqual([...q.optionOrder].sort(),[0,1,2,3]);assert.equal(q.optionOrder[q.optionOrder.indexOf(q.concept.quiz.answer)],q.concept.quiz.answer);}
+assert.equal(C.buildMockExam(pkg).questions.length,0);
+
+const notes={notes:{[id]:{text:'專屬口訣',updatedAt:100}},bookmarks:{[id]:{starred:true,updatedAt:100}}};
+const cleared={notes:{[id]:{text:'',updatedAt:200}},bookmarks:{[id]:{starred:false,updatedAt:200}}};
+assert.equal(mergeProgress({studyMeta:notes},{studyMeta:cleared}).studyMeta.notes[id].text,'');
+assert.equal(mergeProgress({studyMeta:cleared},{studyMeta:notes}).studyMeta.bookmarks[id].starred,false);
+assert.deepEqual(mergeProgress({completed:[id]},null),{completed:[id],lastId:null});
+assert.deepEqual(M.clean(notes,new Set()),{});
+assert.equal(C.searchCourseConcepts(sample,'專屬口訣',{notes:notes.notes})[0].conceptId,id);
+const withFigures=structuredClone(sample);
+withFigures.lessons[0].concepts[0].sections[0].blocks.push({type:'diagram',kind:'svg',svg:'<svg viewBox="0 0 1 1"/>',alt:'示意',caption:'圖'},{type:'table',headers:['比較'],rows:[['內容']]});
+const sheet=C.buildCheatSheet(withFigures,{studyMeta:notes,focusOnly:true,notesOnly:true,includeTables:true});
+assert.equal(sheet[0].personalNote,'專屬口訣');assert.equal(sheet[0].diagrams[0].kind,'svg');assert.equal(sheet[0].tables.length,1);
+assert.deepEqual(C.buildCheatSheet(withFigures,{mastery:{[ch]:'A'},weakOnly:true}),[]);
+assert.equal(C.buildCheatSheet(withFigures,{includeDiagrams:false})[0].diagrams.length,0);
+const base={format:'blanktime.backup/v2',library:{courses:{[sample.courseId]:sample}},schedule:P.blank(),timerRecords:[]};
+assert.equal(B.merge({...base,studyMeta:{[sample.courseId]:cleared}},{...base,studyMeta:{[sample.courseId]:notes}},()=>{}).studyMeta[sample.courseId].notes[id].text,'');
+assert.doesNotThrow(()=>B.merge(base,{format:'blanktime.backup/v1',library:{courses:{}}},()=>{}));
+
+const date='2026-12-03',now=P.day(date).getTime()+9*3600000,schedule=P.blank();
+schedule.deadlines={[sample.courseId]:{at:new Date(now+10*day).toISOString(),updatedAt:1}};
+const self={...sample,courseId:'self-study'};
+const guide=C.buildDailyStudyGuide({catalogRows:[{courseId:self.courseId,title:'自學'},{courseId:sample.courseId,title:'考試科'}],packages:{[sample.courseId]:sample,[self.courseId]:self},getProgress:()=>[],getMastery:()=>({}),getMeta:()=>({}),schedule,now});
+assert.equal(guide.learn[0].learningDays,8);assert.equal(guide.learn[1].quota,1);
+const plan=P.createPlan(schedule,guide.learn.flatMap(x=>x.recommended),date,1,now,null,{preservePlans:true});
+assert(plan.events.some(e=>e.type==='rest'&&P.minutes(e.end)-P.minutes(e.start)>=30));
+assert(plan.events.some(e=>e.type==='flex'&&P.minutes(e.end)-P.minutes(e.start)>=30));
+console.log('PASS: study state, mock graduation and coverage, mastery, notes LWW and backup, search, cheat sheet, daily scheduling.');

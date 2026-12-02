@@ -53,6 +53,7 @@
     if(!['holiday','rest','flex'].includes(e.type))actions.append(button(e.completed?'標為未完成':'完成',()=>{if(update(next=>{const row=next.events.find(x=>x.id===id);if(!row)throw Error('事項已被移除');row.completed=!row.completed;row.manualIncomplete=!row.completed;row.updatedAt=Date.now();}))showEventDetails(id);}));
     if(e.type==='study'&&e.courseId&&e.conceptId)actions.append(button('前往此觀念 →',()=>{try{window.BlanktimeData.openConcept(e.courseId,e.conceptId);$('event-detail-dialog').close();}catch(error){$('event-detail-status').textContent=error.message;}}));
     actions.append(button('編輯',()=>{$('event-detail-dialog').close();openEvent(state.events.find(x=>x.id===id));}),button('刪除',async()=>{if(await remove(id))$('event-detail-dialog').close();}));
+    if(!['rest','flex','holiday'].includes(e.type))window.BlanktimeICS?.eventActions(e,host,$('event-detail-status'));
     if(!$('event-detail-dialog').open)$('event-detail-dialog').showModal();
   }
   $('event-detail-close').onclick=()=>$('event-detail-dialog').close();

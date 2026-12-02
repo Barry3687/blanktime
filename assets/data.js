@@ -38,7 +38,7 @@
     const pk='blanktime:learning:progress:'+targetCourseId,sk='blanktime:planner:v1',removed=new Set(result.removedConceptIds),last=store.getItem(pk+':last');
     const schedule=JSON.parse(store.getItem(sk)||'null')||window.BlanktimePlannerCore.blank(),clean=window.BlanktimeLearningCore.removeConceptPlans(schedule,targetCourseId,result.removedConceptIds,now);
     next.courses[targetCourseId]=result.mergedPkg;if(next.states[targetCourseId])next.states[targetCourseId].package=result.mergedPkg;
-    store.batch([[KEY,JSON.stringify(next)],[pk,JSON.stringify(progress(targetCourseId).filter(id=>!removed.has(id)))],[pk+':last',removed.has(last)?null:last],[sk,JSON.stringify(clean.schedule)]],'chapter-merge');
+    store.batch([[KEY,JSON.stringify(next)],[pk,JSON.stringify(progress(targetCourseId).filter(id=>!removed.has(id)))],[pk+':last',removed.has(last)?null:last],[sk,JSON.stringify(clean.schedule)],...(store.getItem(metaKey(targetCourseId))!==null?[metaEntry(targetCourseId,result.mergedPkg)]:[])],'chapter-merge');
     window.dispatchEvent(new Event('blanktime:library-refresh'));return {...result,removedEventIds:clean.removedEventIds};
   }
   function deleteChapter(courseId,chapterId,now=Date.now()){
@@ -49,7 +49,7 @@
     if(result.lastChapter){lifecycle(courseId,'trash');return result;}
     window.BlanktimeValidate(result.nextPkg);next.courses[courseId]=result.nextPkg;if(next.states[courseId])next.states[courseId].package=result.nextPkg;
     // Commit all local keys before notifications; a failed write rolls everything back.
-    store.batch([[KEY,JSON.stringify(next)],[progressKey,JSON.stringify(result.completed)],[progressKey+':last',result.lastId],[masteryKey,JSON.stringify(result.mastery)],[scheduleKey,JSON.stringify(result.schedule)]],'chapter-delete');
+    store.batch([[KEY,JSON.stringify(next)],[progressKey,JSON.stringify(result.completed)],[progressKey+':last',result.lastId],[masteryKey,JSON.stringify(result.mastery)],[scheduleKey,JSON.stringify(result.schedule)],...(store.getItem(metaKey(courseId))!==null?[metaEntry(courseId,result.nextPkg)]:[])],'chapter-delete');
     window.dispatchEvent(new Event('blanktime:library-refresh'));return result;
   }
   function catalog() {
@@ -69,6 +69,19 @@
     if (!response.ok) throw Error('無法讀取教材');
     return response.json();
   }
+  const metaKey=id=>'blanktime:study-meta:'+id;
+  function studyMeta(id){return JSON.parse(store.getItem(metaKey(id))||'{}');}
+  function metaEntry(id,pkg){const meta=window.BlanktimeStudyMeta.clean(studyMeta(id),new Set(pkg.lessons.flatMap(l=>l.concepts.map(c=>c.id))));return [metaKey(id),Object.keys(meta).length?JSON.stringify(meta):null];}
+  function updateStudyMeta(id,update){
+    const pkg=library().courses[id];if(!pkg)return;
+    const before=studyMeta(id),next=window.BlanktimeStudyMeta.clean(update(before),new Set(pkg.lessons.flatMap(l=>l.concepts.map(c=>c.id))));
+    if(JSON.stringify(before)!==JSON.stringify(next))store.setItem(metaKey(id),JSON.stringify(next));
+  }
+  function resetStudyProgress(id){
+    const meta=studyMeta(id);delete meta.reviews;
+    const key='blanktime:learning:progress:'+id;
+    store.batch([[key,null],[key+':last',null],[metaKey(id),Object.keys(meta).length?JSON.stringify(meta):null]],'study-reset');
+  }
   function progress(id = activeId()) {
     return JSON.parse(store.getItem('blanktime:learning:progress:' + id) || '[]');
   }
@@ -76,7 +89,7 @@
     window.BlanktimeCourseState.validate(doc,window.BlanktimeValidate);
     store.setItem(KEY,JSON.stringify(window.BlanktimeCourseState.apply(library(),doc)),source);
     if(window.BlanktimeCourseState.status(doc)==='purged'){
-      for(const key of ['blanktime:learning:progress:'+doc.courseId,'blanktime:learning:progress:'+doc.courseId+':last','blanktime:mastery:'+doc.courseId])store.removeItem(key,source);
+      for(const key of ['blanktime:learning:progress:'+doc.courseId,'blanktime:learning:progress:'+doc.courseId+':last','blanktime:mastery:'+doc.courseId,metaKey(doc.courseId)])store.removeItem(key,source);
     }
     window.dispatchEvent(new Event('blanktime:library-refresh'));
   }
@@ -85,14 +98,14 @@
     const doc=window.BlanktimeCourseState.documents(library())[id];if(!doc)throw Error('找不到課程');
     putDocument(window.BlanktimeCourseState[action](doc,Date.now(),crypto.randomUUID()));
   }
-  function openConcept(courseId,conceptId) {
+  function openConcept(courseId,conceptId,{exact=false}={}) {
     const p=library().courses[courseId];if(!p)throw Error('課程已刪除或尚未同步');
     const l=p.lessons.find(x=>x.concepts.some(c=>c.id===conceptId));if(!l)throw Error('找不到對應觀念');
-    const done=progress(courseId),target=done.includes(conceptId)?l.concepts.find(c=>!done.includes(c.id))||l.concepts.find(c=>c.id===conceptId):l.concepts.find(c=>c.id===conceptId);
+    const done=progress(courseId),target=!exact&&done.includes(conceptId)?l.concepts.find(c=>!done.includes(c.id))||l.concepts.find(c=>c.id===conceptId):l.concepts.find(c=>c.id===conceptId);
     select(courseId);window.dispatchEvent(new Event('blanktime:course-selected'));document.querySelector('[data-page="materials"]').click();
     window.BlanktimeLearningUI.openConcept(courseId,target.id);
   }
-  window.BlanktimeData = {mergePackageChapters,deleteChapter,library, activeId, active, select, importPackage, catalog, json, progress,putDocument,expire,lifecycle,openConcept};
+  window.BlanktimeData = {studyMeta,updateStudyMeta,resetStudyProgress,mergePackageChapters,deleteChapter,library, activeId, active, select, importPackage, catalog, json, progress,putDocument,expire,lifecycle,openConcept};
   const chapter = new URLSearchParams(location.search).get('chapter');
   if (chapter) document.body.dataset.chapter = chapter;
 })();

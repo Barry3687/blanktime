@@ -56,7 +56,7 @@
     if(token!==transferId||owner!==store.owner||target!==$('material-target').value)return;
     try{checkSize(raw);$('package-text').value=raw;$('package-transfer-status').textContent='已貼上AI內容，請核對下方教材預覽。';$('package-check').click();}catch(e){showImportFailure(e.message);}
   };
-  $('material-import-dialog').addEventListener('close',()=>{transferId++;invalidate();});
+  $('material-import-dialog').addEventListener('close',event=>{if(event.currentTarget.open)return;transferId++;invalidate();});
   function modeTarget(){
     const id=$('material-target').value,existing=data.library().courses[id],field=$('material-import-mode-field'),mode=$('material-import-mode');
     field.hidden=!existing;if(!existing||!['replace','merge'].includes(mode.value))mode.value='replace';return {id,existing,mode:existing?mode.value:'replace'};
