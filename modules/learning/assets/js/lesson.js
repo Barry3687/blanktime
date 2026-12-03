@@ -15,6 +15,62 @@ let mathQueue=Promise.resolve();
 const drafts = new Map();
 const answerImages = new Map();
 const quizStates = new Map();
+const understandingHint = '請先提交上方驗證題，才可確認已理解';
+const quizStore = () => window.BlanktimeStore || localStorage;
+let currentCourseId = spa ? null : window.BlanktimeData?.activeId();
+
+function quizCacheKey() {
+  return 'blanktime:quiz-state:' + (currentCourseId || '');
+}
+
+function readQuizCache() {
+  try {
+    const entries = JSON.parse(quizStore().getItem(quizCacheKey()) || '{}');
+    if (entries && typeof entries === 'object' && !Array.isArray(entries)) return entries;
+  } catch {}
+  return {};
+}
+
+function quizFeedback(concept, correct) {
+  if (correct) return '答對了！下方已列出解析，確認理解後再繼續。';
+  const feedback = '這次選擇不正確。提示：' + concept.quiz.hint + ' 下方已列出完整解析。';
+  return spa ? feedback + ' 已收入錯題本，於模擬考連續答對 2 次即可移出。' : feedback;
+}
+
+function restoreQuizState(concept) {
+  const entry = readQuizCache()[concept.id];
+  const choice = entry?.submittedChoice;
+  if (entry?.attempted === true && Number.isInteger(choice) && choice >= 0 && choice < concept.quiz.options.length) {
+    const correct = choice === concept.quiz.answer;
+    return { choice, submittedChoice: choice, attempted: true, correct, feedback: quizFeedback(concept, correct), numericInput: '', numericFeedback: '' };
+  }
+  return { choice: null, submittedChoice: null, attempted: false, correct: false, feedback: '先選一個答案，再確認你的理解。', numericInput: '', numericFeedback: '' };
+}
+
+function saveQuizAttempt(id, { choice, submittedChoice, attempted, correct }) {
+  try {
+    quizStore().setItem(quizCacheKey(), JSON.stringify({ ...readQuizCache(), [id]: { choice, submittedChoice, attempted, correct } }));
+  } catch {}
+}
+
+function canConfirmUnderstanding(conceptId, quizState) {
+  return Boolean(quizState?.attempted || savedProgress.completed.includes(conceptId));
+}
+
+function syncUnderstanding(button, hint, conceptId, quizState) {
+  button.disabled = !canConfirmUnderstanding(conceptId, quizState);
+  button.title = button.disabled ? understandingHint : '';
+  hint.hidden = !button.disabled;
+}
+
+function refreshResetButton() {
+  const reset = view.querySelector('#reset-progress');
+  if (reset) {
+    reset.disabled = !savedProgress.completed.length &&
+      !Array.from(quizStates.values()).some(state => state.attempted) &&
+      !Object.keys(readQuizCache()).length;
+  }
+}
 
 function element(tag, text, className) {
   const result = document.createElement(tag);
@@ -37,7 +93,7 @@ function refreshProgress() {
   if(view.querySelector("#progress"))view.querySelector("#progress").max = Math.max(ids.length, 1);
   if(view.querySelector("#progress"))view.querySelector("#progress").value = count;
   if(view.querySelector("#progress-label"))view.querySelector("#progress-label").textContent = `${count} / ${ids.length} 個觀念已理解`;
-  if(view.querySelector("#reset-progress"))view.querySelector("#reset-progress").disabled = !savedProgress.completed.length;
+  refreshResetButton();
   if (!savedProgress.available && view.querySelector("#storage-note")) view.querySelector("#storage-note").textContent = "瀏覽器無法保存進度，本次仍可閱讀。";
   const nav = view.querySelector("#concept-nav");
   let feedback=view.querySelector('#chapter-feedback');
@@ -126,7 +182,7 @@ function renderConcept() {
   savedProgress.visit(concept.id);
   const D=window.BlanktimeData,C=window.BlanktimeLearningCore;
   if(spa)D.updateStudyMeta(currentCourseId,m=>({...m,visited:{...m.visited,[concept.id]:Date.now()}}));
-  const quizState = quizStates.get(concept.id) || { choice: null, submittedChoice: null, attempted: false, correct: false, feedback: "先選一個答案，再確認你的理解。", numericInput: "", numericFeedback: "" };
+  const quizState = quizStates.get(concept.id) || restoreQuizState(concept);
   quizStates.set(concept.id, quizState);
   if (window.MathJax?.typesetClear) window.MathJax.typesetClear([target]);
   target.replaceChildren();
@@ -184,7 +240,7 @@ function renderConcept() {
   });
   const feedback = element("p", quizState.feedback, "feedback"); feedback.setAttribute("role", "status");
   feedback.classList.toggle("correct", quizState.correct);
-  const submit = element("button", "提交答案", "action-button quiz-submit"); submit.type = "submit";
+  const submit = element("button", quizState.attempted ? "再次提交答案" : "提交答案", "action-button quiz-submit"); submit.type = "submit";
   const solution = element("div", undefined, "solution"); solution.hidden = quizState.submittedChoice === null;
   syncOptionMarks();
   solution.setAttribute("aria-live", "polite");
@@ -206,8 +262,10 @@ function renderConcept() {
     quizState.submittedChoice = Number(selected);
     quizState.attempted = true;
     quizState.correct = correct;
-    quizState.feedback = correct ? "答對了！下方已列出解析，確認理解後再繼續。" : `這次選擇不正確。提示：${concept.quiz.hint} 下方已列出完整解析。`;
-    if(spa&&!correct)quizState.feedback+=" 已收入錯題本，於模擬考連續答對 2 次即可移出。";
+    quizState.feedback = quizFeedback(concept, correct);
+    syncUnderstanding(continueButton, lockHint, concept.id, quizState);
+    saveQuizAttempt(concept.id, quizState);
+    refreshResetButton();
     feedback.textContent = quizState.feedback;
     feedback.classList.toggle("correct", correct);
     solution.hidden = false;
@@ -259,11 +317,16 @@ function renderConcept() {
     else location.assign(view.querySelector('.nav-home').href);
   },'secondary-button skip-next');
   const continueButton=button(isChapterEnd?'我已理解，完成本章 ✓':'我已理解，下一個觀念 →',()=>{
+    if (!canConfirmUnderstanding(concept.id, quizState)) return;
     savedProgress.complete(concept.id);if(spa){D.updateStudyMeta(currentCourseId,m=>C.recordConceptUnderstood(m,concept.id));window.BlanktimeLearningUI.touchRecentCourse(currentCourseId);}refreshProgress();
     if(!isChapterEnd||nextChapter)advance();
     else continueButton.textContent=lesson.concepts.every(c=>savedProgress.completed.includes(c.id))?'本章已完成 ✓':'本課已理解 ✓';
   },'action-button confirm-understood');
-  controls.append(previous,skip,continueButton);target.append(controls,sourcePanel);
+  const lockHint = element('p', understandingHint, 'source-note');
+  lockHint.id = 'confirm-understood-hint';
+  continueButton.setAttribute('aria-describedby', lockHint.id);
+  syncUnderstanding(continueButton, lockHint, concept.id, quizState);
+  controls.append(previous,skip,continueButton);target.append(lockHint,controls,sourcePanel);
   syncProgress();
   renderMath(target, token);
 }
@@ -287,7 +350,14 @@ view.querySelector("#menu-toggle").addEventListener("click", e => {
   e.currentTarget.setAttribute("aria-expanded", String(open)); view.querySelector("#sidebar").classList.toggle("is-open", open);
 });
 view.querySelector("#reset-progress")?.addEventListener("click", async () => {
-  if (await BlanktimeDialogs.ask("要重設這門課程的理解進度嗎？登入時會同步到其他裝置。")) { savedProgress.reset(); quizStates.clear(); renderConcept(); }
+  const key = quizCacheKey();
+  const owner = window.BlanktimeStore?.owner;
+  if (!await BlanktimeDialogs.ask('要重設這門課程的理解進度嗎？登入時會同步到其他裝置。')) return;
+  if (key !== quizCacheKey() || owner !== window.BlanktimeStore?.owner) return;
+  try { quizStore().removeItem(key); } catch {}
+  savedProgress.reset();
+  quizStates.clear();
+  renderConcept();
 });
 function open(pkg,conceptId){
   flushNote();flushNote=()=>{};syncNote=()=>{};
@@ -304,8 +374,16 @@ function open(pkg,conceptId){
   view.querySelector('#chapter-name').textContent=chapter.title;
   renderConcept();
 }
-let currentCourseId=null;
-function syncProgress(){if(lesson){syncNote();const star=target.querySelector("#concept-bookmark");if(star){const starred=!!window.BlanktimeData.studyMeta(currentCourseId).bookmarks?.[lesson.concepts[currentIndex].id]?.starred;star.textContent=starred?"★ 已收藏":"☆ 收藏重點";star.setAttribute("aria-pressed",String(starred));}refreshProgress();}}
+function syncProgress(){
+  if (!lesson) return;
+  syncNote();
+  const conceptId = lesson.concepts[currentIndex].id;
+  const star=target.querySelector('#concept-bookmark');
+  if(star){const starred=!!window.BlanktimeData.studyMeta(currentCourseId).bookmarks?.[conceptId]?.starred;star.textContent=starred?'★ 已收藏':'☆ 收藏重點';star.setAttribute('aria-pressed',String(starred));}
+  const confirm = target.querySelector('.confirm-understood');
+  if (confirm) syncUnderstanding(confirm, target.querySelector('#confirm-understood-hint'), conceptId, quizStates.get(conceptId));
+  refreshProgress();
+}
 if(!spa){
 (async () => {
   try {

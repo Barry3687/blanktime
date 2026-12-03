@@ -80,7 +80,7 @@
   function resetStudyProgress(id){
     const meta=studyMeta(id);delete meta.reviews;
     const key='blanktime:learning:progress:'+id;
-    store.batch([[key,null],[key+':last',null],[metaKey(id),Object.keys(meta).length?JSON.stringify(meta):null]],'study-reset');
+    store.batch([[key,null],[key+':last',null],['blanktime:quiz-state:'+id,null],[metaKey(id),Object.keys(meta).length?JSON.stringify(meta):null]],'study-reset');
   }
   function progress(id = activeId()) {
     return JSON.parse(store.getItem('blanktime:learning:progress:' + id) || '[]');
