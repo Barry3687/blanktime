@@ -54,6 +54,7 @@ stem 有來源時教授筆記／投影片 ＞ 歷屆考古題 ＞ 原文書；�
 
 - `concept.sourceSummary`、`takeaway`、`nextPreview` 為選填字串；goal 為清楚副標。無先備用空陣列，不補佔位話；未填 nextPreview 時網站可用同章下一觀念標題作預告。
 - `practice` 為選填 `{ "prompt":"短題", "referenceSteps":["步驟1"], "examShortcut":"精簡寫法" }`。referenceSteps 亦可為非空字串；此為精熟後開放式過渡，選填。
+- `quiz.diagram` 與 `practice.diagram` 皆選填，物件格式同正文圖解，`type` 可省略或填 `"diagram"`，`kind` 必填。電路、波形、幾何或空間題確實需要圖時，可附 `kind: "svg"` 的安全黑底白線圖解，遵循上方 40 KB 與安全白名單。圖、alt、caption 只放已知條件，不標出答案數值、解題結果或其他洩漏正解的資訊；文字已足夠時省略。也可用合規的 bode、vector 或 xy 圖表。
 - `quiz.solution`、`examShortcut`、`derivationPrompt` 為選填字串。前兩者作答後顯示，推導提示不洩漏正解。網站保留原有四選一選擇器、即時解析與手動理解控制，不因答對自動升級。
 - `table`：`{"type":"table","headers":["量","意義"],"rows":[["$I$","電流"]],"caption":"符號對照"}`。至少一欄一列，每列字串欄數一致，儲存格可空；caption 選填字串，手機在 table-scroll 內捲動。
 - `list`：`{"type":"list","ordered":false,"items":["方向：先找高電位","**列式**：再用歐姆定律"]}`。ordered 選填布林、items 至少一項非空字串；關鍵詞可突出顯示。
@@ -65,7 +66,7 @@ stem 有來源時教授筆記／投影片 ＞ 歷屆考古題 ＞ 原文書；�
 
 ## 兩階段分批交付與網站合併
 
-先產出整學期總目錄（courseId、chNN-slug、章名、觀念清單、已提供的考期或目標日期、已讀頁次或自學規劃依據與缺漏）與「批次 1 ～ 批次 k」規劃表（章號／觀念數／來源頁次）；請使用者核對後才精寫。**每批合計最多 8 課**；相鄰小章可同批（4＋4＝8），仍保留各章 chapterId。N > 8 的大章用 k=ceil(N/8) 均勻拆為獨立子章：12＝6/6、14＝7/7、36＝8/7/7/7/7，不留 8＋1。每段各自用獨立遞增 chNN（ch04-mos-1、ch05-mos-2），conceptId 用相應前綴，絕不共用 ch04。不擅自改動已匯入 ID；更新相同章沿用完整 chapterId 與穩定 conceptId。
+先產出整學期總目錄（courseId、chNN-slug、章名、觀念清單、已提供的考期或目標日期、已讀頁次或自學規劃依據與缺漏）與「批次 1 ～ 批次 k」規劃表（章號／觀念數／來源頁次）；請使用者核對後才精寫。**每批合計最多 10 課**。單章 N ≤ 10 時完整交付；相鄰小章合計 ≤ 10 可同批（4＋6＝10），各自保留 chapterId。N > 10 時取最少批數 `k = ceil(N / 10)`，令 `q = floor(N / k)`、`r = N % k`，前 r 段各 q＋1 課，其餘各 q 課。例：12→6/6、14→7/7、20→10/10、36→9/9/9/9、11→6/5。每段各自用獨立遞增 chNN（ch04-mos-1、ch05-mos-2），conceptId 用相應前綴，絕不共用 ch04。不擅自改動已匯入 ID；更新相同章沿用完整 chapterId 與穩定 conceptId。原地重寫超過 10 課的舊章時，先協商重寫範圍與 ID 保留方式。
 
 每批僅含本批完整章／子章的 lessons 與 study；不重傳舊章，也不可把同一 chapterId 的部分觀念分散到多批（原地更新會整章替換）。每份批次獨立驗證：tasks[].prerequisiteIds 僅能指本章存在的較早觀念，跨章／跨批依賴寫 concept.prerequisites 文字，即使小章同批也一致。
 

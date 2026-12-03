@@ -61,6 +61,11 @@ function validatePackage(data) {
       requireCondition(Number.isInteger(quiz.answer) && quiz.answer >= 0 && quiz.answer <= 3, "答案索引必須為 0 至 3");
       requireCondition(nonempty(quiz.hint) && Array.isArray(quiz.explanations)
         && quiz.explanations.length === 4 && quiz.explanations.every(nonempty), "缺少提示或選項解析");
+      for (const diagram of [quiz.diagram, concept.practice?.diagram]) {
+        if (diagram === undefined) continue;
+        requireCondition(window.BlanktimeDiagramValidation?.validateQuestionDiagram, "題目圖解驗證器尚未載入");
+        window.BlanktimeDiagramValidation.validateQuestionDiagram(diagram);
+      }
     }
   }
   requireCondition(Array.isArray(data.study) && data.study.length === chapters.size, "讀書規劃需涵蓋所有章節");

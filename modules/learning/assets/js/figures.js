@@ -222,12 +222,29 @@ window.LectureFigures = (() => {
     if(!svg.hasAttribute("stroke"))svg.setAttribute("stroke","#F4F4F6");if(!svg.hasAttribute("fill"))svg.setAttribute("fill","none");if(!svg.hasAttribute("stroke-width"))svg.setAttribute("stroke-width","1.8");svg.setAttribute("color","#F4F4F6");svg.setAttribute("role","img");svg.setAttribute("aria-labelledby",prefix+"-title "+prefix+"-desc");
     svg.prepend(node("title",{id:prefix+"-title"},spec.alt),node("desc",{id:prefix+"-desc"},spec.caption));return svg;
   }
-  return { coordinateDiagram, render(spec) {
+  function render(spec) {
     if (spec.kind === "svg") return safeSvg(spec);
     if (spec.kind === "bode") return bodeDiagram(spec);
     if (spec.kind === "vector") return vectorDiagram(spec);
     if (spec.kind === "xy") return xyDiagram(spec);
     throw Error("未支援的圖解格式");
-  } };
+  }
+  function figure(spec) {
+    const host = document.createElement("figure");
+    host.className = "lesson-figure";
+    if (spec.kind === "svg") host.classList.add("is-chalkboard-svg");
+    try {
+      host.append(render(spec));
+    } catch (error) {
+      const fallback = document.createElement("p");
+      fallback.textContent = spec.alt || "圖表待修正："+error.message;
+      host.append(fallback);
+    }
+    const caption = document.createElement("figcaption");
+    BlanktimeStudyTools.inline(caption, spec.caption || spec.alt || "依本觀念資料繪製");
+    host.append(caption);
+    return host;
+  }
+  return { coordinateDiagram, render, figure };
 })();
 

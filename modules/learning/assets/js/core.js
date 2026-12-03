@@ -32,6 +32,8 @@
       for (const key of ['sourceSummary','takeaway','nextPreview']) if(concept[key]!==undefined&&typeof concept[key]!=='string')throw Error('觀念文字格式錯誤');
       for (const key of ['solution','examShortcut','derivationPrompt']) if(q[key]!==undefined&&typeof q[key]!=='string')throw Error('測驗文字格式錯誤');
       if(concept.practice!==undefined){const p=concept.practice;if(!p||typeof p.prompt!=='string'||!p.prompt.trim()||!(typeof p.referenceSteps==='string'&&p.referenceSteps.trim()||Array.isArray(p.referenceSteps)&&p.referenceSteps.length&&p.referenceSteps.every(x=>typeof x==='string'&&x.trim()))||p.examShortcut!==undefined&&typeof p.examShortcut!=='string')throw Error('進階短題格式錯誤');}
+      validateQuestionDiagram(q.diagram);
+      validateQuestionDiagram(concept.practice?.diagram);
       for (const section of concept.sections) {
         if(section.origin!==undefined&&(typeof section.origin!=='string'||!section.origin.trim())||section.collapsible!==undefined&&typeof section.collapsible!=='boolean')throw Error('段落設定錯誤');
         if (typeof section.title !== "string" || !Array.isArray(section.blocks)) throw Error("教學區塊不完整");
@@ -53,13 +55,18 @@
     }
     return data;
   }
+  function diagramValidation() {
+    const validation = scope.BlanktimeDiagramValidation || (typeof module !== "undefined"
+      ? require("../../../../skills/blanktime-study-coach/scripts/diagram-validation.js")
+      : null);
+    if (!validation) throw Error("圖解驗證器尚未載入");
+    return validation;
+  }
+  function validateQuestionDiagram(diagram) {
+    if (diagram !== undefined) diagramValidation().validateQuestionDiagram(diagram);
+  }
   function validateDiagram(block) {
-    if(block.kind === "svg") { const safety=scope.BlanktimeSvgSafety||(typeof module!=="undefined"?require("../../../../skills/blanktime-study-coach/scripts/svg-safety.js"):null);if(!safety)throw Error("SVG 安全規則尚未載入");safety.validateBlock(block);return; }
-    if (block.kind === "bode" && Number.isFinite(block.cutoff) && block.cutoff > 0 && Number.isFinite(block.gain) && block.gain > 0 && ["Hz", "rad/s"].includes(block.unit)) return;
-    if (block.kind === "vector" && [block.vector, block.onto].every(v => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite)) && block.onto.some(x => x !== 0)) return;
-    if (block.kind === "xy" && typeof block.xLabel === "string" && block.xLabel.trim() && typeof block.yLabel === "string" && block.yLabel.trim() &&
-        Array.isArray(block.points) && block.points.length >= 2 && block.points.every((p, i) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite) && (i === 0 || p[0] > block.points[i - 1][0]))) return;
-    throw Error("圖表資料或座標單位不完整");
+    diagramValidation().validateDiagram(block);
   }
   function resumeConcept(chapters, completed, lastId) {
     const entries = chapters.flatMap(chapter => chapter.concepts.map(concept => ({ chapter, concept })));
@@ -127,7 +134,7 @@
       }
     };
   }
-  scope.LectureCore = { validateCatalog, validateLesson, checkNumeric, bode, projectVector, planeProjections, projectSpace, resumeConcept, storage };
+  scope.LectureCore = { validateCatalog, validateLesson, validateQuestionDiagram, checkNumeric, bode, projectVector, planeProjections, projectSpace, resumeConcept, storage };
   if (typeof module !== "undefined") module.exports = scope.LectureCore;
 })(typeof window === "undefined" ? globalThis : window);
 

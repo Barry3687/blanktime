@@ -21,14 +21,15 @@
       /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)?'固定 courseId：'+id+'；後續批次沿用，不擅自改課名與ID。':'請為這門課規劃穩定的英文小寫連字號 courseId；網站目標課程識別碼不是教材包ID，不直接照抄。',
       hasSource?'有參考教材：我會附講義／PDF／考古題／其他來源，請先實際逐頁核對，lesson.sources 的 pages／pdfPages 只填真實頁次；看不清或未讀範圍列 warnings，絕不捏造。':'無參考教材：從零規劃系統化自學課綱；lesson.sources 仍須非空且有唯一 id／title，例如 {"id":"plan","title":"自學課綱規劃（無外部 PDF）"}。省略 pages／pdfPages，不填假頁碼，也不假稱引用課本或考古題。',
       '目前已有 '+chapters.length+' 章。'+(chapters.length?'既有章節（不要重複新增已學內容）：\n'+chapters.map(l=>l.id+'｜'+l.title).join('\n'):'尚無已匯入章節。')];
-    if(action==='roadmap')lines.push('本輪只做階段一：'+(chapters.length?'擴充後續學習總目錄，保留既有章節與ID':'規劃完整學習總目錄')+'，列固定章號／章名／逐課觀念／來源或規劃依據；附每批≤8課的均勻批次規劃表。先別輸出JSON，請我核對後才進入階段二。');
-    else if(action==='next')lines.push(chapters.length?'階段二：請從 '+nextChapterPrefix(existingPkg)+' 起編新章節，只輸出本批供網站合併匯入，勿重吐舊章。':'階段二：從 ch01 起精寫第1批（≤8課），每章／子章完整交付；若未建立總目錄請明說，不猜整體剩餘量。');
-    else{const chapter=chapters.find(l=>l.id===rewriteChapterId);if(!chapter)throw Error('請選擇要深化／重寫的既有章節');lines.push('原地深化重寫：鎖定完整 chapterId '+chapter.id+'（'+chapter.title+'），沿用原完整 chapterId 與穩定 conceptId，不另換slug。現有觀念：'+chapter.concepts.map(c=>c.id+'｜'+c.title).join('；')+'。保留整章所有仍需的觀念，只輸出這一完整章供合併更新；若超過8課，先與我協商保留ID的處理方案，絕不部分覆蓋或偷改章號。');}
+    if(action==='roadmap')lines.push('本輪只做階段一：'+(chapters.length?'擴充後續學習總目錄，保留既有章節與ID':'規劃完整學習總目錄')+'，列固定章號／章名／逐課觀念／來源或規劃依據；附每批≤10課的均勻批次規劃表。先別輸出JSON，請我核對後才進入階段二。');
+    else if(action==='next')lines.push(chapters.length?'階段二：請從 '+nextChapterPrefix(existingPkg)+' 起編新章節，只輸出本批供網站合併匯入，勿重吐舊章。':'階段二：從 ch01 起精寫第1批（≤10課），每章／子章完整交付；若未建立總目錄請明說，不猜整體剩餘量。');
+    else{const chapter=chapters.find(l=>l.id===rewriteChapterId);if(!chapter)throw Error('請選擇要深化／重寫的既有章節');lines.push('原地深化重寫：鎖定完整 chapterId '+chapter.id+'（'+chapter.title+'），沿用原完整 chapterId 與穩定 conceptId，不另換slug。現有觀念：'+chapter.concepts.map(c=>c.id+'｜'+c.title).join('；')+'。保留整章所有仍需的觀念，只輸出這一完整章供合併更新；若超過10課，先與我協商保留ID的處理方案，絕不部分覆蓋或偷改章號。');}
     lines.push('本領域五步教學：'+style.steps+'。'+style.practice,
-      '兩階段與品質硬門檻：先總目錄＋批次規劃表，再按確認範圍精寫（明確選直接首批／原地重寫則照本輪範圍）。每批合計最多8課；相鄰小章合計≤8可同批但保留獨立chapterId。N>8以k=ceil(N/8)均勻拆分，如12→6/6、14→7/7、36→8/7/7/7/7；各子章用獨立遞增chNN防撞。不得把單課壓成口號、重複模板，takeaway／直覺／key分工；quiz.solution完整詳解不可複製examShortcut。',
+      '兩階段與品質硬門檻：先總目錄＋批次規劃表，再按確認範圍精寫（明確選直接首批／原地重寫則照本輪範圍）。每批合計最多10課；N≤10的單章完整交付，相鄰小章合計≤10可同批且保留獨立chapterId。N>10用k=ceil(N/10)取最少批數，q=floor(N/k)、r=N%k，前r批各q+1課、其餘各q課。如12→6/6、14→7/7、20→10/10、36→9/9/9/9、11→6/5；各子章用獨立遞增chNN防撞。不得把單課壓成口號、重複模板，takeaway／直覺／key分工；quiz.solution完整詳解不可複製examShortcut。',
       '使用 blanktime.study-package/v1。每批只含本批完整章的lessons／study；tasks用30／60分鐘，prerequisiteIds只填本章存在且較早的觀念，跨章先備寫concept.prerequisites文字；quiz有唯一正解的四選一與四項解析。已有教材在網站選「合併新增／原地更新章節」，不整份取代。',
       '省Token但不省教學：同對話回覆「繼續」接下一批；支援寫檔時直接寫UTF-8 minified batch-01.json等檔案，每批立即驗證並提供下載，不先印全文草稿再印JSON。全部完成後回覆「合併」，以程式合併已有檔案並驗證，勿由AI重寫整份。純聊天室則輸出單行JSON，網站逐批合併。',
       '每批僅挑最必要的1～3課畫圖（可0），其餘比較／步驟用table/list。SVG黑底#0D0E12、白線#F4F4F6、輔助#8C92A4，必填svg/alt/caption、正數viewBox、≤40960 bytes；僅svg-safety.js白名單靜態幾何與文字，禁止script／foreignObject／style／事件／外連，僅同圖defs marker可url(#id)。',
+      '自編四選一或無選項短題確實需要電路圖、波形、幾何或空間示意時，可選填 quiz.diagram／practice.diagram，使用同一安全黑底白線 SVG 規格（kind: "svg"，type 可省略或填 "diagram"）。圖、alt 與 caption 只能提供題目已知條件，不可標出答案數值、解法或洩漏正解；不需要圖就省略。',
       '每次交付僅4～6行簡短回報：本批觀念數、真實來源頁次或自學規劃依據、實際驗證結果、warnings、下載與「進度：已完成X/Y章（第b/k批），還剩N個章節（M批）；下一批…，回覆『繼續』」。無確切總目錄必寫「尚未建立整學期總目錄，無法計算剩餘章節數」，不得猜數字。最後一批明示剩0章，可回覆『合併』或網站逐批匯入。',
       '完整Skill：'+skillUrl+'\n格式與自編範例：'+exampleUrl);
     return lines.join('\n\n');

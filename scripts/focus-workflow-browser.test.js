@@ -33,7 +33,7 @@
   click(d.querySelector('.study-health-card[data-course-id="'+id+'"]'),'進入課程頁 →');
   assert(U.visibleCourseId()===id&&!$('learning-course-hub').hidden,'健康卡不能前往課程');
   go('focus');const pom=$('pomodoro-frame');
-  await until(()=>pom.contentWindow.BlanktimePomodoro,'番茄鐘未就緒');
+  await until(()=>pom.contentWindow.BlanktimePomodoro&&store.getItem(timerKey),'番茄鐘尚未完成初始化');
   const timer=pom.contentWindow,scenario=JSON.parse(store.getItem(timerKey));
   scenario.timer={id:'qa-tagged-focus',phase:'focus',status:'running',total:600000,remaining:600000,end:Date.now()+1000};scenario.prefs.muted=true;
   store.setItem(timerKey,JSON.stringify(scenario),'remote');go('today');

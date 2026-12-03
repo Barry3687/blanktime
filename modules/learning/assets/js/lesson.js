@@ -65,20 +65,17 @@ function renderBlock(block, host) {
   if(block.type==='table'){const wrap=element('div',undefined,'table-scroll lesson-table-wrap'),table=element('table'),head=element('thead'),row=element('tr');if(block.caption)table.append(rich('caption',block.caption));wrap.tabIndex=0;wrap.setAttribute('role','region');wrap.setAttribute('aria-label','教材對照表（可橫向捲動）');for(const text of block.headers){const cell=rich('th',text);cell.scope='col';row.append(cell);}head.append(row);const body=element('tbody');for(const values of block.rows){const line=element('tr');for(const value of values)line.append(rich('td',value));body.append(line);}table.append(head,body);wrap.append(table);host.append(wrap);}
   if(block.type==='box'){const variant=block.variant||'key',box=element('aside',undefined,'lesson-key-box lesson-box--'+variant);if(block.title)box.append(rich('h3',block.title));if(block.text)box.append(rich('p',block.text));if(block.formula)renderBlock({type:'formula',text:block.formula},box);if(block.items)renderBlock({type:'list',items:block.items},box);for(const line of block.lines||[])box.append(rich('p',line));host.append(box);}
   if (block.type === "formula") host.append(element("div", `\\[${block.text}\\]`, "formula"));
-  if (block.type === "image" || block.type === "diagram") {
+  if (block.type === "diagram") {
+    const figure = LectureFigures.figure(block);
+    if (block.kind !== "svg") figure.append(element("p", "小螢幕可在圖表內橫向捲動。", "fine-print"));
+    host.append(figure);
+  }
+  if (block.type === "image") {
     const figure = element("figure", undefined, "lesson-figure");
-    if (block.type === "diagram" && block.kind === "svg") figure.classList.add("is-chalkboard-svg");
-    if (block.type === "image") {
-      const image = element("img");
-      image.src = (spa?"modules/learning/":"../") + block.src; image.alt = block.alt;
-      image.addEventListener("error", () => { image.replaceWith(element("p", "圖片無法載入，請查看圖說或回報此教材問題。")); });
-      figure.append(image);
-    } else {
-      try { figure.append(LectureFigures.render(block)); }
-      catch (error) { figure.append(element("p", `圖表待修正：${error.message}`)); }
-    }
-    figure.append(rich("figcaption", block.caption || block.alt || "依本觀念資料繪製"));
-    if (block.type === "diagram" && block.kind !== "svg") figure.append(element("p", "小螢幕可在圖表內橫向捲動。", "fine-print"));
+    const image = element("img");
+    image.src = (spa?"modules/learning/":"../") + block.src; image.alt = block.alt;
+    image.addEventListener("error", () => { image.replaceWith(element("p", "圖片無法載入，請查看圖說或回報此教材問題。")); });
+    figure.append(image, rich("figcaption", block.caption || block.alt || "依本觀念資料繪製"));
     host.append(figure);
   }
 }
@@ -157,6 +154,7 @@ function renderConcept() {
   quiz.append(element("h2", "換你試試看"));
   const form = element("form");
   const fieldset = element("fieldset"); fieldset.append(rich("legend", concept.quiz.prompt));
+  if(concept.quiz.diagram)fieldset.append(LectureFigures.figure(concept.quiz.diagram));
   const optionRows=[];
   function syncOptionMarks(){
     for(const [i,{label,mark,radio}] of optionRows.entries()){
@@ -241,7 +239,7 @@ function renderConcept() {
     });
     target.append(numeric);
   }
-  if(concept.practice){const p=concept.practice,panel=element('section',undefined,'quiz-panel practice-panel');panel.append(element('h2','進階無選項短題'),rich('p',p.prompt));const draft=draftInput(concept,true),label=element('label','你的短題推導');label.htmlFor=draft.id;panel.append(label,draft);const answer=element('details');answer.append(element('summary','參考步驟與考場精簡寫法'));for(const step of Array.isArray(p.referenceSteps)?p.referenceSteps:[p.referenceSteps])answer.append(rich('p',step));if(p.examShortcut)answer.append(rich('p',p.examShortcut));answer.addEventListener('toggle',()=>{if(answer.open)renderMath(answer);});panel.append(answer);copyActions(concept,draft,panel,true);target.append(panel);}
+  if(concept.practice){const p=concept.practice,panel=element('section',undefined,'quiz-panel practice-panel');panel.append(element('h2','進階無選項短題'),rich('p',p.prompt));if(p.diagram)panel.append(LectureFigures.figure(p.diagram));const draft=draftInput(concept,true),label=element('label','你的短題推導');label.htmlFor=draft.id;panel.append(label,draft);const answer=element('details');answer.append(element('summary','參考步驟與考場精簡寫法'));for(const step of Array.isArray(p.referenceSteps)?p.referenceSteps:[p.referenceSteps])answer.append(rich('p',step));if(p.examShortcut)answer.append(rich('p',p.examShortcut));answer.addEventListener('toggle',()=>{if(answer.open)renderMath(answer);});panel.append(answer);copyActions(concept,draft,panel,true);target.append(panel);}
   const nextTitle=concept.nextPreview||lesson.concepts[currentIndex+1]?.title;
   if(nextTitle){const preview=element('aside',undefined,'next-preview');preview.append(element('h3','下一課預告'),rich('p',nextTitle));target.append(preview);}
   if(spa)target.append(personalNote(concept));

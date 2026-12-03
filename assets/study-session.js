@@ -77,6 +77,7 @@
     };
     const nav=questions.map((_,i)=>jumpButton(i));jump.append(...nav.map(x=>x.b));
     const fieldset=node('fieldset');fieldset.append(rich('legend',quiz.prompt));
+    if(quiz.diagram)fieldset.append(LectureFigures.figure(quiz.diagram));
     for(const [i,original] of q.optionOrder.entries()){
       const input=node('input');input.type='radio';input.name='mock-answer';input.value=String(i);input.checked=choices[index]===i;
       input.onchange=()=>{choices[index]=i;nav[index].sync();};
@@ -121,7 +122,9 @@
       const heading=rich('h3','第 '+(i+1)+' 題 · '+q.concept.title);
       const badge=node('span',correct[i]?'✓':'✕');badge.className='quiz-result-badge '+(correct[i]?'is-correct':'is-wrong');
       badge.setAttribute('role','img');badge.setAttribute('aria-label',correct[i]?'答對':'答錯或未作答');heading.prepend(badge);
-      card.append(heading,rich('p',quiz.prompt),node('p','你的答案 '+labelOption(choices[i]??-1)+' · 正確答案 '+labelOption(q.optionOrder.indexOf(quiz.answer))));
+      card.append(heading,rich('p',quiz.prompt));
+      if(quiz.diagram)card.append(LectureFigures.figure(quiz.diagram));
+      card.append(node('p','你的答案 '+labelOption(choices[i]??-1)+' · 正確答案 '+labelOption(q.optionOrder.indexOf(quiz.answer))));
       q.optionOrder.forEach((original,j)=>{
         const right=original===quiz.answer,wrong=!right&&choices[i]===j;
         const row=node('div'),mark=node('span',right?'✓':wrong?'✕':'');
