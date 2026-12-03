@@ -6,6 +6,22 @@ const state={deadlines:{[pkg.courseId]:{at:'2026-12-02T10:00:00+08:00'}},courses
 const row=C.summary(pkg,['ch01-c01','unknown','ch01-c01'],{'ch01-ratio':'B'},state,Date.parse('2026-12-01T10:00:00+08:00'));
 assert.equal(row.done,1);assert.equal(row.total,1);assert.equal(row.classes.length,1);assert.equal(row.classes[0].professor,'測試教授');assert.equal(row.chapters[0].mastery,'B');assert.equal(row.countdown,'剩餘 1 天');assert.equal(C.summary(pkg,[],{},{}).at,null);
 const multi=structuredClone(pkg);multi.lessons[0].concepts.push({...multi.lessons[0].concepts[0],id:'ch01-c02'});assert.equal(C.next(multi,['ch01-c01'],'ch01-c01').conceptId,'ch01-c02');assert.equal(C.next(multi,[],'ch01-c02').conceptId,'ch01-c02');assert.equal(C.next(multi,['ch01-c01','ch01-c02']).conceptId,'ch01-c01');
+const lessons=Array.from({length:7},(_,index)=>{
+  const prefix='ch'+String(index+1).padStart(2,'0');
+  return {id:prefix+'-test',concepts:Array.from({length:index===0?7:2},(_,i)=>({id:prefix+'-c'+String(i+1).padStart(2,'0')}))};
+});
+const allIds=lessons.flatMap(chapter=>chapter.concepts.map(concept=>concept.id));
+const targets=[
+  [['ch01-c06'],'ch01-c06','ch01-c07','ch01-test'],
+  [['ch06-c02'],'ch06-c02','ch07-c01','ch07-test'],
+  [['ch01-c02'],'ch01-c03','ch01-c03','ch01-test'],
+  [['ch07-c02'],'ch07-c02','ch01-c01','ch01-test'],
+  [allIds,'ch06-c02','ch06-c02','ch06-test'],
+  [['ch01-c01'],'removed-id','ch01-c02','ch01-test']
+];
+for(const [completed,last,conceptId,chapterId] of targets)
+  assert.deepEqual(C.next({lessons},completed,last),{chapterId,conceptId});
+assert.equal(C.next({lessons:[]}),null);
 assert.deepEqual(C.position(385,830,220,240,390,844),{left:162,top:596});assert.equal(C.moved({x:0,y:0},{x:6,y:8}),false);assert.equal(C.moved({x:0,y:0},{x:11,y:0}),true);
 const html=read('index.html');assert.ok(!/learning-frame|bt-learning-toolbar|class="bt-import"|id="course-select"|resume-learning/.test(html));assert.match(html,/iframe id="pomodoro-frame"/);assert.match(html,/id="learning-overview"/);assert.match(html,/id="learning-reader"[^>]*hidden/);assert.match(html,/id="library-status"[^>]*role="status"[^>]*hidden/);
 for(const file of ['assets/data.js','assets/library.js','assets/cloud-app.js','assets/settings.js','assets/learning-ui.js'])assert.ok(!read(file).includes('learning-frame'),file+' still reloads removed learning iframe');

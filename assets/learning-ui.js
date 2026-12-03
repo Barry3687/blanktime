@@ -51,7 +51,8 @@
       for(const cls of row.classes)card.append(node('p',[window.BlanktimePlannerCore.normalizeCourseCode(cls.code),cls.professor,cls.room,cls.start?'週'+['日','一','二','三','四','五','六'][cls.weekday]+' '+cls.start+'–'+cls.end:''].filter(Boolean).join(' · ')||'已綁定固定課表'));card.append(node('span','查看課程 →'));host.append(card);
     }
   }
-  function openCourse(id){try{const pkg=D.library().courses[id];if(!pkg){openHub(id);return;}const target=C.next(pkg,D.progress(id),S.getItem('blanktime:learning:progress:'+id+':last'));if(!target)throw Error('這門課尚未提供觀念');D.openConcept(id,target.conceptId);}catch(e){toast(e.message);}}
+  const lastRead=id=>S.getItem('blanktime:learning:progress:'+id+':last');
+  function openCourse(id){try{const pkg=D.library().courses[id];if(!pkg){openHub(id);return;}const target=C.next(pkg,D.progress(id),lastRead(id));if(!target)throw Error('這門課尚未提供觀念');D.openConcept(id,target.conceptId,{exact:true});}catch(e){toast(e.message);}}
   function openHub(id){
     const row=catalog().find(r=>r.courseId===id);if(!row){toast('課程已刪除或尚未同步');return;}if(hubId!==id)resetConceptSearch();if(row.material)D.select(id);hubId=id;view='hub';hubSignature=null;reader?.invalidate();hubPreview=null;
     $('learning-reader').hidden=true;$('learning-overview').hidden=true;$('learning-course-hub').hidden=false;
@@ -73,14 +74,14 @@
   $('hub-concept-search').oninput=()=>renderConceptSearch();
   function renderHub(){
     const entry=catalog().find(r=>r.courseId===hubId);if(!entry){home();return;}const pkg=entry.material;const P=window.BlanktimePlannerCore,planner=window.BlanktimePlanner;if(!planner)return;
-    const state=planner.read(),done=D.progress(hubId),mastery=JSON.parse(S.getItem('blanktime:mastery:'+hubId)||'{}'),row=C.catalogSummary(entry,done,mastery,state),head=$('learning-hub-header');renderConceptSearch(pkg,done);const meta=D.studyMeta(hubId);const signature=JSON.stringify([S.owner,hubId,entry,done,mastery,state,meta]);if(hubSignature===signature)return;hubSignature=signature;head.replaceChildren();
+    const state=planner.read(),done=D.progress(hubId),mastery=JSON.parse(S.getItem('blanktime:mastery:'+hubId)||'{}'),row=C.catalogSummary(entry,done,mastery,state),head=$('learning-hub-header');renderConceptSearch(pkg,done);const meta=D.studyMeta(hubId),last=lastRead(hubId);const signature=JSON.stringify([S.owner,hubId,entry,done,last,mastery,state,meta]);if(hubSignature===signature)return;hubSignature=signature;head.replaceChildren();
     const info=node('div','');info.className='hub-header-info';const title=node('h1',row.title);title.dataset.courseId=hubId;info.append(title);
     if(pkg&&pkg.title!==row.title)info.append(node('p','教材：'+pkg.title));
     const parts=[...new Set(row.classes.map(cls=>[P.normalizeCourseCode(cls.code),cls.professor].filter(Boolean).join(' · ')).filter(Boolean))],times=[...new Set(row.classes.filter(c=>c.start).map(c=>'週'+['日','一','二','三','四','五','六'][c.weekday]+' '+c.start+'–'+c.end+(c.room?' '+c.room:'')))];
     if(parts.length||times.length)info.append(node('p',[parts.join('／'),times.join('、')].filter(Boolean).join(' · ')));
     info.append(node('p',pkg?'已理解 '+row.done+' / '+row.total+' 觀念':'尚未放入教材・可先安排考試與作業'));
     const bar=document.createElement('progress');bar.max=row.total||1;bar.value=row.done;bar.setAttribute('aria-label',row.title+'理解進度');if(pkg)info.append(bar);
-    const actions=node('div','');actions.className='hub-header-actions dialog-actions';const read=button(pkg?(done.length?'接續':'開始')+'閱讀教材 →':'＋ 放入這門課的教材',()=>pkg?openCourse(hubId):importMaterial(hubId));read.className='bt-primary';
+    const actions=node('div','');actions.className='hub-header-actions dialog-actions';const read=button(pkg?(done.length||last?'接續':'開始')+'閱讀教材 →':'＋ 放入這門課的教材',()=>pkg?openCourse(hubId):importMaterial(hubId));read.className='bt-primary';
     const more=button('⋯',()=>{const r=more.getBoundingClientRect();menu.show(hubId,r.left,r.bottom,more);});more.classList.add('learning-more-btn');more.setAttribute('aria-label','編輯課程：'+row.title);actions.append(read);
     if(pkg){
       const wrong=Object.values(meta.mistakes||{}).filter(x=>x.active).length;

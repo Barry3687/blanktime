@@ -70,10 +70,14 @@
   }
   function resumeConcept(chapters, completed, lastId) {
     const entries = chapters.flatMap(chapter => chapter.concepts.map(concept => ({ chapter, concept })));
-    const last = entries.find(entry => entry.concept.id === lastId);
-    if (last && !completed.includes(lastId)) return last;
-    return entries.find(entry => entry.chapter === last?.chapter && !completed.includes(entry.concept.id)) ||
-      entries.find(entry => !completed.includes(entry.concept.id)) || last || entries[0] || null;
+    const done = new Set(completed), pending = entry => !done.has(entry.concept.id);
+    const lastIdx = entries.findIndex(entry => entry.concept.id === lastId);
+    if (lastIdx >= 0) {
+      const last = entries[lastIdx];
+      if (pending(last)) return last;
+      return entries.slice(lastIdx + 1).find(pending) || entries.find(pending) || last;
+    }
+    return entries.find(pending) || entries[0] || null;
   }
   function checkNumeric(raw, answer, tolerance) {
     const text = String(raw).trim();

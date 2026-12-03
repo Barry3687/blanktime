@@ -38,6 +38,22 @@ assert.equal(progress.lastId, "ch99-c02");
 assert.equal(core.resumeConcept([chapter], progress.completed, progress.lastId).concept.id, "ch99-c02");
 assert.equal(core.resumeConcept([chapter], [], "removed-id").concept.id, "ch99-c01");
 assert.equal(core.resumeConcept([], [], "removed-id"), null);
+const resumeChapters=Array.from({length:7},(_,index)=>{
+  const prefix='ch'+String(index+1).padStart(2,'0');
+  return {id:prefix+'-test',concepts:Array.from({length:index===0?7:2},(_,i)=>({id:prefix+'-c'+String(i+1).padStart(2,'0')}))};
+});
+const chapterIds=resumeChapters.flatMap(chapter=>chapter.concepts.map(concept=>concept.id));
+for(const [completed,last,target,chapterId] of [
+  [['ch01-c06'],'ch01-c06','ch01-c07','ch01-test'],
+  [['ch06-c02'],'ch06-c02','ch07-c01','ch07-test'],
+  [['ch01-c02'],'ch01-c03','ch01-c03','ch01-test'],
+  [['ch07-c02'],'ch07-c02','ch01-c01','ch01-test'],
+  [chapterIds,'ch06-c02','ch06-c02','ch06-test']
+]){
+  const next=core.resumeConcept(resumeChapters,completed,last);
+  assert.equal(next.concept.id,target);
+  assert.equal(next.chapter.id,chapterId);
+}
 progress.reset(); assert.deepEqual(core.storage(mock).completed, []);
 assert.equal(core.storage(mock).lastId, null);
 progress.complete('old-before-remote-reset');

@@ -104,7 +104,14 @@
   }
   function next(pkg,completed=[],last=''){
     const all=pkg.lessons.flatMap(l=>l.concepts.map(c=>({chapterId:l.id,conceptId:c.id})));
-    return all.find(x=>x.conceptId===last&&!completed.includes(x.conceptId))||all.find(x=>!completed.includes(x.conceptId))||all[0]||null;
+    const done=new Set(completed),pending=x=>!done.has(x.conceptId);
+    const lastIdx=all.findIndex(x=>x.conceptId===last);
+    if(lastIdx>=0){
+      const previous=all[lastIdx];
+      if(pending(previous))return previous;
+      return all.slice(lastIdx+1).find(pending)||all.find(pending)||previous;
+    }
+    return all.find(pending)||all[0]||null;
   }
   function position(x,y,width,height,vw,vh){return {left:Math.max(8,Math.min(x,vw-width-8)),top:Math.max(8,Math.min(y,vh-height-8))};}
   function moved(start,point){return Math.hypot(point.x-start.x,point.y-start.y)>10;}
