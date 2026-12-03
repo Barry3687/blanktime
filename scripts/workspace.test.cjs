@@ -48,7 +48,9 @@ const incoming=JSON.parse(JSON.stringify({format:'blanktime.schedule/v1',courses
 const imported=P.blank();imported.courses=incoming.courses;P.validate(imported);assert.equal(imported.courses.length,2);assert.equal(P.timetable(imported.courses)[0].height,60);assert.equal(P.timetable(imported.courses)[1].top,300);
 assert.equal(P.courseSummary(imported.courses[0]),'CS3012｜程式設計｜林教授｜理院203｜週一 09:00–10:00');
 const withCode={...backup,schedule:imported};B.validate(withCode);assert.equal(B.merge(backup,withCode).schedule.courses.find(c=>c.id==='slot-a').code,'CS3012');
-const importScript=fs.readFileSync(path.join(__dirname,'../assets/planner.js'),'utf8');assert.match(importScript,/core\.courseSummary\(c\)/);assert.match(importScript,/"code":"課號（沒有可留空）"/);assert.match(importScript,/code:core\.normalizeCourseCode\(v\.code\.value\)/);
+const importScript=fs.readFileSync(path.join(__dirname,'../assets/planner.js'),'utf8');assert.match(importScript,/core\.courseSummary\(row\)/);assert.match(importScript,/code:core\.normalizeCourseCode\(v\.code\.value\)/);
+const schedulePrompt=require('../assets/schedule-import-core.js').buildSchedulePrompt();
+assert(schedulePrompt.includes('"code":""')&&schedulePrompt.includes('"professor":""')&&schedulePrompt.includes('"room":""'));
 console.log('PASS: optional 80-character course code, legacy fallback, same-code multiple slots, makeup metadata, five-field import summaries, 60px/hour geometry and v2 backup preservation.');
 
 // Optional linked event metadata survives both merge and v2 restore; old events remain valid.

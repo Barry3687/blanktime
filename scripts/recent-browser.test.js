@@ -27,7 +27,7 @@ const resume=()=>{
  btn.click();
 };
 U.openConcept(resumeId,'ch01-c01');
-assert(understood().disabled&&understood().title.includes('請先提交')&&!skip().disabled&&skip().textContent==='下一課 →','未作答時應鎖定理解確認並保留跳過');
+assert(understood().disabled&&understood().title.includes('請先答對')&&!skip().disabled&&skip().textContent==='下一課 →','未作答時應鎖定理解確認並保留跳過');
 article.querySelector('input[value="0"]').click();
 U.refresh();
 assert(understood().disabled&&!S.getItem(quizKey),'選擇未提交時誤解鎖或寫入紀錄');
@@ -47,8 +47,17 @@ assert(S.getItem(lastKey)==='ch02-c01'&&!D.progress(resumeId).includes('ch01-c02
 U.openConcept(resumeId,'ch01-c02');
 article.querySelector('.quiz-panel input[value="0"]').click();
 article.querySelector('.quiz-panel form').requestSubmit();
-assert(!understood().disabled&&!understood().title&&!D.progress(resumeId).includes('ch01-c02'),'答錯應解鎖理解確認且不自動標記');
-assert(JSON.stringify(JSON.parse(S.getItem(quizKey))['ch01-c02'])===JSON.stringify({choice:0,submittedChoice:0,attempted:true,correct:false}),'驗證題提交快照有誤');
+assert(understood().disabled&&article.querySelector('.option.is-wrong input').checked&&article.querySelector('.option.is-correct .option-mark').textContent==='✓'&&!article.querySelector('.quiz-panel .solution').hidden&&!D.progress(resumeId).includes('ch01-c02'),'答錯應顯示解析與勾叉，理解確認保持鎖定');
+assert(JSON.parse(S.getItem(quizKey))['ch01-c02'].passed===false,'答錯不得取得通過紀錄');
+resume();
+assert(understood().disabled&&article.querySelector('.option.is-wrong input').checked,'答錯後重新開啟仍需答對才解鎖');
+article.querySelector('.quiz-panel input[value="1"]').click();
+article.querySelector('.quiz-panel form').requestSubmit();
+assert(!understood().disabled&&!understood().title,'答對未即時解鎖');
+article.querySelector('.quiz-panel input[value="0"]').click();
+assert(!understood().disabled,'答對後重新選擇不得重鎖');
+article.querySelector('.quiz-panel form').requestSubmit();
+assert(!understood().disabled&&JSON.stringify(JSON.parse(S.getItem(quizKey))['ch01-c02'])===JSON.stringify({choice:0,submittedChoice:0,attempted:true,passed:true,correct:false}),'新一次答錯不應清除曾經答對的紀錄');
 // Returning to the hub invalidates the reader and clears its in-memory attempts.
 resume();
 assert(!understood().disabled&&article.querySelector('.option.is-wrong input').checked&&article.querySelector('.option.is-correct .option-mark').textContent==='✓'&&!article.querySelector('.quiz-panel .solution').hidden,'重開觀念未從本機恢復答案、解析或確認狀態');
@@ -57,7 +66,7 @@ standalone.title='獨立閱讀頁重新載入驗收';
 standalone.style.cssText='position:absolute;width:390px;height:720px;left:-10000px';
 try {
   const loaded=new Promise(resolve=>standalone.addEventListener('load',resolve,{once:true}));
-  standalone.src='../modules/learning/chapters/lesson.html?chapter='+encodeURIComponent(firstChapter.id)+'&v=quiz-gate1#ch01-c02';
+  standalone.src='../modules/learning/chapters/lesson.html?chapter='+encodeURIComponent(firstChapter.id)+'&v=schedule-wizard1#ch01-c02';
   document.body.append(standalone);
   await loaded;
   const doc=standalone.contentDocument;
@@ -95,5 +104,5 @@ U.openHub(b);const recentButton=d.querySelector('#hub-recent [data-course-id="'+
 for(const theme of w.BlanktimeThemes.themes){w.BlanktimeThemes.apply(d,theme.id);for(const width of [1200,390]){frame.style.width=width+'px';await wait();U.home();d.getElementById('overview-recent').classList.add('is-open');const button=d.querySelector('#overview-recent button'),style=w.getComputedStyle(button);assert(style.backgroundColor!=='rgba(0, 0, 0, 0)'&&style.borderStyle==='solid'&&parseFloat(style.borderWidth)>=1,'按鈕缺少底色或邊框');assert(parseFloat(style.minHeight)>=44,'觸控區不足');button.focus();assert(w.getComputedStyle(button).outlineStyle==='solid','鍵盤焦點不清楚');assert(d.documentElement.scrollWidth<=w.innerWidth,theme.id+' '+width+'px 總覽溢出');U.openHub(b);d.getElementById('hub-recent').classList.add('is-open');assert(d.documentElement.scrollWidth<=w.innerWidth,theme.id+' '+width+'px Hub 溢出');const current=d.querySelector('#hub-recent [aria-current=true]');assert(current.dataset.courseId===b,'目前課程標示錯誤');U.openConcept(b,'ch01-c01');d.getElementById('sidebar').classList.add('is-open');assert(d.documentElement.scrollWidth<=w.innerWidth,theme.id+' '+width+'px 閱讀頁溢出');}}
 success=true;
 }catch(e){result.textContent='FAIL：'+e.message;console.error(e);}finally{U.home();S.batch(saved);w.BlanktimeThemes.apply(d,theme);w.dispatchEvent(new w.Event('blanktime:library-refresh'));}
-if(success){result.textContent='PASS：正常入口純瀏覽不置頂／外層兩側欄目前課程標示／閱讀頁已移除最近課程／答對答錯與有效數值提交才置頂／我已理解置頂／跳過、續讀與跨章導覽／總覽排序一致／右鍵及480ms長按／7主題×桌面及390px按鈕底色邊框與長課名零溢出；測試資料已還原。';document.title='PASS · 最近課程';}
+if(success){result.textContent='PASS：正常入口純瀏覽不置頂／外層兩側欄目前課程標示／閱讀頁已移除最近課程／答對答錯與有效數值提交才置頂／我已理解置頂／答對解鎖、重載保留、跳過與跨章續讀／總覽排序一致／右鍵及480ms長按／7主題×桌面及390px按鈕底色邊框與長課名零溢出；測試資料已還原。';document.title='PASS · 最近課程';}
 })();

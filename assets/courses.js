@@ -22,7 +22,7 @@
     if(!c.exceptions.length)history.append(el('p','尚無停課或調課紀錄。','bt-muted'));
   }
   function open(id,date,makeupId){const c=app.read().courses.find(c=>c.id===id);if(!c)return;context={id,date:date||initialDate(c),locked:!!date,makeupId};$('course-detail-status').textContent='';$('course-detail-move-form').hidden=true;$('course-detail-move').setAttribute('aria-expanded','false');renderDetail();$('course-detail-dialog').showModal();}
-  function openEvent(e){if(e.source==='course')open(e.id.slice(0,e.id.lastIndexOf('@')),e.date);else if(e.rescheduledFrom)open(e.rescheduledFrom.courseId,e.date,e.id);else app.editEvent(e);}
+  function openEvent(e){if(e.source==='course')open(e.id.slice(0,e.id.lastIndexOf('@')),e.date);else if(e.rescheduledFrom&&app.read().courses.some(c=>c.id===e.rescheduledFrom.courseId))open(e.rescheduledFrom.courseId,e.date,e.id);else app.editEvent(e);}
   $('course-detail-close').onclick=()=>$('course-detail-dialog').close();
   $('course-detail-date').onchange=e=>{context.date=e.target.value;};
   $('course-detail-link').onchange=e=>{const value=e.target.value;if(app.mutate(next=>{const c=next.courses.find(c=>c.id===context.id);if(!c)throw Error('課程已移除');c.linkedCourseId=value;c.updatedAt=Date.now();}))renderDetail();};

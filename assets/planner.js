@@ -4,7 +4,7 @@
   const labels={task:'待辦',assignment:'作業',report:'報告',exam:'考試',meeting:'重要事項',study:'讀書',class:'固定課表',rest:'休息',flex:'彈性時間',holiday:'節日／假日'};
   const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
   const button=(text,fn)=>{const b=el('button',text);b.type='button';b.onclick=fn;return b;};
-  let state,selected=core.dateKey(new Date()),month=selected.slice(0,7),preview=null,imported=null,importBase=null,daily=core.dateKey(new Date()),detailFull=false,weekCursor=selected;
+  let state,selected=core.dateKey(new Date()),month=selected.slice(0,7),preview=null,daily=core.dateKey(new Date()),detailFull=false,weekCursor=selected;
   function load(){try{state=core.validate(JSON.parse(store.getItem(KEY)||'null')||core.blank());}catch(e){state=core.blank();$('planner-status').textContent='原行程資料無法讀取，請先備份再修正：'+e.message;}}
   function clearPreview(){preview=null;$('plan-confirm').hidden=true;$('plan-cancel').hidden=true;$('plan-preview').replaceChildren();$('plan-preview').hidden=true;}
   $('plan-cancel').onclick=clearPreview;
@@ -96,12 +96,163 @@
   $('new-event').onclick=()=>openEvent();$('today-new-event').onclick=()=>{const old=selected;selected=daily;openEvent();selected=old;};$('new-course').onclick=()=>openCourse();
   for(const name of ['event','course'])$(name+'-close').onclick=()=>$(name+'-dialog').close();
   $('month-prev').onclick=()=>{const d=core.day(month+'-01');d.setMonth(d.getMonth()-1);month=core.dateKey(d).slice(0,7);render();};$('month-next').onclick=()=>{const d=core.day(month+'-01');d.setMonth(d.getMonth()+1);month=core.dateKey(d).slice(0,7);render();};$('month-today').onclick=()=>{selected=core.dateKey(new Date());month=selected.slice(0,7);render();};
-  $('planner-import').onclick=()=>{$('planner-import-dialog').showModal();};$('planner-import-close').onclick=()=>$('planner-import-dialog').close();
-  $('planner-import-check').onclick=()=>{imported=null;$('planner-import-confirm').hidden=true;try{const raw=JSON.parse($('planner-import-text').value);if(raw.format!=='blanktime.schedule/v1'||!Array.isArray(raw.courses)||!Array.isArray(raw.events))throw Error('格式需為 blanktime.schedule/v1，含 courses、events 陣列');const next=JSON.parse(JSON.stringify(state));const ids=new Set([...next.events,...next.courses].map(x=>x.id));for(const c of raw.courses){const row={...c,id:c.id||crypto.randomUUID(),code:core.normalizeCourseCode(c.code===undefined?'':c.code),exceptions:c.exceptions||[],skipHolidays:c.skipHolidays??true,updatedAt:Date.now()};if(ids.has(row.id))throw Error('有重複的行程 ID，請核對後再匯入');ids.add(row.id);next.courses.push(row);}for(const key of ['academicMarks','calendarPrefs'])if(raw[key]!==undefined)next[key]={...raw[key],updatedAt:Date.now()};for(const item of raw.events){const row={...item,id:item.id||crypto.randomUUID(),source:'user',importance:item.importance??core.DEFAULT_IMPORTANCE[item.type]??0,includeMatrix:item.type!=='holiday'&&(item.includeMatrix??true),completed:false,updatedAt:Date.now()};if(ids.has(row.id))throw Error('有重複的事項 ID');if(row.rescheduledFrom){const c=next.courses.find(c=>c.id===row.rescheduledFrom.courseId);if(!c)throw Error('補課找不到對應固定課程');const date=row.rescheduledFrom.date;core.day(date);if(date<c.from||date>c.to||core.day(date).getDay()!==c.weekday)throw Error('補課的原上課日期不符合課表');if(!c.exceptions.includes(date))c.exceptions.push(date);}ids.add(row.id);next.events.push(row);}core.validate(next);imported=next;importBase=JSON.stringify(state);const previewHost=$('planner-import-preview');previewHost.replaceChildren(el('p',`可加入 ${raw.courses.length} 個固定上課時段、${raw.events.length} 個事項。請核對課號、課名、教授、地點與時間後確認。`));const list=el('ul',undefined,'planner-import-courses');for(const c of next.courses.slice(state.courses.length))list.append(el('li',core.courseSummary(c)));previewHost.append(list);const eventList=el('ul',undefined,'planner-import-events');for(const row of next.events.slice(state.events.length))eventList.append(el('li',row.date+'｜'+(row.start?row.start+'–'+row.end:'全天／僅截止')+'｜'+row.title+'｜'+(labels[row.type]||row.type)));previewHost.append(eventList);$('planner-import-confirm').hidden=false;}catch(e){$('planner-import-preview').textContent='尚未匯入：'+e.message;}};
-  $('planner-import-text').oninput=()=>{imported=null;$('planner-import-confirm').hidden=true;};
-  $('planner-import-confirm').onclick=()=>{if(!imported)return;try{if(importBase!==JSON.stringify(state))throw Error('行程已改變，請重新檢查匯入');save(imported);$('planner-import-dialog').close();}catch(e){$('planner-import-preview').textContent=e.message;}};
-  $('planner-ncu-prompt').onclick=async()=>{const message='請使用 $blanktime-ncu-schedule 整理我提供的選課截圖，忽略姓名與學號，不要存入檔案。學校與學年度學期不明先詢問；主動查該校官方校曆的實際上課起訖，區分行政學期、期末考與彈性週並附來源，僅缺漏或有歧義時再問。課號以我的選課截圖為準，禁止被網站不同課號覆蓋。中央大學到 https://ncucf.zetaraku.dev/ 依流水號、課號＋班別及教師查詢，必須點課程名稱進詳細頁，等待載入並逐節核對時間與教室；若詳細頁不同課號或學期則重查，不混用。班別為星號時輸出純課號（CO2013、TC5006），不可附加-*；實際分班才使用課號-班別。查得確切寒暑假起訖可加入academicMarks（winterStart、winterEnd、summerStart、summerEnd），無把握不猜。依 Skill 的中大整點規則合併連續同教室節次、拆分多時段，其他學校查其實際時刻。核對停課調課公告，輸出驗證通過的 blanktime.schedule/v1 JSON 與來源摘要。Skill：'+new URL('skills/blanktime-ncu-schedule/SKILL.md',location.href).href;try{await navigator.clipboard.writeText(message);$('planner-import-preview').textContent='已複製中大課表查詢指令。';}catch{$('planner-import-preview').textContent=message;}};
-  $('planner-prompt').onclick=async()=>{const message='請把我附上的課表截圖整理成 JSON，勿猜測看不清楚的內容，先問我確認。格式：{"format":"blanktime.schedule/v1","courses":[{"id":"course-example","code":"課號（沒有可留空）","title":"課名","professor":"教授姓名（看不清楚留空）","room":"教室","linkedCourseId":"","weekday":1,"start":"09:00","end":"12:00","from":"YYYY-MM-DD","to":"YYYY-MM-DD","exceptions":[],"skipHolidays":true}],"events":[]}。weekday 0=星期日、1=星期一，以此類推；起訖時間為 5 分鐘倍數。先詢問學期開始及結束日期，停課不補課日期放 exceptions；若有調課，也把原日期放 exceptions，events 加入 {"id":"makeup-example","title":"課名（調課）","type":"class","date":"YYYY-MM-DD","start":"09:00","end":"12:00","includeMatrix":false,"includeCalendar":false,"rescheduledFrom":{"courseId":"course-example","date":"原上課日期"}}。同一課號可有不同星期／起訖時間，每個時段使用不同 id，不要以 code 去重。先詢問課號、教授、教室、停課與補課日期，無法確認不要猜測。linkedCourseId 只填網站中已匯入教材的 ID，沒有可留空。只輸出核對後的 JSON。';try{await navigator.clipboard.writeText(message);$('planner-import-preview').textContent='已複製，貼到 ChatGPT／Gemini 並附上課表圖片。';}catch{$('planner-import-preview').textContent=message;}};
+  const scheduleImport=window.BlanktimeScheduleImport;
+  const skillUrl=new URL('skills/blanktime-ncu-schedule/SKILL.md',location.href).href;
+  const maxImportBytes=5*1024*1024;
+  const importDialog=$('planner-import-dialog'), importInput=$('planner-import-text'), importMode=$('planner-import-mode');
+  const importHost=$('planner-import-preview'), importButton=$('planner-import-confirm'), fixButton=$('planner-import-fix');
+  let imported=null,importBase=null,importOwner=null,importError='',scheduleRead=0,confirmingSchedule=false;
+  function schedulePrompt(mode=$('planner-prompt-mode').value) {
+    return scheduleImport.buildSchedulePrompt({mode,school:$('planner-prompt-school').value,
+      semester:$('planner-prompt-semester').value,timeStyle:$('planner-prompt-time').value,
+      existingCourses:state.courses,skillUrl});
+  }
+  async function copyScheduleText(message,note) {
+    const area=$('planner-prompt-preview'),status=$('planner-prompt-status');
+    area.value=message;
+    try{await navigator.clipboard.writeText(message);status.textContent=note;}
+    catch{$('planner-prompt-details').open=true;area.focus();area.select();status.textContent='剪貼簿無法使用，請手動複製已選取的文字。';}
+  }
+  function resetSchedulePreview() {
+    imported=null;importError='';importButton.hidden=true;fixButton.hidden=true;importHost.replaceChildren();
+  }
+  function replacementWarning(result) {
+    if(importMode.value!=='replace'||!state.courses.length)return;
+    const warning=el('div',undefined,'material-replace-warning');
+    warning.append(el('strong','取代本學期固定課表'),el('p','個人考試、作業、讀書排程與教材包都會保留。'));
+    const list=el('ul',undefined,'schedule-import-preview-list');
+    const removed=new Set(result?.removedCourses.map(c=>c.id)||[]);
+    for(const row of state.courses)list.append(el('li',core.courseSummary(row)+(result?(removed.has(row.id)?'（移除）':'（更新）'):'')));
+    warning.append(list);importHost.append(warning);
+  }
+  function showImportError(message,canFix=false) {
+    resetSchedulePreview();replacementWarning();
+    importError=message;importHost.append(el('p','尚未匯入：'+message));fixButton.hidden=!canFix;
+  }
+  function eventImportLabel(row) {
+    return row.date+'｜'+(row.start?row.start+'–'+row.end:'全天／僅截止')+'｜'+row.title+'｜'+(labels[row.type]||row.type);
+  }
+  function checkSchedule() {
+    resetSchedulePreview();
+    try{
+      if(new Blob([importInput.value]).size>maxImportBytes)throw Error('課表 JSON 超過 5 MB，請分批匯入。');
+      const raw=scheduleImport.extractScheduleJson(importInput.value);
+      imported=scheduleImport.prepareScheduleImport(state,raw,importMode.value);
+      importBase=JSON.stringify(state);importOwner=store.owner;
+      replacementWarning(imported);
+      const {addedCourses,updatedCourses,removedCourses,addedEvents,updatedEvents,preservedLinks}=imported.summary;
+      importHost.append(el('p','固定上課時段：新增 '+addedCourses+'、更新 '+updatedCourses+'、移除 '+removedCourses+'。事項：新增 '+addedEvents+'、更新 '+updatedEvents+'。沿用既有教材連結 '+preservedLinks+' 筆。'));
+      const list=el('ul',undefined,'planner-import-courses schedule-import-preview-list');
+      for(const row of imported.courses)list.append(el('li',core.courseSummary(row)));
+      const eventList=el('ul',undefined,'planner-import-events schedule-import-preview-list');
+      for(const row of imported.events)eventList.append(el('li',eventImportLabel(row)));
+      importHost.append(list,eventList);importButton.hidden=false;
+    }catch(error){showImportError(error.message,true);}
+  }
+  function fileDrop(zone,input,extensions,onText,onError,onBegin) {
+    async function loadFile(file) {
+      if(!file)return;
+      const complete=onBegin();
+      try{
+        const ext=file.name.split('.').pop().toLowerCase();
+        if(!extensions.includes(ext))throw Error('請選擇 '+extensions.map(x=>'.'+x).join(' 或 ')+' 檔。');
+        if(file.size>maxImportBytes)throw Error('檔案超過 5 MB，請分批匯入。');
+        const text=await file.text();
+        if(complete())onText(text);
+      }catch(error){if(complete())onError(error.message);}
+    }
+    input.onchange=()=>{void loadFile(input.files[0]);input.value='';};
+    zone.ondragover=e=>{e.preventDefault();zone.classList.add('is-dragging');};
+    zone.ondragleave=e=>{if(!zone.contains(e.relatedTarget))zone.classList.remove('is-dragging');};
+    zone.ondrop=e=>{e.preventDefault();zone.classList.remove('is-dragging');void loadFile(e.dataTransfer?.files[0]);};
+  }
+  function acceptScheduleText(text) {
+    importInput.value=text;$('planner-import-manual').open=true;checkSchedule();
+  }
+  function beginScheduleRead() {
+    const run=++scheduleRead;resetSchedulePreview();
+    return ()=>run===scheduleRead&&importDialog.open;
+  }
+  fileDrop($('planner-import-drop'),$('planner-import-file'),['json','txt'],acceptScheduleText,showImportError,beginScheduleRead);
+  $('planner-import').onclick=()=>{
+    if(importDialog.open)return;
+    scheduleRead++;importInput.value='';importMode.value='append';
+    $('planner-import-manual').open=false;$('planner-prompt-status').textContent='';
+    $('planner-copy-current').hidden=!state.courses.length;
+    $('planner-prompt-preview').value=schedulePrompt();
+    resetSchedulePreview();importDialog.showModal();
+  };
+  $('planner-import-close').onclick=()=>importDialog.close();
+  for(const id of ['planner-prompt-mode','planner-prompt-school','planner-prompt-semester','planner-prompt-time']){
+    $(id).oninput=()=>{$('planner-prompt-preview').value=schedulePrompt();};
+  }
+  $('planner-prompt').onclick=()=>copyScheduleText(schedulePrompt(),'已複製整理指令，可貼到 AI 對話並附上課表。');
+  $('planner-ncu-prompt').onclick=()=>copyScheduleText(schedulePrompt('ncu'),'已複製中大課表查詢指令。');
+  $('planner-copy-current').onclick=()=>copyScheduleText(JSON.stringify(scheduleImport.scheduleDocument(state.courses)),'已複製目前固定課表 JSON。');
+  fixButton.onclick=()=>copyScheduleText(scheduleImport.buildScheduleFixPrompt(importError,importInput.value),'已複製修正指令。');
+  $('planner-import-paste').onclick=async()=>{
+    const active=beginScheduleRead();
+    try{const text=await navigator.clipboard.readText();if(active())acceptScheduleText(text);}
+    catch{if(active()){$('planner-import-manual').open=true;importInput.focus();showImportError('剪貼簿無法讀取，請在文字框手動貼上。');}}
+  };
+  $('planner-import-check').onclick=()=>{scheduleRead++;checkSchedule();};
+  importInput.oninput=()=>{scheduleRead++;resetSchedulePreview();replacementWarning();};
+  importMode.onchange=()=>{if(importInput.value.trim())checkSchedule();else{resetSchedulePreview();replacementWarning();}};
+  importButton.onclick=async()=>{
+    if(!imported||confirmingSchedule)return;
+    const pending=imported,base=importBase,owner=importOwner;
+    const current=()=>pending===imported&&base===JSON.stringify(state)&&owner===store.owner&&importDialog.open;
+    try{
+      if(!current())throw Error('行程已改變，請重新檢查匯入');
+      if(importMode.value==='replace'&&state.courses.length){
+        confirmingSchedule=true;
+        if(!await BlanktimeDialogs.ask('將取代目前固定課表。個人考試、作業、讀書排程及教材包會保留。',{accept:'取代固定課表',danger:true}))return;
+        if(!current())throw Error('行程已改變，請重新檢查匯入');
+      }
+      save(pending.nextState);importDialog.close();
+    }catch(error){showImportError(error.message);}
+    finally{confirmingSchedule=false;}
+  };
+
+  const icsDialog=$('ics-import-dialog'),icsHost=$('ics-import-preview'),icsButton=$('ics-import-confirm');
+  let icsText=null,icsPreview=null,icsRead=0;
+  function checkIcs() {
+    icsButton.hidden=true;icsPreview=null;icsHost.replaceChildren();
+    if(icsText===null)return;
+    try{
+      const result=window.BlanktimeICS.prepareIcsImport(state,icsText,$('ics-import-type').value);
+      icsPreview={...result,base:JSON.stringify(state),owner:store.owner};
+      icsHost.append(el('p','可匯入 '+result.events.length+' 筆，略過重複 '+result.duplicates+' 筆，無法解析 '+result.invalid+' 筆。'));
+      const rows=el('ul',undefined,'schedule-import-preview-list');
+      for(const event of result.events)rows.append(el('li',eventImportLabel(event)));
+      const warnings=el('ul',undefined,'schedule-import-preview-list');
+      for(const warning of result.warnings)warnings.append(el('li',warning));
+      if(rows.children.length)icsHost.append(rows);
+      if(warnings.children.length)icsHost.append(warnings);
+      icsButton.hidden=!result.events.length;
+    }catch(error){icsHost.textContent='尚未匯入：'+error.message;}
+  }
+  $('calendar-ics-import').onclick=()=>{
+    if(icsDialog.open)return;
+    icsRead++;icsText=null;$('ics-import-type').value='meeting';checkIcs();icsDialog.showModal();
+  };
+  $('ics-import-close').onclick=()=>icsDialog.close();
+  $('ics-import-type').onchange=checkIcs;
+  fileDrop($('ics-import-drop'),$('ics-import-file'),['ics'],text=>{icsText=text;checkIcs();},
+    message=>{icsHost.textContent='尚未匯入：'+message;},()=>{
+      const run=++icsRead;icsText=null;checkIcs();return ()=>run===icsRead&&icsDialog.open;
+    });
+  icsButton.onclick=()=>{
+    if(!icsPreview?.events.length)return;
+    if(icsPreview.base!==JSON.stringify(state)||icsPreview.owner!==store.owner){
+      checkIcs();icsHost.prepend(el('p','行程已變更，請重新核對預覽後確認。'));return;
+    }
+    try{
+      const date=icsPreview.events[0].date;
+      save(icsPreview.nextState);selected=date;month=date.slice(0,7);render();icsDialog.close();
+      $('planner-status').textContent='已匯入 '+icsPreview.events.length+' 筆行事曆事項。';
+    }catch(error){icsHost.textContent='尚未匯入：'+error.message;}
+  };
   $('plan-from').value=core.dateKey(new Date());$('plan-from').min=core.dateKey(new Date());
   $('plan-generate').onclick=()=>{clearPreview();$('plan-preview').hidden=false;try{const next=JSON.parse(JSON.stringify(state));next.prefs={dayStart:core.minutes($('plan-day-start').value),dayEnd:core.dayEnd(core.minutes($('plan-day-start').value),$('plan-day-end').value),maxStudyMinutes:Number($('plan-max').value)};core.validate(next);const tasks=[];
     for(const event of state.events.filter(e=>!e.completed&&!e.start&&['task','assignment','report'].includes(e.type)))tasks.push({id:event.id,title:event.title,minutes:event.estimate||60,from:event.date,deadline:event.deadline,importance:event.importance,prerequisites:[]});

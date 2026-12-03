@@ -1,4 +1,4 @@
 interface:
-  display_name: "中大課表查詢與匯入"
-  short_description: "先確認大學並查官方校曆，再開課程詳細頁核對時間與教室"
-  default_prompt: "使用 $blanktime-ncu-schedule 整理我的選課截圖；學校學期不明先問，主動查官方校曆的上課起訖，中大請點課程名稱進詳細頁核對時間教室，忽略姓名學號，輸出留白日程課表 JSON。"
+  display_name: "大學課表整理與匯入"
+  short_description: "截圖優先查官方校曆，支援各校課表與加退選更新"
+  default_prompt: "使用 $blanktime-ncu-schedule 整理或更新我的大學課表。先看截圖並查官方校曆，必要時補查詳細課程與鐘點，忽略學生姓名學號，交付已驗證的留白日程 JSON。"

@@ -70,7 +70,121 @@
   lines.push('END:VCALENDAR');return lines.map(fold).join('\r\n')+'\r\n';
  }
 
- const api={escape,fold,generate,googleCalendarUrl,generateSingleEventIcs,generateAssignmentTodosIcs,formatAssignmentsForReminders};
+ const unescapeText=value=>value.replace(/\\([nN,;\\])/g,(_,char)=>char.toLowerCase()==='n'?'\n':char);
+ const dateLabel=parts=>parts.slice(0,3).join('-');
+ const isoWall=parts=>dateLabel(parts)+'T'+parts.slice(3).join(':')+'Z';
+ const taipei='Asia/Taipei';
+ const clock=new Map();
+
+ function zonedParts(instant, zone) {
+  if(!clock.has(zone)){
+   const formatter=new Intl.DateTimeFormat('en-GB',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+   if(clock.size>=40)clock.clear();
+   clock.set(zone,formatter);
+  }
+  const parts=Object.fromEntries(clock.get(zone).formatToParts(instant).map(x=>[x.type,x.value]));
+  return [parts.year.padStart(4,'0'),parts.month,parts.day,parts.hour,parts.minute,parts.second];
+ }
+
+ function property(line) {
+  const match=/^(?:[^":]|"[^"]*")*:/.exec(line);
+  if(!match)return null;
+  const [name,...params]=match[0].slice(0,-1).match(/(?:[^;"]|"[^"]*")+/g)||[];
+  return {name:name?.toUpperCase(),params:Object.fromEntries(params.map(param=>{
+   const at=param.indexOf('=');
+   return [param.slice(0,at).toUpperCase(),param.slice(at+1).replace(/^"|"$/g,'')];
+  })),value:line.slice(match[0].length)};
+ }
+
+ function eventTime(field) {
+  const match=/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?$/i.exec(field?.value||'');
+  if(!match)throw Error('日期或時間格式無法辨識');
+  const parts=match.slice(1,7).map(v=>v??'00'),wall=Date.parse(isoWall(parts));
+  if(!Number.isFinite(wall)||new Date(wall).toISOString().slice(0,19)!==isoWall(parts).slice(0,19))throw Error('日期或時間無效');
+  if(!match[4])return {date:dateLabel(parts),minute:null};
+  if(field.params.VALUE?.toUpperCase()==='DATE')throw Error('全天日期格式不符');
+  const zone=field.params.TZID||taipei;
+  let instant=wall;
+  if(!match[7]){
+   // Re-evaluate the offset after moving from the wall clock to the instant (DST).
+   for(let attempt=0;attempt<3;attempt++){
+    const delta=wall-Date.parse(isoWall(zonedParts(instant,zone)));
+    if(!delta)break;
+    instant+=delta;
+   }
+   if(isoWall(zonedParts(instant,zone))!==isoWall(parts))throw Error('該時區的本地時刻不存在');
+  }
+  const local=zonedParts(instant,taipei);
+  return {date:dateLabel(local),minute:Number(local[3])*60+Number(local[4])+Number(local[5])/60,instant};
+ }
+
+ function icsFingerprint(e){return JSON.stringify([e.date,e.start||null,e.end||null,e.title]);}
+
+ function parseIcs(text,now=Date.now()) {
+  const events=[],warnings=[],ids=new Set(),slots=new Set();
+  let invalid=0,duplicates=0,fields=null,depth=0,count=0;
+  function finish(data){
+   const title=unescapeText(data.SUMMARY?.value||'').trim().replace(/\s+/g,' ').slice(0,200);
+   const label=title||'第 '+count+' 筆事項';
+   const warn=message=>warnings.push(label+'：'+message);
+   try{
+    if(!title)throw Error('缺少標題，已略過');
+    const from=eventTime(data.DTSTART),to=data.DTEND?eventTime(data.DTEND):null;
+    if(to&&((from.minute===null)!==(to.minute===null)))throw Error('開始與結束時間格式不同');
+    if(to&&((from.minute===null&&to.date<=from.date)||(from.minute!==null&&to.instant<=from.instant)))throw Error('結束時間須晚於開始');
+    let start=null,end=null;
+    if(from.minute!==null){
+     const a=Math.floor(from.minute/5)*5;
+     const b=Math.min(1435,Math.ceil((to?(to.date===from.date?to.minute:1435):from.minute+30)/5)*5);
+     if(to&&to.date>from.date)warn('跨午夜，已保留起始日內的時段');
+     if(a<b){start=P.time(a);end=P.time(b);}
+     else warn('時段超出 23:55 的可儲存範圍，已改為全天');
+    }else if(to&&to.date>P.addDays(from.date,1))warn('跨日全天事項，已保留開始日期');
+    if(data.RRULE||data.RDATE||data.EXDATE)warn('重複規則未展開，只預覽檔案中列出的事項');
+    const uid=data.UID?.value?.trim();
+    const event={title,type:'meeting',source:'user',date:from.date,start,end,importance:P.DEFAULT_IMPORTANCE.meeting,
+     includeCalendar:true,includeMatrix:true,completed:false,updatedAt:now,
+     note:[unescapeText(data.DESCRIPTION?.value||''),data.LOCATION?.value?'地點：'+unescapeText(data.LOCATION.value):''].filter(Boolean).join('\n').slice(0,500)};
+    const slot=icsFingerprint(event);
+    event.id='ics:'+encodeURIComponent(uid||slot);
+    if(ids.has(event.id)||slots.has(slot)){duplicates++;warn('已存在，略過重複');return;}
+    ids.add(event.id);slots.add(slot);events.push(event);
+   }catch(error){invalid++;warn(error instanceof RangeError?'時區或日期無法辨識，已略過':error.message);}
+  }
+
+  for(const line of String(text??'').replace(/^\uFEFF/,'').replace(/\r?\n[ \t]/g,'').split(/\r?\n/)){
+   const item=property(line.trimEnd());
+   if(!item)continue;
+   const {name,value}=item,component=value.toUpperCase();
+   if(name==='BEGIN'&&component==='VEVENT'){
+    if(fields){invalid++;warnings.push('事項未正常結束，已略過');}
+    fields=Object.create(null);depth=0;count++;continue;
+   }
+   if(!fields)continue;
+   if(name==='END'&&component==='VEVENT'){finish(fields);fields=null;continue;}
+   if(name==='BEGIN'){depth++;continue;}
+   if(name==='END'){depth=Math.max(0,depth-1);continue;}
+   if(!depth)fields[name]=item;
+  }
+  if(fields){invalid++;warnings.push('最後一筆事項缺少 END:VEVENT，已略過');}
+  if(!count)warnings.push('檔案內找不到 VEVENT 行事曆事項');
+  return {events,warnings,duplicates,invalid};
+ }
+
+ function prepareIcsImport(state,text,type='meeting',now=Date.now()) {
+  if(!['meeting','task','exam','assignment'].includes(type))throw Error('請選擇匯入類別');
+  const result=parseIcs(text,now),ids=new Set([...state.events,...state.courses,...(state.studyCourses||[])].map(e=>e.id).concat(state.tombstones));
+  const slots=new Set(state.events.map(icsFingerprint));
+  const events=result.events.filter(e=>{
+   if(!ids.has(e.id)&&!slots.has(icsFingerprint(e)))return true;
+   result.duplicates++;
+   result.warnings.push(e.title+'：已存在，略過重複');
+   return false;
+  }).map(e=>({...e,type,importance:P.DEFAULT_IMPORTANCE[type]}));
+  return {...result,events,nextState:P.validate({...state,events:[...state.events,...events]})};
+ }
+
+ const api={parseIcs,prepareIcsImport,escape,fold,generate,googleCalendarUrl,generateSingleEventIcs,generateAssignmentTodosIcs,formatAssignmentsForReminders};
  if(typeof module!=='undefined')module.exports=api;
  else{
   function download(body,filename){

@@ -15,7 +15,7 @@ let mathQueue=Promise.resolve();
 const drafts = new Map();
 const answerImages = new Map();
 const quizStates = new Map();
-const understandingHint = '請先提交上方驗證題，才可確認已理解';
+const understandingHint = '請先答對上方驗證題一次，才可標記已理解';
 const quizStore = () => window.BlanktimeStore || localStorage;
 let currentCourseId = spa ? null : window.BlanktimeData?.activeId();
 
@@ -42,19 +42,19 @@ function restoreQuizState(concept) {
   const choice = entry?.submittedChoice;
   if (entry?.attempted === true && Number.isInteger(choice) && choice >= 0 && choice < concept.quiz.options.length) {
     const correct = choice === concept.quiz.answer;
-    return { choice, submittedChoice: choice, attempted: true, correct, feedback: quizFeedback(concept, correct), numericInput: '', numericFeedback: '' };
+    return { choice, submittedChoice: choice, attempted: true, passed: entry.passed === true || (entry.passed === undefined && entry.correct === true && correct), correct, feedback: quizFeedback(concept, correct), numericInput: '', numericFeedback: '' };
   }
-  return { choice: null, submittedChoice: null, attempted: false, correct: false, feedback: '先選一個答案，再確認你的理解。', numericInput: '', numericFeedback: '' };
+  return { choice: null, submittedChoice: null, attempted: false, passed: false, correct: false, feedback: '先選一個答案，再確認你的理解。', numericInput: '', numericFeedback: '' };
 }
 
-function saveQuizAttempt(id, { choice, submittedChoice, attempted, correct }) {
+function saveQuizAttempt(id, { choice, submittedChoice, attempted, passed, correct }) {
   try {
-    quizStore().setItem(quizCacheKey(), JSON.stringify({ ...readQuizCache(), [id]: { choice, submittedChoice, attempted, correct } }));
+    quizStore().setItem(quizCacheKey(), JSON.stringify({ ...readQuizCache(), [id]: { choice, submittedChoice, attempted, passed, correct } }));
   } catch {}
 }
 
 function canConfirmUnderstanding(conceptId, quizState) {
-  return Boolean(quizState?.attempted || savedProgress.completed.includes(conceptId));
+  return Boolean(quizState?.passed || savedProgress.completed.includes(conceptId));
 }
 
 function syncUnderstanding(button, hint, conceptId, quizState) {
@@ -261,6 +261,7 @@ function renderConcept() {
     quizState.choice = Number(selected);
     quizState.submittedChoice = Number(selected);
     quizState.attempted = true;
+    if (correct) quizState.passed = true;
     quizState.correct = correct;
     quizState.feedback = quizFeedback(concept, correct);
     syncUnderstanding(continueButton, lockHint, concept.id, quizState);

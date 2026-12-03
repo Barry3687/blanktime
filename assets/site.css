@@ -119,3 +119,21 @@ dialog{color:var(--ink);background:var(--surface);border:1px solid var(--line-st
 }
 
 .calendar-cell .calendar-event-completed {color:var(--muted);text-decoration:line-through}
+
+/* Schedule JSON and calendar .ics imports */
+.schedule-import-dialog{width:min(820px,calc(100vw - 24px));max-width:100%;overflow-wrap:anywhere}
+.schedule-import-step{display:grid;gap:12px;min-width:0;margin:16px 0 0;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2)}
+.schedule-import-step h3,.schedule-import-step p,.schedule-import-drop p{margin:0}
+.schedule-import-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.schedule-import-dialog label{display:grid;min-width:0;gap:6px}
+.schedule-import-dialog :is(input,select,textarea){width:100%;min-width:0;max-width:100%}
+.schedule-import-dialog summary{cursor:pointer;padding:8px 0;color:var(--accent)}
+.schedule-import-dialog .dialog-actions{margin-top:0}
+.schedule-import-links{display:flex;flex-wrap:wrap;gap:10px 16px}
+.schedule-import-drop{min-width:0;padding:14px;border:1px dashed var(--line-strong);border-radius:10px;background:var(--surface)}
+.schedule-import-drop.is-dragging{background:var(--accent-soft);border-color:var(--accent)}
+.schedule-import-drop p{margin-bottom:10px}
+.schedule-import-drop input[type=file]{padding:6px}
+.schedule-import-preview-list{max-height:15rem;overflow:auto;overflow-wrap:anywhere;padding-inline-start:24px}
+#ics-import-dialog>label,#ics-import-preview{margin:16px 0}
+@media(max-width:560px){.schedule-import-fields{grid-template-columns:minmax(0,1fr)}.schedule-import-step{padding:12px}}

@@ -1,6 +1,6 @@
 (async()=>{
 'use strict';const result=document.getElementById('result'),frame=document.getElementById('app'),wait=()=>new Promise(r=>setTimeout(r,40)),assert=(v,m)=>{if(!v)throw Error(m);};if(!['127.0.0.1','localhost'].includes(location.hostname)){result.textContent='僅於本機驗收';return;}
-for(let i=0;i<200&&!frame.contentWindow.BlanktimeStore;i++)await wait();const w=frame.contentWindow,d=w.document,S=w.BlanktimeStore,key='window-seat-pomodoro-v1',saved=S.getItem(key);let success=false;
+for(let i=0;i<200&&(frame.contentDocument.readyState!=='complete'||!frame.contentWindow.BlanktimeStore);i++)await wait();const w=frame.contentWindow,d=w.document,S=w.BlanktimeStore,key='window-seat-pomodoro-v1',saved=S.getItem(key);let success=false;
 try{d.querySelector('[data-page=focus]').click();const pf=d.getElementById('pomodoro-frame');for(let i=0;i<200&&!pf.contentWindow.BlanktimePomodoro;i++)await wait();const p=pf.contentWindow,pd=p.document;
 async function choose(id,value){const control=pd.getElementById(id);control.value=value;control.dispatchEvent(new p.Event('change',{bubbles:true}));await wait();await wait();}
 await choose('weather','sunny');await choose('daytime','night');
