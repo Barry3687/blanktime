@@ -17,9 +17,16 @@
   const now=Date.now(),day=Q.dateKey(new Date(now)),future=Q.addDays(day,2),past=Q.addDays(day,-2);
   const initial=Q.blank();
   initial.studyCourses=[{id:'qa-blank',title:'正式空白課程',code:'QA201',updatedAt:1}];
-  initial.events=['舊考試甲','舊考試乙'].map((title,i)=>({id:'qa-past-'+i,title,type:'exam',source:'user',date:past,start:'10:00',end:'11:00',includeCalendar:true,includeMatrix:true,importance:95}));
+  initial.events=['舊考試甲','舊考試乙'].map((title,i)=>({id:'qa-past-'+i,title,type:'exam',source:'user',date:past,start:'10:00',end:'11:00',includeCalendar:false,includeMatrix:true,importance:95}));
   store.setItem('blanktime:planner:v1',JSON.stringify(initial),'remote');
   await until(()=>P.read().events.every(e=>e.completed),'匯入舊考試未自動完成');
+  go('calendar');
+  if(P.readMonth()!==past.slice(0,7))$('month-prev').click();
+  const legacyCell=d.querySelector('#month-grid [aria-label^="'+past+'"]');
+  assert(legacyCell?.textContent.includes('舊考試甲'),'舊考試未在月曆格子顯示');
+  legacyCell.click();$('detail-important').click();
+  assert($('selected-agenda').textContent.includes('舊考試甲'),'舊考試未在重要事項清單顯示');
+  assert(P.read().events.every(e=>e.includeCalendar===false),'顯示舊考試時不應重寫原旗標');
   D.importPackage(pkg);go('study');
   assert($('study-demo').hidden&&d.querySelectorAll('.study-health-card').length===2,'未顯示教材與空白課程兩張健康卡');
   assert($('study-live').textContent.includes('QA201')&&$('study-live').textContent.includes('專注累積 0 次'),'健康卡缺課號或統計');
@@ -44,11 +51,22 @@
   await wait();assert(P.read().events.find(e=>e.id==='qa-past-0').manualIncomplete&&!P.read().events.find(e=>e.id==='qa-past-0').completed,'手動未完成被自動覆寫');
   $('today-new-event').click();const f=$('event-form'),fields=f.elements;
   assert(fields.includeCalendar.checked&&fields.includeMatrix.checked,'首頁新增事項未預設顯示於行事曆與四象限');
-  fields.type.value='exam';fields.type.dispatchEvent(new w.Event('change'));fields.title.value='未來考試 QA';fields.date.value=future;fields.start.value='10:00';fields.end.value='12:00';f.requestSubmit();
+  const selectType=type=>{fields.type.value=type;fields.type.dispatchEvent(new w.Event('change'));};
+  for(const type of ['exam','assignment','report']){
+    selectType(type);
+    assert(fields.includeCalendar.checked&&fields.includeCalendar.disabled,'類別 '+type+' 未固定勾選行事曆');
+    assert($('include-calendar-label').textContent.includes('固定顯示'),'固定顯示缺少標籤說明');
+  }
+  for(const type of ['task','meeting']){
+    selectType(type);
+    assert(!fields.includeCalendar.disabled,'類別 '+type+' 未恢復手動勾選');
+    fields.includeCalendar.click();assert(!fields.includeCalendar.checked,'無法手動取消顯示');
+  }
+  selectType('exam');fields.includeCalendar.checked=false;fields.title.value='未來考試 QA';fields.date.value=future;fields.start.value='10:00';fields.end.value='12:00';f.requestSubmit();
   await until(()=>!$('event-dialog').open,'考試未儲存');
   const saved=P.read().events.find(e=>e.title==='未來考試 QA');assert(saved?.includeCalendar&&!saved.completed,'未來考試狀態或行事曆標記不正確');
   go('calendar');
-  if(P.readMonth()!==future.slice(0,7))$('month-next').click();
+  for(let i=0;i<2&&P.readMonth()<future.slice(0,7);i++)$('month-next').click();
   const cell=d.querySelector('#month-grid [aria-label^="'+future+'"]');assert(cell?.textContent.includes(saved.title),'月曆找不到首頁新增考試');cell.click();
   assert($('selected-agenda').textContent.includes(saved.title),'行事曆日期詳情未即時更新');
   peer=document.createElement('iframe');peer.hidden=true;peer.src='../index.html';document.body.append(peer);

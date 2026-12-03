@@ -22,7 +22,7 @@ assert.ok(core.priority({deadline:new Date(now+3600000).toISOString(),importance
 const a=core.blank(),b=core.blank();a.events=[{id:'x',title:'A',date:from,type:'task',source:'user',importance:10,updatedAt:1}];b.events=[{...a.events[0],title:'B'}];assert.throws(()=>core.merge(a,b),/同版本衝突/);
 const deleted=core.blank();deleted.tombstones=['x'];assert.equal(core.merge(deleted,a).events.length,0);
 const important=core.blank(),event=(id,type,extra={})=>({id,title:id,date:from,type,source:'user',importance:70,...extra});
-important.events=[event('assignment','assignment'),event('report','report'),event('exam','exam'),event('lunch','rest',{start:'12:00',end:'13:00'}),event('flex','flex',{start:'16:00',end:'16:30'}),event('auto-study','study',{source:'plan'}),event('hidden','task',{includeCalendar:false}),event('holiday','holiday'),event('special-study','study',{includeCalendar:true})];
+important.events=[event('assignment','assignment',{includeCalendar:false}),event('report','report',{includeCalendar:false}),event('exam','exam',{includeCalendar:false}),event('lunch','rest',{start:'12:00',end:'13:00'}),event('flex','flex',{start:'16:00',end:'16:30'}),event('auto-study','study',{source:'plan'}),event('hidden','task',{includeCalendar:false}),event('holiday','holiday'),event('special-study','study',{includeCalendar:true})];
 important.courses=state.courses;
 assert.deepEqual(core.calendarForDay(important,from).map(e=>e.id),['assignment','report','exam','special-study']);
 assert.ok(core.forDay(important,from).some(e=>e.type==='rest'),'rest remains in daily agenda');

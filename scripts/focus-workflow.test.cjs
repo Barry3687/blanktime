@@ -27,7 +27,11 @@ const completed=P.autoCompletePastExams(eventState,now);
 assert.deepEqual(completed.ids,['end','due']);assert.equal(eventState.events[0].completed,undefined);assert.equal(completed.state.events[0].updatedAt,now);
 assert.deepEqual(P.autoCompletePastExams(completed.state,P.day('2026-12-04').getTime()).ids,['all']);
 assert.deepEqual(P.eventVisibility({date:'2026-12-03'}),{includeCalendar:true,includeMatrix:true});
-assert.equal(P.eventVisibility({type:'exam',includeCalendar:false}).includeCalendar,false);
+for(const type of ['exam','assignment','report']){
+  assert.equal(P.eventVisibility({type,includeCalendar:false}).includeCalendar,true);
+  assert.equal(P.isCalendarEvent({type,includeCalendar:false}),true);
+}
+for(const type of ['task','meeting'])assert.equal(P.eventVisibility({type,includeCalendar:false}).includeCalendar,false);
 assert.equal(P.eventVisibility({type:'rest'}).includeCalendar,false);
 const sample=require('../skills/blanktime-study-coach/examples/minimal-package.json');
 const pkg=structuredClone(sample),lesson=pkg.lessons[0],quiz=lesson.concepts[0];

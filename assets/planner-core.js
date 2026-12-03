@@ -3,7 +3,8 @@
   const values=scope.BlanktimeValue||(typeof module!=='undefined'?require('./value.js'):null);
   const TYPES=['task','assignment','report','exam','meeting','study','rest','flex','holiday','class'];
   const TIMETABLE_HOUR=60;
-  const IMPORTANT=['task','assignment','report','exam','meeting'];
+  const ALWAYS_CALENDAR=Object.freeze(['exam','assignment','report']);
+  const IMPORTANT=['task',...ALWAYS_CALENDAR,'meeting'];
   function dateKey(date){return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;}
   function day(value){if(!/^\d{4}-\d{2}-\d{2}$/.test(value))throw Error('日期格式錯誤');const [y,m,d]=value.split('-').map(Number),date=new Date(y,m-1,d);if(dateKey(date)!==value)throw Error('日期不存在');return date;}
   function addDays(value,n){const d=day(value);d.setDate(d.getDate()+n);return dateKey(d);}
@@ -54,9 +55,9 @@
     return {state:validate(next),changed:true,ids};
   }
   function eventVisibility(event){
-    const important=IMPORTANT.includes(event?.type||'task');
+    const type=event?.type||'task',important=IMPORTANT.includes(type);
     return {
-      includeCalendar:typeof event?.includeCalendar==='boolean'?event.includeCalendar:event?.id?isCalendarEvent(event):important,
+      includeCalendar:ALWAYS_CALENDAR.includes(type)||(typeof event?.includeCalendar==='boolean'?event.includeCalendar:event?.id?isCalendarEvent(event):important),
       includeMatrix:event?.includeMatrix??important
     };
   }
@@ -102,6 +103,7 @@
     return events.sort((a,b)=>(a.start?minutes(a.start):-1)-(b.start?minutes(b.start):-1));
   }
   function isCalendarEvent(event){
+    if(ALWAYS_CALENDAR.includes(event.type))return true;
     if(['rest','flex','holiday','class'].includes(event.type))return false;
     return event.includeCalendar??(event.source==='user'&&IMPORTANT.includes(event.type));
   }
@@ -278,5 +280,5 @@
       const slots=gaps.map(g=>({date:addDays(date,Math.floor(g.start/1440)),start:time(g.start%1440),end:time(g.end%1440),minutes:g.end-g.start}));out.push({date,slots,minutes:slots.reduce((n,x)=>n+x.minutes,0)});
     }return out;
   }
-  const api={validTagId,validTagCourse,mergeTimerTags,autoCompletePastExams,eventVisibility,DEFAULT_REMINDERS,reminderPrefs,weeklyLayout,weeklyFreeSlots,dayEnd,normalizeCourseCode,mergeSetting,DEFAULT_IMPORTANCE,eventDeadline,courseDeadline,groupAgenda,applyCoursePlan,TIMETABLE_HOUR,courseSummary,dateKey,day,addDays,minutes,time,blank,validate,forDay,isCalendarEvent,calendarForDay,status,retainPlan,priority,matrix,createPlan,merge,remainingMinutes,mergeDeadlines,reschedule,layoutMatrix,cancelClass,undoClassChange,markStudy,unfinished,deadlineEvents,fullForDay,weekStart,timetable};scope.BlanktimePlannerCore=api;if(typeof module!=='undefined')module.exports=api;
+  const api={ALWAYS_CALENDAR,validTagId,validTagCourse,mergeTimerTags,autoCompletePastExams,eventVisibility,DEFAULT_REMINDERS,reminderPrefs,weeklyLayout,weeklyFreeSlots,dayEnd,normalizeCourseCode,mergeSetting,DEFAULT_IMPORTANCE,eventDeadline,courseDeadline,groupAgenda,applyCoursePlan,TIMETABLE_HOUR,courseSummary,dateKey,day,addDays,minutes,time,blank,validate,forDay,isCalendarEvent,calendarForDay,status,retainPlan,priority,matrix,createPlan,merge,remainingMinutes,mergeDeadlines,reschedule,layoutMatrix,cancelClass,undoClassChange,markStudy,unfinished,deadlineEvents,fullForDay,weekStart,timetable};scope.BlanktimePlannerCore=api;if(typeof module!=='undefined')module.exports=api;
 })(typeof window==='undefined'?globalThis:window);
