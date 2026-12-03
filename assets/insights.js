@@ -24,7 +24,7 @@
   review.append(node('h2','🔁 今日待複習'));
   for(const row of guide.review){
    const panel=node('div',undefined,'daily-study-course');panel.append(node('strong',row.title),node('span','到期 '+row.due+' 題 · 錯題 '+row.wrong+' 題 · 約 '+row.minutes+' 分鐘'));
-   panel.append(action('開始複習模擬考 →',()=>BlanktimeStudySession.openExam(row.id,row.due?'due':'mistakes')));
+   panel.append(action('開始複習模擬考 →',()=>BlanktimeStudySession.openExam(row.id,row.due?'due':'mistakes')),action('⚡ 3 分鐘 5 題快刷',()=>BlanktimeStudySession.openExam(row.id,'quick5')));
    if(row.due&&row.wrong)panel.append(action('練習錯題 →',()=>BlanktimeStudySession.openExam(row.id,'mistakes')));
    review.append(panel);
   }
@@ -67,6 +67,31 @@
   }
   host.replaceChildren(review,learn);
  }
+ function renderHealth(rows,counts,now){
+  const host=$('study-live');$('study-demo').hidden=rows.length>0;
+  const packages=D.library().courses;
+  const cards=rows.map(row=>{
+   const id=row.courseId,card=node('article',undefined,'study-health-card'),code=row.classes.map(c=>c.code).filter(Boolean);
+   const summary=row.total?Math.round(row.done/row.total*100):0,meta=D.studyMeta(id),grades=json('blanktime:mastery:'+id,{}),pkg=packages[id];
+   const focus=Object.hasOwn(counts,id)?counts[id]:{all:0,week:0};
+   card.dataset.courseId=id;
+   card.append(node('h3',row.title));
+   if(code.length)card.append(node('p',[...new Set(code)].join('、'),'bt-muted'));
+   if(pkg){
+    const weak=row.chapters.filter(c=>['C','F','未評估',''].includes(c.mastery)).length;
+    const wrong=Object.values(meta.mistakes||{}).filter(m=>m.active).length;
+    const due=BlanktimeLearningCore.dueReviews(pkg,D.progress(id),grades,meta,now).length;
+    card.append(node('p','已理解 '+row.done+' / '+row.total+'・'+summary+'%'),bar(row.done,row.total,row.title+'理解進度'),node('p','弱項或未評估 '+weak+' 章・錯題 '+wrong+' 題・今日待複習 '+due+' 題'));
+   }else card.append(node('p','尚未放入教材'));
+   card.append(node('p',row.at?row.deadlineTitle+'・'+row.countdown:'平穩自學'),node('p','專注累積 '+focus.all+' 次・近 7 天 '+focus.week+' 次'));
+   const buttons=node('div',undefined,'dialog-actions');
+   buttons.append(action('進入課程頁 →',()=>{go('materials');BlanktimeLearningUI.openHub(id);}));
+   if(pkg)buttons.append(action('開模擬考 →',()=>BlanktimeStudySession.openExam(id)));
+   card.append(buttons);
+   return card;
+  });
+  host.replaceChildren(...cards);
+ }
  function render(){
   if(!window.BlanktimePlanner)return;const schedule=BlanktimePlanner.read(),daily=BlanktimePlanner.readDaily(),now=Date.now(),date=P.dateKey(new Date(now));
   renderGuide(schedule,now);
@@ -79,9 +104,9 @@
   $('summary-completed').replaceChildren(node('small','過去完成的事項'),node('strong',completed.total?'已完成 '+completed.total+' 項':'尚無已完成事項'),node('span',latest?'最近：'+latest.title+'（'+Number(latest.date.slice(5,7))+'/'+Number(latest.date.slice(8,10))+'）· 近 7 天 '+completed.weekCount+' 項':'完成事項後會集中記錄在這裡'));
   if($('completed-items-dialog').open)renderCompleted();
 
-  const count=I.timerCounts(json('window-seat-pomodoro-v1',{}).records||[],date,now);$('summary-timer').replaceChildren(node('small','今日番茄鐘'),node('strong','今日完成 '+count.today+' 次專注'),node('span','近 7 天 '+count.week+' 次'));$('summary-timer').onclick=()=>go('focus');
+  const records=json('window-seat-pomodoro-v1',{}).records||[],courseCounts=I.courseFocusCounts(records,schedule.timerTags,now),count=I.timerCounts(records,date,now);renderHealth(stats.rows,courseCounts,now);$('summary-timer').replaceChildren(node('small','今日番茄鐘'),node('strong','今日完成 '+count.today+' 次專注'),node('span','近 7 天 '+count.week+' 次'));$('summary-timer').onclick=()=>go('focus');
   const host=$('study-statistics');host.replaceChildren(node('h2','全學期學習統計總覽'));const grid=node('div',undefined,'statistics-grid'),coursePanel=node('section',undefined,'statistics-panel');coursePanel.append(node('h3','各科理解進度'));
-  for(const row of stats.rows){const b=node('button',row.title);b.type='button';b.onclick=()=>{go('materials');BlanktimeLearningUI.openHub(row.courseId);};const line=node('div',undefined,'statistics-course');line.append(b,node('span',row.material?row.done+' / '+row.total+'・'+(row.total?Math.round(row.done/row.total*100):0)+'%':'尚未放入教材'),bar(row.done,row.total,row.title+'理解進度'));coursePanel.append(line);}if(!stats.rows.length)coursePanel.append(node('p','加入教材後顯示各科學習進度。'));
+  for(const row of stats.rows){const b=node('button',row.title);b.type='button';b.onclick=()=>{go('materials');BlanktimeLearningUI.openHub(row.courseId);};const line=node('div',undefined,'statistics-course');line.append(b,node('span',row.material?row.done+' / '+row.total+'・'+(row.total?Math.round(row.done/row.total*100):0)+'%':'尚未放入教材'),bar(row.done,row.total,row.title+'理解進度'),node('span','近 7 天專注 '+(Object.hasOwn(courseCounts,row.courseId)?courseCounts[row.courseId].week:0)+' 次'));coursePanel.append(line);}if(!stats.rows.length)coursePanel.append(node('p','加入教材後顯示各科學習進度。'));
   const gradePanel=node('section',undefined,'statistics-panel');gradePanel.append(node('h3','章節熟悉度分布'));const segments=node('div',undefined,'mastery-distribution'),legend=node('div',undefined,'mastery-legend'),total=Object.values(stats.grades).reduce((a,b)=>a+b,0);
   for(const [i,[grade,n]] of Object.entries(stats.grades).entries()){const segment=node('span',undefined,'mastery-grade grade-'+i);segment.style.flexGrow=n;segment.style.display=n?'':'none';segment.title=grade+'：'+n+' 章';segments.append(segment);legend.append(node('span',grade+' '+n+' 章','grade-label grade-'+i));}segments.setAttribute('aria-label',Object.entries(stats.grades).map(([g,n])=>g+' '+n+' 章').join('、'));gradePanel.append(segments,legend);if(!total)gradePanel.append(node('p','目前沒有章節資料。'));
   const week=node('section',undefined,'statistics-panel');week.append(node('h3','本週讀書時數'),node('p',stats.from+' — '+stats.to),node('strong','已規劃 '+stats.planned+' 分鐘（'+(stats.planned/60).toFixed(1)+' 小時）'),node('p','已完成 '+stats.finished+' 分鐘（'+(stats.finished/60).toFixed(1)+' 小時）'),bar(stats.finished,stats.planned,'本週讀書完成率'),node('p','完成率 '+(stats.planned?Math.round(stats.finished/stats.planned*100):0)+'%'));grid.append(coursePanel,gradePanel,week);host.append(grid);

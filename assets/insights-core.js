@@ -20,6 +20,19 @@
   const unique=new Map();for(const r of records)if(typeof r.id==='string'&&Number.isFinite(r.at)&&r.at>0&&r.at<=now)unique.set(r.id,r);
   const list=[...unique.values()];return {today:list.filter(r=>r.at>=start&&r.at<end).length,week:list.filter(r=>r.at>=week&&r.at<tomorrow).length};
  }
+ function courseFocusCounts(records=[],tags={},now=Date.now()){
+  const week=P.day(P.addDays(P.dateKey(new Date(now)),-6)).getTime(),seen=new Set(),counts=new Map();
+  for(const record of Array.isArray(records)?records:[]){
+   if(!record||!P.validTagId(record.id)||seen.has(record.id)||!Number.isFinite(record.at)||record.at<=0||record.at>now)continue;
+   const id=Object.hasOwn(tags||{},record.id)?tags[record.id]?.courseId:null;
+   if(!P.validTagCourse(id))continue;
+   seen.add(record.id);
+   const count=counts.get(id)||{all:0,week:0};
+   count.all++;if(record.at>=week)count.week++;
+   counts.set(id,count);
+  }
+  return Object.fromEntries(counts);
+ }
  function completedEvents(schedule,now=Date.now()){
   const types=new Set(['task','assignment','report','exam','meeting','study']),items=(schedule.events||[]).filter(e=>e.completed===true&&types.has(e.type)).slice().sort((a,b)=>b.date.localeCompare(a.date)||(b.end||b.start||'').localeCompare(a.end||a.start||'')||(b.updatedAt||0)-(a.updatedAt||0));
   const today=P.dateKey(new Date(now)),from=P.addDays(today,-6);return {items,total:items.length,weekCount:items.filter(e=>e.date>=from&&e.date<=today).length,latest:items[0]||null};
@@ -35,5 +48,5 @@
   const order=new Map(recent.map((id,i)=>[id,i]));return out.sort((a,b)=>sort==='deadline'?(a.at?Date.parse(a.at):Infinity)-(b.at?Date.parse(b.at):Infinity)||a.title.localeCompare(b.title):sort==='progress'?(a.total?a.done/a.total:0)-(b.total?b.done/b.total:0)||a.title.localeCompare(b.title):(order.get(a.courseId)??1e9)-(order.get(b.courseId)??1e9));
  }
  function shortcutAllowed(event,dialogOpen){return !dialogOpen&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&!event.isComposing&&!event.repeat&&!event.target?.closest?.('input,textarea,select,[contenteditable]:not([contenteditable="false"])');}
- const api={completedEvents,holidays,markNames,calendarLabels,timerCounts,learningStats,filterCourses,shortcutAllowed};scope.BlanktimeInsightsCore=api;if(typeof module!=='undefined')module.exports=api;
+ const api={courseFocusCounts,completedEvents,holidays,markNames,calendarLabels,timerCounts,learningStats,filterCourses,shortcutAllowed};scope.BlanktimeInsightsCore=api;if(typeof module!=='undefined')module.exports=api;
 })(typeof window==='undefined'?globalThis:window);

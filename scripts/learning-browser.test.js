@@ -33,6 +33,7 @@
   const importPreview=d.getElementById('planner-import-preview').textContent;
   for(const part of ['CS3012','課表驗收：程式設計','測試教授','測試教室203','09:00–10:00'])assert(importPreview.includes(part),'匯入預覽缺少 '+part);
   d.getElementById('planner-import-confirm').click();d.querySelector('[data-view=week]').click();d.getElementById('week-fixed').click();
+  if(w.matchMedia('(max-width:760px)').matches)d.getElementById('week-seven-days').click();
   const first=d.querySelector('[data-fixed-course-id="'+table.courses[0].id+'"]');assert(first,'課表色塊未呈現課號');
   assert(first.querySelector('.tt-professor').textContent==='測試教授','教授未顯示或帶前綴');assert(first.querySelector('.tt-room').textContent==='測試教室203','地點未顯示或帶前綴');assert(first.querySelector('.tt-time').textContent==='09:00–10:00','時間未顯示');
   assert(parseFloat(w.getComputedStyle(first.querySelector('strong')).fontSize)>=15,'課名字體過小');assert(first.style.height==='60px','每小時格高不一致');

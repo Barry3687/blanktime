@@ -296,3 +296,31 @@ html.reading-large .learning-reading-area{font-size:1.125rem;}
   .cheat-sheet-card .formula {overflow:visible;background:white;color:black;border-color:#bbb}
   .cheat-sheet-card .is-chalkboard-svg {print-color-adjust:exact;-webkit-print-color-adjust:exact}
 }
+
+:root {
+  --quiz-correct:#4ADE80;--quiz-correct-bg:rgba(74,222,128,.14);--quiz-correct-border:rgba(74,222,128,.58);
+  --quiz-wrong:#F87171;--quiz-wrong-bg:rgba(248,113,113,.14);--quiz-wrong-border:rgba(248,113,113,.58);
+}
+html:is([data-theme="paper"],[data-theme="sky"],[data-theme="lilac"]) {
+  --quiz-correct:#15803D;--quiz-correct-bg:rgba(21,128,61,.11);--quiz-correct-border:rgba(21,128,61,.48);
+  --quiz-wrong:#DC2626;--quiz-wrong-bg:rgba(220,38,38,.11);--quiz-wrong-border:rgba(220,38,38,.48);
+}
+.option-mark,.quiz-result-badge {display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;min-width:1.4em;font-weight:800;font-size:1.15rem;line-height:1}
+.is-correct .option-mark,.quiz-result-badge.is-correct {color:var(--quiz-correct)}
+.is-wrong .option-mark,.quiz-result-badge.is-wrong {color:var(--quiz-wrong)}
+:is(.option,.mock-review-option).is-correct {border-color:var(--quiz-correct-border);background:var(--quiz-correct-bg)}
+:is(.option,.mock-review-option).is-wrong {border-color:var(--quiz-wrong-border);background:var(--quiz-wrong-bg)}
+.mock-review-option {display:flex;gap:5px;align-items:flex-start;border:1px solid transparent;border-radius:8px;padding:6px}
+.mock-review-option .option-mark {margin-top:3px}
+.mock-review-option p {margin:0}
+
+@media (max-width:760px) {
+  #mock-exam-body fieldset {margin-bottom:12px}
+  #mock-exam-body .mock-sticky-actions {
+    position:sticky;bottom:0;z-index:5;
+    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;
+    margin:0;background:var(--surface);border-top:1px solid var(--line);
+    padding:10px 0 max(10px,env(safe-area-inset-bottom));
+  }
+  #mock-exam-body .mock-sticky-actions button {min-height:44px;min-width:0;padding:5px 2px;white-space:normal}
+}

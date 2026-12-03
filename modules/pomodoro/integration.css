@@ -5,10 +5,19 @@ header .top-right{position:static;}.settings-head small{display:none;}
 @media(max-width:760px){
  .app{min-width:0!important;}.timer{right:10px!important;bottom:18px!important;width:290px!important;height:250px!important;}.time{font-size:40px!important;}
  .journal{left:8px!important;bottom:280px!important;width:185px!important;height:150px!important;}.journal h3{font-size:11px!important;}.stat strong{font-size:21px!important;}
- .workspace{left:0!important;width:58%!important;}.top-right .live-clock{display:none!important;}header{top:16px;right:16px;}
+ .top-right .live-clock{display:none!important;}header{top:16px;right:16px;}
  dialog{font-size:16px;}.field,.check,.volume-label{font-size:14px;}.hint{font-size:13px;}
 }
 
 /* Artwork stays fully inside its own area; preserve the original scenery and audio. */
-.workspace{width:var(--work-width,28vw)!important;bottom:var(--work-bottom,0px)!important;left:50%!important;}.writing-work,.laptop-work{bottom:0;width:100%;}
-@media(max-width:760px){.workspace{left:74%!important;bottom:280px!important;}.journal{width:175px!important;}.timer .screen-top,.timer .progress-info{font-size:11px!important;}.timer .key{font-size:12px!important;}}
+.writing-work,.laptop-work{bottom:0;width:100%;}
+@media(max-width:760px){.timer .screen-top,.timer .progress-info{font-size:11px!important;}.timer .key{font-size:12px!important;}}
+
+@media (max-width:760px) {
+  .app {--mobile-prop-bottom:calc(var(--work-width,60vw) / 1.5 + 8px)}
+  .app .timer {right:8px!important;bottom:var(--mobile-prop-bottom)!important;width:min(56%,290px)!important;height:auto!important}
+  .app .journal {left:8px!important;bottom:var(--mobile-prop-bottom)!important;width:min(37%,185px)!important;height:auto!important}
+  .timer .time {font-size:clamp(27px,14cqw,40px)!important}
+  .timer .key {font-size:clamp(8px,4cqw,12px)!important}
+  .timer .screen-top,.timer .progress-info {font-size:clamp(7px,3.4cqw,11px)!important}
+}

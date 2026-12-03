@@ -118,8 +118,13 @@ return C.resolve(remote,item.payload,item.baseCourse);
           }
           if(item.kind==='schedule') {
             const base=item.baseState||window.BlanktimePlannerCore.blank();
-            if(remote){for(const kind of ['events','courses','studyCourses'])for(const row of item.payload[kind]||[]){const before=(base[kind]||[]).find(x=>x.id===row.id),cloud=(remote[kind]||[]).find(x=>x.id===row.id);if(before&&cloud&&!window.BlanktimeValue.equal(before,row)&&!window.BlanktimeValue.equal(before,cloud)&&!window.BlanktimeValue.equal(row,cloud))throw Error('同一事項在兩台裝置都有修改，請先核對。');}}
             const local=copy(item.payload);
+            for(const id of item.autoExamIds||[]){
+              const old=base.events.find(row=>row.id===id),cloud=remote?.events?.find(row=>row.id===id);
+              const index=local.events.findIndex(row=>row.id===id);
+              if(old&&cloud&&index>=0&&!window.BlanktimeValue.equal(old,cloud))local.events[index]=cloud;
+            }
+            if(remote){for(const kind of ['events','courses','studyCourses'])for(const row of local[kind]||[]){const before=(base[kind]||[]).find(x=>x.id===row.id),cloud=(remote[kind]||[]).find(x=>x.id===row.id);if(before&&cloud&&!window.BlanktimeValue.equal(before,row)&&!window.BlanktimeValue.equal(before,cloud)&&!window.BlanktimeValue.equal(row,cloud))throw Error('同一事項在兩台裝置都有修改，請先核對。');}}
             for(const id of item.protectPlanDeletes||[]){const other=remote?.events?.find(e=>e.id===id);if(other&&(window.BlanktimePlannerCore.retainPlan(other,Date.now())||other.source!=='plan'||other.type!=='study'))local.tombstones=local.tombstones.filter(key=>key!==id);}
             const merged=window.BlanktimePlannerCore.merge(local,remote);
             if(remote&&!window.BlanktimeValue.equal(remote.prefs,base.prefs)){if(!window.BlanktimeValue.equal(item.payload.prefs,base.prefs)&&!window.BlanktimeValue.equal(item.payload.prefs,remote.prefs))throw Error('讀書時段設定有衝突，請先核對。');merged.prefs=remote.prefs;}
@@ -149,7 +154,13 @@ return C.resolve(remote,item.payload,item.baseCourse);
         const lib=JSON.parse(newValue||'{"courses":{}}'),old=JSON.parse(oldValue||'{"courses":{}}');
         for(const [id,doc] of Object.entries(C.documents(lib)))if(!window.BlanktimeValue.equal(C.documents(old)[id],doc))queue('course',id,doc,{baseCourse:pending['course:'+id]?.baseCourse||C.documents(old)[id]||null});
       }
-      if(key==='blanktime:planner:v1'&&newValue){const previous=pending['schedule:shared'],state=JSON.parse(newValue),before=JSON.parse(oldValue||'null')||window.BlanktimePlannerCore.blank();const protectPlanDeletes=[...new Set([...(previous?.protectPlanDeletes||[]),...(['chapter-delete','chapter-merge'].includes(source)?before.events.filter(e=>e.type==='study'&&e.source==='plan'&&state.tombstones.includes(e.id)&&!before.tombstones.includes(e.id)).map(e=>e.id):[])])];queue('schedule','shared',state,{baseState:previous?.baseState||before,protectPlanDeletes});}
+      if(key==='blanktime:planner:v1'&&newValue){
+        const previous=pending['schedule:shared'],state=JSON.parse(newValue),before=JSON.parse(oldValue||'null')||window.BlanktimePlannerCore.blank();
+        const protectPlanDeletes=[...new Set([...(previous?.protectPlanDeletes||[]),...(['chapter-delete','chapter-merge'].includes(source)?before.events.filter(e=>e.type==='study'&&e.source==='plan'&&state.tombstones.includes(e.id)&&!before.tombstones.includes(e.id)).map(e=>e.id):[])])];
+        const changed=new Set(state.events.filter(e=>!window.BlanktimeValue.equal(e,before.events.find(row=>row.id===e.id))).map(e=>e.id));
+        const autoExamIds=source==='exam-auto'?[...new Set([...(previous?.autoExamIds||[]),...changed])]: (previous?.autoExamIds||[]).filter(id=>!changed.has(id));
+        queue('schedule','shared',state,{baseState:previous?.baseState||before,protectPlanDeletes,autoExamIds});
+      }
       const progress=key.match(/^blanktime:learning:progress:([a-z0-9-]+)(:last)?$/);
       const metaId=key.match(/^blanktime:study-meta:([a-z0-9-]+)$/)?.[1];
       if(progress||metaId){const id=progress?.[1]||metaId,completed=JSON.parse(store.getItem(pk(id))||'[]'),studyMeta=JSON.parse(store.getItem(sm(id))||'{}'),payload={completed,lastId:store.getItem(pk(id)+':last')};

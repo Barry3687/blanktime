@@ -28,14 +28,20 @@
   function openExam(id,scope='neighbors'){
     const pkg=D.library().courses[id];if(!pkg)return;
     session={id,owner:S.owner,pkg,scope};
-    if(!exam.open)exam.showModal();setup();
+    if(!exam.open)exam.showModal();
+    if(scope==='quick5'){
+      const result=C.buildMockExam(pkg,{scope,completed:D.progress(id),mastery:mastery(id),meta:D.studyMeta(id)});
+      if(result.questions.length)startQuestions(result.questions);else paint(examBody,[node('p',result.message)]);
+      return;
+    }
+    setup();
   }
   function setup(){
     const {id,pkg,scope}=session,meta=D.studyMeta(id),completed=D.progress(id),grades=mastery(id);
     const rows=pkg.lessons.flatMap(l=>l.concepts),seen=new Set([...completed,...Object.keys(meta.visited||{})]),wrong=rows.filter(c=>meta.mistakes?.[c.id]?.active);
     const due=C.dueReviews(pkg,completed,grades,meta).length,stars=rows.filter(c=>meta.bookmarks?.[c.id]?.starred).length;
     const mode=select(Object.entries(modeLabels)),anchor=select([['','最近閱讀的章節'],...pkg.lessons.map(l=>[l.id,l.title])]),count=select([['5','5 題'],['10','10 題'],['15','15 題'],['all','全部']]);
-    mode.value=scope;count.value='10';
+    mode.value=Object.hasOwn(modeLabels,scope)?scope:'neighbors';count.value='10';
     const anchorLabel=label('基準章節',anchor);anchorLabel.hidden=mode.value!=='neighbors';
     mode.onchange=()=>{anchorLabel.hidden=mode.value!=='neighbors';};
     const message=node('p');message.setAttribute('role','status');
@@ -79,7 +85,9 @@
     const draft=node('textarea');draft.rows=2;draft.maxLength=4000;draft.value=drafts[index]||'';draft.oninput=()=>{drafts[index]=draft.value;};
     const prev=button('上一題',()=>{session.index--;question();}),next=button('下一題',()=>{session.index++;question();});
     prev.disabled=index===0;next.disabled=index+1===questions.length;
-    paint(examBody,[node('h3','第 '+(index+1)+' / '+questions.length+' 題'),jump,rich('p',q.chapterTitle),fieldset,label('一句話推導（選填）',draft),actions(prev,next,button('提交考卷',submit))]);
+    const controls=actions(prev,next,button('提交考卷',submit));controls.classList.add('mock-sticky-actions');
+    paint(examBody,[node('h3','第 '+(index+1)+' / '+questions.length+' 題'),jump,rich('p',q.chapterTitle),fieldset,label('一句話推導（選填）',draft),controls]);
+    exam.scrollTop=0;
   }
   async function submit(){
     const current=session,{id,owner,pkg,questions,choices}=current;
@@ -110,8 +118,16 @@
     nodes.push(button('回開考設定',setup));
     for(const [i,q] of questions.entries()){
       const quiz=q.concept.quiz,card=node('section');card.className='study-tool-card';
-      card.append(rich('h3','第 '+(i+1)+' 題 · '+q.concept.title),rich('p',quiz.prompt),node('p','你的答案 '+labelOption(choices[i]??-1)+' · 正確答案 '+labelOption(q.optionOrder.indexOf(quiz.answer))));
-      q.optionOrder.forEach((original,j)=>card.append(rich('p',labelOption(j)+'. '+quiz.options[original]+' · '+quiz.explanations[original])));
+      const heading=rich('h3','第 '+(i+1)+' 題 · '+q.concept.title);
+      const badge=node('span',correct[i]?'✓':'✕');badge.className='quiz-result-badge '+(correct[i]?'is-correct':'is-wrong');
+      badge.setAttribute('role','img');badge.setAttribute('aria-label',correct[i]?'答對':'答錯或未作答');heading.prepend(badge);
+      card.append(heading,rich('p',quiz.prompt),node('p','你的答案 '+labelOption(choices[i]??-1)+' · 正確答案 '+labelOption(q.optionOrder.indexOf(quiz.answer))));
+      q.optionOrder.forEach((original,j)=>{
+        const right=original===quiz.answer,wrong=!right&&choices[i]===j;
+        const row=node('div'),mark=node('span',right?'✓':wrong?'✕':'');
+        row.className='mock-review-option'+(right?' is-correct':wrong?' is-wrong':'');mark.className='option-mark';mark.setAttribute('aria-hidden','true');
+        row.append(mark,rich('p',labelOption(j)+'. '+quiz.options[original]+' · '+quiz.explanations[original]));card.append(row);
+      });
       if(quiz.solution)card.append(rich('p',quiz.solution));
       if(quiz.examShortcut)card.append(rich('p','考場速解 · '+quiz.examShortcut));
       card.append(actions(button('前往原觀念複習 →',()=>readConcept(exam,id,q.conceptId)),button('複製本題給 AI 批改',async()=>{

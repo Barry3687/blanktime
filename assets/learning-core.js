@@ -248,7 +248,13 @@
     const focused=scope==='due'?pool.filter(r=>due.has(r.conceptId)):scope==='mistakes'?pool.filter(active):pool.filter(r=>meta.bookmarks?.[r.conceptId]?.starred);
     const limit=count==='all'?Infinity:Math.max(0,Number(count)||0);
     let chosen;
-    if(scope!=='neighbors')chosen=shuffled(focused,rng).slice(0,limit);
+    if(scope==='quick5'){
+      const weak=new Set(['F','C','B']);
+      const grade=id=>mastery[id]??pkg.study?.find(c=>c.chapterId===id)?.mastery;
+      const order=new Map([...due].map((id,i)=>[id,i]));
+      const rank=row=>due.has(row.conceptId)?0:active(row)?1:weak.has(grade(row.chapterId))?2:3;
+      chosen=shuffled(pool,rng).sort((a,b)=>rank(a)-rank(b)||(order.get(a.conceptId)??Infinity)-(order.get(b.conceptId)??Infinity)).slice(0,5);
+    }else if(scope!=='neighbors')chosen=shuffled(focused,rng).slice(0,limit);
     else{
       const recent=[...pool].sort((a,b)=>(meta.visited?.[b.conceptId]||0)-(meta.visited?.[a.conceptId]||0))[0];
       const lastDone=[...completed].reverse().map(id=>pool.find(q=>q.conceptId===id)).find(Boolean);

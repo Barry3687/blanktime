@@ -23,6 +23,43 @@
     return prefs;
   }
   function blank(){return {version:1,events:[],courses:[],tombstones:[],prefs:{dayStart:540,dayEnd:1320,maxStudyMinutes:240}};}
+  const validTagId=id=>typeof id==='string'&&id.trim()!==''&&id.length<=120;
+  const validTagCourse=id=>typeof id==='string'&&id.trim()!==''&&id.length<=200;
+  function validateTimerTags(tags){
+    if(!tags||Object.prototype.toString.call(tags)!=='[object Object]'||Object.keys(tags).length>20000)throw Error('專注課程標籤格式錯誤');
+    for(const [id,tag] of Object.entries(tags)){
+      if(!validTagId(id)||!tag||Object.prototype.toString.call(tag)!=='[object Object]'||Object.keys(tag).length!==2||!Object.hasOwn(tag,'courseId')||!Object.hasOwn(tag,'updatedAt')||!validTagCourse(tag.courseId)||!Number.isFinite(tag.updatedAt))throw Error('專注課程標籤格式錯誤');
+    }
+  }
+  function mergeTimerTags(local,remote){
+    if(local===undefined&&remote===undefined)return undefined;
+    if(local!==undefined)validateTimerTags(local);
+    if(remote!==undefined)validateTimerTags(remote);
+    const rows=new Map(Object.entries(remote||{}));
+    for(const [id,a] of Object.entries(local||{})){
+      const b=rows.get(id);
+      if(!b||a.updatedAt>b.updatedAt||a.updatedAt===b.updatedAt&&values.canonical(a)>values.canonical(b))rows.set(id,a);
+    }
+    return Object.fromEntries(rows);
+  }
+  function autoCompletePastExams(state,now=Date.now()){
+    const ids=state.events.filter(e=>{
+      if(e.type!=='exam'||e.completed===true||e.manualIncomplete===true)return false;
+      const at=e.end?stamp(e.date,minutes(e.end)):e.deadline?Date.parse(e.deadline):day(addDays(e.date,1)).getTime();
+      return at<=now;
+    }).map(e=>e.id);
+    if(!ids.length)return {state,changed:false,ids};
+    const targets=new Set(ids),next=JSON.parse(JSON.stringify(state));
+    for(const e of next.events)if(targets.has(e.id)){e.completed=true;e.updatedAt=now;}
+    return {state:validate(next),changed:true,ids};
+  }
+  function eventVisibility(event){
+    const important=IMPORTANT.includes(event?.type||'task');
+    return {
+      includeCalendar:typeof event?.includeCalendar==='boolean'?event.includeCalendar:event?.id?isCalendarEvent(event):important,
+      includeMatrix:event?.includeMatrix??important
+    };
+  }
   function validate(state){
     if(state?.version!==1||!Array.isArray(state.events)||!Array.isArray(state.courses)||!Array.isArray(state.tombstones))throw Error('行程資料格式錯誤');
     const ids=new Set();
@@ -54,6 +91,7 @@
     if(state.calendarPrefs?.autoSync!==undefined&&typeof state.calendarPrefs.autoSync!=='boolean')throw Error('節日同步選項錯誤');
     if(state.calendarPrefs?.showTaiwanHolidays!==undefined&&typeof state.calendarPrefs.showTaiwanHolidays!=='boolean')throw Error('節日顯示設定錯誤');
     for(const key of ['academicMarks','calendarPrefs','uiPrefs','reminderPrefs'])if(state[key]?.updatedAt!==undefined&&!Number.isFinite(state[key].updatedAt))throw Error('校曆設定版本錯誤');
+    if(state.timerTags!==undefined)validateTimerTags(state.timerTags);
     if(state.reminderPrefs!==undefined)reminderPrefs(state.reminderPrefs);
     return state;
   }
@@ -163,7 +201,7 @@
     if(!remote)return validate(local);
     const out=JSON.parse(JSON.stringify(remote));const tombstones=new Set([...(remote.tombstones||[]),...(local.tombstones||[])]);
     for(const kind of ['events','courses','studyCourses']){const rows=new Map((remote[kind]||[]).map(x=>[x.id,x]));for(const row of local[kind]||[]){const old=rows.get(row.id);if(old&&!values.equal(old,row)&&old.updatedAt===row.updatedAt)throw Error('行程有同版本衝突');if(!old||(row.updatedAt||0)>=(old.updatedAt||0))rows.set(row.id,row);}out[kind]=[...rows.values()].filter(x=>!tombstones.has(x.id));}
-    out.tombstones=[...tombstones];out.prefs=local.prefs;out.deadlines=mergeDeadlines(local,remote);for(const key of ['academicMarks','calendarPrefs','uiPrefs','reminderPrefs']){const value=mergeSetting(local,remote,key);if(value!==undefined)out[key]=value;}return validate(out);
+    out.tombstones=[...tombstones];out.prefs=local.prefs;out.deadlines=mergeDeadlines(local,remote);const tags=mergeTimerTags(local.timerTags,remote.timerTags);if(tags!==undefined)out.timerTags=tags;for(const key of ['academicMarks','calendarPrefs','uiPrefs','reminderPrefs']){const value=mergeSetting(local,remote,key);if(value!==undefined)out[key]=value;}return validate(out);
   }
   function remainingMinutes(state,id,total){return Math.max(0,total-state.events.filter(e=>e.taskId===id&&e.source==='plan'&&e.type==='study'&&e.completed&&e.start).reduce((n,e)=>n+minutes(e.end)-minutes(e.start),0));}
   function mergeDeadlines(local,remote,base){
@@ -240,5 +278,5 @@
       const slots=gaps.map(g=>({date:addDays(date,Math.floor(g.start/1440)),start:time(g.start%1440),end:time(g.end%1440),minutes:g.end-g.start}));out.push({date,slots,minutes:slots.reduce((n,x)=>n+x.minutes,0)});
     }return out;
   }
-  const api={DEFAULT_REMINDERS,reminderPrefs,weeklyLayout,weeklyFreeSlots,dayEnd,normalizeCourseCode,mergeSetting,DEFAULT_IMPORTANCE,eventDeadline,courseDeadline,groupAgenda,applyCoursePlan,TIMETABLE_HOUR,courseSummary,dateKey,day,addDays,minutes,time,blank,validate,forDay,isCalendarEvent,calendarForDay,status,retainPlan,priority,matrix,createPlan,merge,remainingMinutes,mergeDeadlines,reschedule,layoutMatrix,cancelClass,undoClassChange,markStudy,unfinished,deadlineEvents,fullForDay,weekStart,timetable};scope.BlanktimePlannerCore=api;if(typeof module!=='undefined')module.exports=api;
+  const api={validTagId,validTagCourse,mergeTimerTags,autoCompletePastExams,eventVisibility,DEFAULT_REMINDERS,reminderPrefs,weeklyLayout,weeklyFreeSlots,dayEnd,normalizeCourseCode,mergeSetting,DEFAULT_IMPORTANCE,eventDeadline,courseDeadline,groupAgenda,applyCoursePlan,TIMETABLE_HOUR,courseSummary,dateKey,day,addDays,minutes,time,blank,validate,forDay,isCalendarEvent,calendarForDay,status,retainPlan,priority,matrix,createPlan,merge,remainingMinutes,mergeDeadlines,reschedule,layoutMatrix,cancelClass,undoClassChange,markStudy,unfinished,deadlineEvents,fullForDay,weekStart,timetable};scope.BlanktimePlannerCore=api;if(typeof module!=='undefined')module.exports=api;
 })(typeof window==='undefined'?globalThis:window);

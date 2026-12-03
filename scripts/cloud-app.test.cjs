@@ -150,6 +150,16 @@ async function main(){
   deviceA.window.BlanktimeStore.setItem(scheduleKey,JSON.stringify(sa));await settle();await deviceA.retry();await deviceB.retry();
   assert.equal(JSON.parse(deviceB.window.BlanktimeStore.getItem(scheduleKey)).deadlines[pkg.courseId].at,sa.deadlines[pkg.courseId].at);
   assert.equal(JSON.parse(deviceB.window.BlanktimeStore.getItem(scheduleKey)).reminderPrefs.examEnabled,true);
+  deviceB.context.navigator.onLine=false;
+  const offlinePlan=JSON.parse(deviceB.window.BlanktimeStore.getItem(scheduleKey));
+  offlinePlan.timerTags={'tag-same':{courseId:'older',updatedAt:10},'tag-other':{courseId:pkg.courseId,updatedAt:10}};
+  deviceB.window.BlanktimeStore.setItem(scheduleKey,JSON.stringify(offlinePlan));await settle();
+  const latestPlan=JSON.parse(deviceA.window.BlanktimeStore.getItem(scheduleKey));
+  latestPlan.timerTags={'tag-same':{courseId:pkg.courseId,updatedAt:20}};
+  deviceA.window.BlanktimeStore.setItem(scheduleKey,JSON.stringify(latestPlan));await settle();await deviceA.retry();
+  deviceB.context.navigator.onLine=true;await deviceB.retry();await deviceB.retry();await deviceA.retry();
+  assert.deepEqual(JSON.parse(deviceA.window.BlanktimeStore.getItem(scheduleKey)).timerTags,{'tag-same':{courseId:pkg.courseId,updatedAt:20},'tag-other':{courseId:pkg.courseId,updatedAt:10}});
+
   sa=JSON.parse(deviceA.window.BlanktimeStore.getItem(scheduleKey));
   sa.courses=[{id:'fixed',title:'固定課程',weekday:4,start:'09:00',end:'12:00',from:'2026-11-01',to:'2026-12-31',exceptions:[],skipHolidays:true,updatedAt:1}];
   sa=pa.reschedule(sa,'fixed','2026-11-26','2026-11-27','10:05','12:05',Date.now(),'makeup');

@@ -129,7 +129,7 @@ function renderConcept() {
   savedProgress.visit(concept.id);
   const D=window.BlanktimeData,C=window.BlanktimeLearningCore;
   if(spa)D.updateStudyMeta(currentCourseId,m=>({...m,visited:{...m.visited,[concept.id]:Date.now()}}));
-  const quizState = quizStates.get(concept.id) || { choice: null, attempted: false, correct: false, revealed: false, feedback: "先選一個答案，再確認你的理解。", numericInput: "", numericFeedback: "" };
+  const quizState = quizStates.get(concept.id) || { choice: null, submittedChoice: null, attempted: false, correct: false, revealed: false, feedback: "先選一個答案，再確認你的理解。", numericInput: "", numericFeedback: "" };
   quizStates.set(concept.id, quizState);
   if (window.MathJax?.typesetClear) window.MathJax.typesetClear([target]);
   target.replaceChildren();
@@ -157,24 +157,39 @@ function renderConcept() {
   quiz.append(element("h2", "換你試試看"));
   const form = element("form");
   const fieldset = element("fieldset"); fieldset.append(rich("legend", concept.quiz.prompt));
+  const optionRows=[];
+  function syncOptionMarks(){
+    for(const [i,{label,mark,radio}] of optionRows.entries()){
+      const submitted=quizState.attempted&&quizState.submittedChoice!==null;
+      const right=submitted&&i===concept.quiz.answer,wrong=submitted&&!right&&i===quizState.submittedChoice;
+      label.classList.toggle('is-correct',right);label.classList.toggle('is-wrong',wrong);
+      mark.textContent=right?'✓':wrong?'✕':'';
+      if(right||wrong)radio.setAttribute('aria-label',concept.quiz.options[i]+'，'+(right?'正確答案':'所選答案錯誤'));else radio.removeAttribute('aria-label');
+    }
+  }
   concept.quiz.options.forEach((option, i) => {
     const label = element("label", undefined, "option");
     const radio = element("input"); radio.type = "radio"; radio.name = "answer"; radio.value = String(i); radio.required = true;
     radio.checked = quizState.choice === i;
     radio.addEventListener("change", () => {
       quizState.choice = i;
+      quizState.submittedChoice = null;
+      solution.hidden = true;
+      syncOptionMarks();
       quizState.correct = false;
       quizState.feedback = "已選擇答案，請確認你的理解。";
       feedback.textContent = quizState.feedback;
       feedback.classList.remove("correct");
       continueButton.disabled = !(quizState.revealed || savedProgress.completed.includes(concept.id));
     });
-    label.append(radio, rich("span",`${String.fromCharCode(65 + i)}. ${option}`)); fieldset.append(label);
+    const mark=element('span','','option-mark');mark.setAttribute('aria-hidden','true');optionRows.push({label,mark,radio});
+    label.append(radio, mark, rich("span",`${String.fromCharCode(65 + i)}. ${option}`)); fieldset.append(label);
   });
   const feedback = element("p", quizState.feedback, "feedback"); feedback.setAttribute("role", "status");
   feedback.classList.toggle("correct", quizState.correct);
   const submit = element("button", "提交答案", "action-button quiz-submit"); submit.type = "submit";
-  const solution = element("div", undefined, "solution"); solution.hidden = !quizState.revealed;
+  const solution = element("div", undefined, "solution"); solution.hidden = quizState.submittedChoice === null;
+  syncOptionMarks();
   solution.setAttribute("aria-live", "polite");
   solution.append(element("h3", `正確答案：${String.fromCharCode(65 + concept.quiz.answer)}`));
   concept.quiz.explanations.forEach((explanation, i) => solution.append(rich("p", `${String.fromCharCode(65 + i)}. ${explanation}`)));
@@ -191,6 +206,7 @@ function renderConcept() {
     const correct = Number(selected) === concept.quiz.answer;
     if(spa&&!correct)D.updateStudyMeta(currentCourseId,m=>C.recordLessonQuiz(m,concept.id,{correct}));
     quizState.choice = Number(selected);
+    quizState.submittedChoice = Number(selected);
     quizState.attempted = true;
     quizState.correct = correct;
     quizState.revealed = true;
@@ -199,6 +215,7 @@ function renderConcept() {
     feedback.textContent = quizState.feedback;
     feedback.classList.toggle("correct", correct);
     solution.hidden = false;
+    syncOptionMarks();
     continueButton.disabled = false;
     renderMath(solution);
     submit.textContent = "再次提交答案";

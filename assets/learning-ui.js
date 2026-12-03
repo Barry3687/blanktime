@@ -24,7 +24,7 @@
     $('learning-reader').hidden=false;$('learning-overview').hidden=true;$('learning-course-title').textContent=catalog().find(r=>r.courseId===id)?.title||pkg.title;
     $('learning-course-title').dataset.courseId=id;$('learning-chapter-nav').replaceChildren();
     for(const lesson of pkg.lessons){const b=button(lesson.title,()=>openConcept(id,(lesson.concepts.find(c=>!D.progress(id).includes(c.id))||lesson.concepts[0]).id));b.setAttribute('aria-current',String(lesson.concepts.some(c=>c.id===conceptId)));$('learning-chapter-nav').append(b);}
-    lastPackage=pkg;reader.open(pkg,conceptId);renderRecent();$('sidebar').classList.remove('is-open');$('menu-toggle').setAttribute('aria-expanded','false');$('learning-reader').querySelector('.learning-reading-area').scrollTop=0;
+    window.BlanktimeFocus?.enter(id);lastPackage=pkg;reader.open(pkg,conceptId);renderRecent();$('sidebar').classList.remove('is-open');$('menu-toggle').setAttribute('aria-expanded','false');$('learning-reader').querySelector('.learning-reading-area').scrollTop=0;
   }
   function touchRecentCourse(id){
     if(!D.library().courses[id])return;
@@ -55,7 +55,7 @@
   function openHub(id){
     const row=catalog().find(r=>r.courseId===id);if(!row){toast('課程已刪除或尚未同步');return;}if(hubId!==id)resetConceptSearch();if(row.material)D.select(id);hubId=id;view='hub';hubSignature=null;reader?.invalidate();hubPreview=null;
     $('learning-reader').hidden=true;$('learning-overview').hidden=true;$('learning-course-hub').hidden=false;
-    renderHub();renderRecent();window.scrollTo({top:0,behavior:'auto'});
+    window.BlanktimeFocus?.enter(id);renderHub();renderRecent();window.scrollTo({top:0,behavior:'auto'});
   }
 
   function chapterLabel(title,index){return /^(?:第\s*[0-9一二三四五六七八九十百]+\s*章|(?:ch|chapter)\s*\d+)/i.test(title.trim())?title:'第'+(index+1)+'章・'+title;}
@@ -87,7 +87,7 @@
       const exam=button(wrong?'⚡ 模擬考（'+wrong+' 錯題）':'⚡ 模擬考與錯題本',()=>BlanktimeStudySession.openExam(hubId));
       exam.id='hub-mock-exam';
       const cheat=button('📋 重點速查表',()=>BlanktimeStudySession.openCheat(hubId));cheat.id='hub-cheat-sheet';
-      actions.append(exam,cheat);
+      actions.append(exam,button('⚡ 3 分鐘 5 題快刷',()=>BlanktimeStudySession.openExam(hubId,'quick5')),cheat);
       const due=C.dueReviews(pkg,done,mastery,meta).length;
       if(due)info.append(button('今日有 '+due+' 題待複習 →',()=>BlanktimeStudySession.openExam(hubId,'due')));
     }
@@ -155,7 +155,7 @@
     if(!$('material-course-dialog').open)$('material-course-dialog').showModal();
   }
   $('material-import-close').onclick=()=>$('material-import-dialog').close();$('material-course-close').onclick=()=>$('material-course-dialog').close();
-  window.BlanktimeLearningUI=Object.freeze({promptCourseId:()=>view==='hub'?hubId:reader?.courseId||D.activeId(),touchRecentCourse,catalog,overview,home,openHub,openConcept,openCourse,importMaterial,details,removeCourse,removeChapter,backup:()=>window.BlanktimeSettings.open('backup'),toast,refresh});
+  window.BlanktimeLearningUI=Object.freeze({visibleCourseId:()=>view==='hub'?hubId:view==='reader'?reader?.courseId||null:null,promptCourseId:()=>view==='hub'?hubId:reader?.courseId||D.activeId(),touchRecentCourse,catalog,overview,home,openHub,openConcept,openCourse,importMaterial,details,removeCourse,removeChapter,backup:()=>window.BlanktimeSettings.open('backup'),toast,refresh});
   const menu=window.BlanktimeCourseMenu.bind(document.querySelector('[data-panel="materials"]'),target=>{const card=target.closest('[data-course-id]');if(card)return {id:card.dataset.courseId,element:card};if(target.closest('#concept-nav')&&reader?.courseId)return {id:reader.courseId,element:$('learning-course-title')};return null;},id=>[['進入學習',()=>openCourse(id)],['課程詳細資訊',()=>details(id)],['加入／更新教材',()=>importMaterial(id)],['完整備份',()=>window.BlanktimeSettings.open('backup')],['刪除課程',()=>removeCourse(id)]]);
   function newCourse(){const dialog=$('study-course-dialog');$('study-course-form').reset();$('study-course-error').textContent='';dialog.showModal();}
   $('study-course-close').onclick=()=>$('study-course-dialog').close();$('learning-new-course').onclick=newCourse;$('learning-new-course-head').onclick=newCourse;

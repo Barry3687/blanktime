@@ -51,6 +51,58 @@
       else if(key==='?'){e.preventDefault();document.getElementById('shortcut-help').hidden=!document.getElementById('shortcut-help').hidden;}
     });
     const frame = document.getElementById('pomodoro-frame');
+    root.dataset.currentPage ||= pages.find(b=>b.getAttribute('aria-pressed')==='true')?.dataset.page||'today';
+    const focus=window.BlanktimeFocusCore,focusKey='blanktime:focus-target:v1',timerKey='window-seat-pomodoro-v1';
+    let owner=store.owner,target=readTarget(),courseOptions='';
+    const select=document.getElementById('focus-course'),targetLabel=root.querySelector('[data-focus-target]');
+    function readTarget(){
+      try{const saved=JSON.parse(store.getItem(focusKey)||'null');return saved?{...focus.initial(),...saved}:focus.initial();}
+      catch{return focus.initial();}
+    }
+    function setTarget(next){
+      if(next===target)return;
+      target=next;
+      try{store.setItem(focusKey,JSON.stringify(target));}catch{}
+    }
+    function visibleCourse(){
+      if(root.dataset.currentPage!=='materials')return null;
+      return window.BlanktimeLearningUI?.visibleCourseId()||null;
+    }
+    function observeTimer(){
+      if(owner!==store.owner){owner=store.owner;target=readTarget();}
+      try{setTarget(focus.observe(target,JSON.parse(store.getItem(timerKey)||'null')?.timer));}catch{}
+    }
+    function showFocus(){
+      observeTimer();
+      const courses=window.BlanktimeLearningUI?.catalog()||[],signature=JSON.stringify(courses.map(c=>[c.courseId,c.title]));
+      if(signature!==courseOptions){select.replaceChildren(new Option('自由專注',''),...courses.map(c=>new Option(c.title,c.courseId)));courseOptions=signature;}
+      select.value=courses.some(c=>c.courseId===target.courseId)?target.courseId:'';
+      const timer=timerAPI()?.snapshot();
+      const id=target.active&&timer?.phase==='focus'&&timer.status!=='idle'?target.active.courseId:target.courseId;
+      const name=courses.find(c=>c.courseId===id)?.title||'番茄鐘';
+      if(targetLabel.textContent!==name){targetLabel.textContent=name;targetLabel.title=name;}
+    }
+    select.onchange=()=>{observeTimer();setTarget(focus.choose(target,select.value||null));showFocus();};
+    const enterFocus=id=>{observeTimer();setTarget(focus.enter(target,id));showFocus();};
+    window.BlanktimeFocus={enter:enterFocus};
+    window.addEventListener('blanktime:page',()=>{const id=visibleCourse();if(id)enterFocus(id);else showFocus();});
+    window.addEventListener('blanktime:planner-updated',showFocus);
+    window.addEventListener('blanktime:library-refresh',showFocus);
+    window.addEventListener('blanktime:store-change',e=>{
+      if(e.detail.key===focusKey&&e.detail.source==='other-tab')target=readTarget();
+      if(e.detail.key===timerKey||e.detail.key===focusKey&&e.detail.source==='other-tab')showFocus();
+    });
+    window.addEventListener('message',e=>{
+      const data=e.data,P=window.BlanktimePlannerCore;
+      if(e.origin!==location.origin||e.source!==frame.contentWindow||data?.type!=='blanktime:pomodoro-finished'||!Number.isFinite(data.at)||owner!==store.owner)return;
+      const result=focus.finish(target,data,visibleCourse(),Date.now());
+      setTarget(result.state);
+      if(result.tag&&P.validTagId(data.recordId)&&P.validTagCourse(result.tag.courseId)){
+        const planner=window.BlanktimePlanner;
+        if(planner&&!Object.hasOwn(planner.read().timerTags||{},data.recordId))planner.mutate(state=>{state.timerTags={...state.timerTags,[data.recordId]:result.tag};});
+      }
+      showFocus();
+    });
     const measureChrome = () => root.style.setProperty('--bt-chrome-height', (root.querySelector('.bt-header').offsetHeight+(document.getElementById('unfinished-bar')?.offsetHeight||0)) + 'px');
     const chromeObserver = new ResizeObserver(measureChrome);
     chromeObserver.observe(root.querySelector('.bt-header'));chromeObserver.observe(document.getElementById('unfinished-bar'));
@@ -72,6 +124,6 @@
       root.querySelector('[data-timer-toggle]').textContent = t.status === 'running' ? '⏸ 暫停' : t.status === 'paused' ? '▶ 繼續' : '▶ 開始';
     }
     setInterval(renderTimer, 250);
-    frame.addEventListener('load', renderTimer);
+    frame.addEventListener('load',()=>{renderTimer();showFocus();});
   })();
 
