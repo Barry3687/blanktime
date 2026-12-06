@@ -37,7 +37,7 @@
    panel.append(node('strong',row.title),node('span',status+' · 今日建議 '+row.recommended.length+' / '+row.quota+' 課'));
    for(const task of row.recommended){
     const time=task.event?' · 已排 '+task.event.start+'–'+task.event.end:'';
-    panel.append(action(task.title+time,()=>D.openConcept(row.id,task.conceptId)));
+    const pick=action('',()=>D.openConcept(row.id,task.conceptId));window.BlanktimeMathText?window.BlanktimeMathText.text(pick,task.title+time):pick.textContent=task.title+time;panel.append(pick);
     if(!task.event)tasks.push(task);
    }
    learn.append(panel);
@@ -65,7 +65,7 @@
    }));
    row.append(action('取消預覽',()=>{preview=null;render();}));learn.append(row);
   }
-  host.replaceChildren(review,learn);
+  host.replaceChildren(review,learn);window.BlanktimeMathText?.typeset(host);
  }
  function renderHealth(rows,counts,now,schedule){
   const host=$('study-live');$('study-demo').hidden=rows.length>0;
@@ -125,8 +125,9 @@
  function renderCompleted(){
   const data=I.completedEvents(BlanktimePlanner.read()),filter=$('completed-items-filter').value,types={task:'一般事項',assignment:'作業',report:'報告',exam:'考試',meeting:'會議',study:'讀書時段'};
   const items=data.items.filter(e=>filter==='all'||filter==='academic'&&['exam','assignment','report'].includes(e.type)||filter==='general'&&['task','meeting'].includes(e.type)||filter==='study'&&e.type==='study'),host=$('completed-items-list');host.replaceChildren();$('completed-items-count').textContent='共 '+items.length+' 項（全部 '+data.total+' 項）';
-  for(const e of items){const b=node('button',undefined,'completed-event'+(e.type==='exam'?' is-exam':e.type==='study'?' is-study':''));b.type='button';b.dataset.eventId=e.id;b.append(node('strong',e.title),node('span',e.date+(e.start?' · '+e.start+(e.end?'–'+e.end:''):'')+' · '+types[e.type]));if(e.note)b.append(node('span',e.note,'completed-note'));b.onclick=()=>BlanktimePlanner.showEventDetails(e.id);host.append(b);}
+  for(const e of items){const b=node('button',undefined,'completed-event'+(e.type==='exam'?' is-exam':e.type==='study'?' is-study':''));b.type='button';b.dataset.eventId=e.id;const title=node('strong');window.BlanktimeMathText?window.BlanktimeMathText.text(title,e.title):title.textContent=e.title;b.append(title,node('span',e.date+(e.start?' · '+e.start+(e.end?'–'+e.end:''):'')+' · '+types[e.type]));if(e.note)b.append(node('span',e.note,'completed-note'));b.onclick=()=>BlanktimePlanner.showEventDetails(e.id);host.append(b);}
   if(!items.length)host.append(node('p',data.total?'這個分類尚無已完成事項。':'尚無已完成事項。完成作業、考試或讀書時段後會記錄在這裡。','bt-muted'));
+  window.BlanktimeMathText?.typeset(host);
  }
  $('summary-completed').onclick=()=>{renderCompleted();if(!$('completed-items-dialog').open)$('completed-items-dialog').showModal();};$('completed-items-close').onclick=()=>$('completed-items-dialog').close();$('completed-items-filter').onchange=renderCompleted;
  function calendarSettings(){const f=$('calendar-settings-form'),state=BlanktimePlanner.read();f.reset();for(const key of Object.keys(I.markNames))f.elements[key].value=state.academicMarks?.[key]||'';f.elements.showTaiwanHolidays.checked=state.calendarPrefs?.showTaiwanHolidays!==false;f.elements.autoSync.checked=state.calendarPrefs?.autoSync!==false;holidayStatus();$('calendar-settings-error').textContent='';if($('settings-dialog').open)$('settings-dialog').close();$('calendar-settings-dialog').showModal();}

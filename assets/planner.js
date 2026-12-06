@@ -3,9 +3,27 @@
   const core=window.BlanktimePlannerCore,store=window.BlanktimeStore,$=id=>document.getElementById(id),KEY='blanktime:planner:v1';
   const labels={task:'待辦',assignment:'作業',report:'報告',exam:'考試',meeting:'重要事項',study:'讀書',class:'固定課表',rest:'休息',flex:'彈性時間',holiday:'節日／假日'};
   const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
+  // Titles may hold $...$; render them as text nodes, then let the local MathJax typeset the host (stale runs are skipped).
+  const mathRuns=new WeakMap();
+  function mathText(node,text){if(window.BlanktimeStudyTools?.inline)window.BlanktimeStudyTools.inline(node,String(text??''));else node.textContent=String(text??'');return node;}
+  function typesetMath(host){if(!host)return;const run=(mathRuns.get(host)||0)+1;mathRuns.set(host,run);if(!window.BlanktimeStudyTools?.hasMath(host.textContent)||typeof ensureLocalMathJax!=='function')return;
+    ensureLocalMathJax().then(()=>{if(mathRuns.get(host)!==run||!host.isConnected)return;window.MathJax.typesetClear?.([host]);return window.MathJax.typesetPromise([host]);}).catch(()=>{});}
+  window.BlanktimeMathText={text:mathText,typeset:typesetMath};
   const button=(text,fn)=>{const b=el('button',text);b.type='button';b.onclick=fn;return b;};
   let state,selected=core.dateKey(new Date()),month=selected.slice(0,7),preview=null,daily=core.dateKey(new Date()),detailFull=false,weekCursor=selected;
   function load(){try{state=core.validate(JSON.parse(store.getItem(KEY)||'null')||core.blank());}catch(e){state=core.blank();$('planner-status').textContent='原行程資料無法讀取，請先備份再修正：'+e.message;}}
+  // Remember only the ids added by the latest confirmed plan, scoped to the current account.
+  let planUndo=null;
+  function paintPlanUndo(){if(planUndo&&planUndo.owner!==store.owner)planUndo=null;const b=$('plan-undo-added');if(b)b.hidden=!planUndo;}
+  async function clearPlan(options,{title='清除本週自動排程？',accept='確認清除'}={}){
+    const say=text=>{$('planner-status').textContent=text;window.BlanktimeLearningUI?.toast?.(text);};
+    let result;try{result=core.clearPlanEvents(state,options);}catch(e){say('無法清除：'+e.message);return null;}
+    if(!result.removedCount){say('沒有可清除的未完成自動排程；固定課表、手動事項與已完成紀錄都保留。');return 0;}
+    const owner=store.owner;
+    if(!await window.BlanktimeDialogs.ask('將移除共 '+result.removedCount+' 筆未完成自動排程（讀書 '+result.studyCount+' 筆、休息／彈性 '+result.restFlexCount+' 筆）；固定課表、手動事項與已完成紀錄皆會保留。',{title,accept,danger:true}))return null;
+    if(owner!==store.owner){say('帳號已切換，未清除任何排程。');return null;}
+    try{const fresh=core.clearPlanEvents(state,options);if(!fresh.removedCount){say('沒有可清除的未完成自動排程。');return 0;}save(fresh.state);say('已移除 '+fresh.removedCount+' 筆未完成自動排程（讀書 '+fresh.studyCount+' 筆、休息／彈性 '+fresh.restFlexCount+' 筆）。');return fresh.removedCount;}catch(e){say('未清除：'+e.message);return null;}
+  }
   function clearPreview(){preview=null;$('plan-confirm').hidden=true;$('plan-cancel').hidden=true;$('plan-preview').replaceChildren();$('plan-preview').hidden=true;}
   $('plan-cancel').onclick=clearPreview;
   function save(next,source='local'){core.validate(next);const previous=state;state=next;try{store.setItem(KEY,JSON.stringify(next),source);}catch(e){state=previous;throw e;}clearPreview();render();window.dispatchEvent(new Event('blanktime:planner-updated'));}
@@ -25,7 +43,7 @@
   async function remove(id){if(!await BlanktimeDialogs.ask('確定移除這個事項或固定課表？',{accept:'移除',danger:true}))return false;return update(next=>{const related=next.events.filter(e=>e.id===id||e.rescheduledFrom?.courseId===id);next.events=next.events.filter(e=>!related.includes(e));next.tombstones.push(...related.map(e=>e.id));next.courses=next.courses.filter(e=>e.id!==id);next.tombstones=[...new Set([...next.tombstones,id])];});}
   function timeLabel(e){if(e.deadlineOnly)return '截止 '+new Date(e.deadline).toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit',hour12:false});return e.start?`${e.start}–${e.end}`:e.type==='holiday'?'全天':state.events.some(x=>x.source==='plan'&&x.taskId===e.id&&!x.completed)?'已有排程':'待安排';}
   function eventCard(e){
-    const card=el('div',undefined,`bt-event bt-${e.type}${e.completed?' is-completed':''}`);card.dataset.eventId=e.id;card.append(el('small',labels[e.type]),el('strong',e.title));
+    const card=el('div',undefined,`bt-event bt-${e.type}${e.completed?' is-completed':''}`);card.dataset.eventId=e.id;card.append(el('small',labels[e.type]),mathText(el('strong'),e.title));
     const status=core.status(e);if(status==='未完成')card.classList.add('is-unfinished');if(status)card.append(el('span',status,'planner-state'+(status==='未完成'?' is-unfinished':'')));
     if(e.note)card.append(el('p',e.note,'event-note'));
     if(e.type==='class'&&e.start&&core.minutes(e.end)-core.minutes(e.start)>=120){const hours=el('div',undefined,'bt-hours');for(let t=core.minutes(e.start);t<core.minutes(e.end);t+=60)hours.append(el('span',`${core.time(t)}–${core.time(Math.min(t+60,core.minutes(e.end)))}`));card.append(hours);}
@@ -59,12 +77,13 @@
       if(isToday&&!importantOnly&&!e.deadlineOnly&&group.start&&core.minutes(group.start)<=minute&&core.minutes(group.end)>minute){(box||li.querySelector('.bt-event')).classList.add('is-current');(box||li.querySelector('.bt-event')).prepend(el('span','現在 '+core.time(minute),'bt-now'));nowShown=true;}host.append(li);
     }
     if(isToday&&!importantOnly&&!nowShown)host.append(el('li','現在 '+core.time(minute),'now-line'));
+    typesetMath(host);
   }
   let detailId=null;
   function showEventDetails(id){
     const e=state.events.find(e=>e.id===id);if(!e)return;detailId=id;const host=$('event-detail-body'),actions=$('event-detail-actions');host.replaceChildren();actions.replaceChildren();$('event-detail-status').textContent='';
     const p=core.priority(e),pkg=Object.fromEntries(window.BlanktimeLearningCore.catalog(state,window.BlanktimeData.library().courses).map(c=>[c.courseId,c]))[e.courseId],due=core.eventDeadline(e);
-    host.append(el('h3',e.title),el('p','類別：'+labels[e.type]),el('p','日期／時間：'+e.date+' '+(e.start?e.start+'–'+e.end:'全天／未指定時段')),el('p','截止：'+(due?new Date(due).toLocaleString('zh-TW')+'・'+deadlineLabel(due):'未設定')));
+    host.append(mathText(el('h3'),e.title),el('p','類別：'+labels[e.type]),el('p','日期／時間：'+e.date+' '+(e.start?e.start+'–'+e.end:'全天／未指定時段')),el('p','截止：'+(due?new Date(due).toLocaleString('zh-TW')+'・'+deadlineLabel(due):'未設定')));
     const visible=core.isCalendarEvent(e);
     host.append(el('p','顯示於行事曆：'+(visible?'是':'否')));
     if(!visible&&['task','assignment','report','exam','meeting'].includes(e.type))host.append(el('p','可在「編輯」勾選「顯示在重要事項行事曆」。','bt-muted'));
@@ -76,10 +95,11 @@
     if(e.type==='study'&&e.courseId&&e.conceptId)actions.append(button('前往此觀念 →',()=>{try{window.BlanktimeData.openConcept(e.courseId,e.conceptId);$('event-detail-dialog').close();}catch(error){$('event-detail-status').textContent=error.message;}}));
     actions.append(button('編輯',()=>{$('event-detail-dialog').close();openEvent(state.events.find(x=>x.id===id));}),button('刪除',async()=>{if(await remove(id))$('event-detail-dialog').close();}));
     if(!['rest','flex','holiday'].includes(e.type))window.BlanktimeICS?.eventActions(e,host,$('event-detail-status'));
-    if(!$('event-detail-dialog').open)$('event-detail-dialog').showModal();
+    if(!$('event-detail-dialog').open)$('event-detail-dialog').showModal();typesetMath(host);
   }
   $('event-detail-close').onclick=()=>$('event-detail-dialog').close();
   function render(){
+    paintPlanUndo();
     const badges=(id,date)=>{const host=$(id),marks=window.BlanktimeInsightsCore.calendarLabels(state,date);host.replaceChildren(...marks.map(m=>el('span',m.title,'date-badge '+(m.source==='academic'?'is-academic':'is-holiday'))));host.hidden=!marks.length;};badges('today-date-badges',daily);badges('selected-date-badges',selected);window.BlanktimeHolidays?.sync(Number(month.slice(0,4)));
     const today=core.dateKey(new Date());const unfinished=core.unfinished(state);$('unfinished-bar').hidden=!unfinished.length;$('unfinished-text').textContent=unfinished.length?'尚未完成：'+[...new Set(unfinished.map(e=>e.title))].join('、'):'';$('daily-date').value=daily;$('daily-title').textContent=daily===today?'今天的安排':'每日安排';$('today-date').textContent=new Intl.DateTimeFormat('zh-TW',{dateStyle:'full'}).format(core.day(daily));agenda($('today-agenda'),daily);
     $('upcoming').replaceChildren();const due=state.events.filter(e=>!e.completed&&e.source==='user'&&['task','assignment','report','exam','meeting'].includes(e.type)).map(e=>({title:e.title,at:core.eventDeadline(e),event:e}));
@@ -403,7 +423,9 @@
     const order=$('plan-order').value;for(const row of planChapters()){const chapterIds=row.chapters.filter(c=>c.left&&!planExcluded.has(planKey(row.pkg.courseId,c.id))).map(c=>c.id);if(chapterIds.length)tasks.push(...window.BlanktimeLearningCore.courseTasks(row.pkg,row.completed,row.mastery,state,{order,chapterIds}));}
     preview=core.createPlan(next,tasks,$('plan-from').value);preview.prefs=next.prefs;preview.base=JSON.stringify(state);paintPlanPreview($('plan-preview'),preview,tasks.length);$('plan-confirm').hidden=false;$('plan-cancel').hidden=false;
     }catch(e){$('plan-preview').textContent='尚未產生：'+e.message;}};
-  $('plan-confirm').onclick=()=>{if(!preview)return;try{if(preview.base!==JSON.stringify(state))throw Error('行程已改變，請重新產生預覽。');const next=JSON.parse(JSON.stringify(state));const removed=next.events.filter(e=>e.source==='plan'&&!core.retainPlan(e)&&e.date>=preview.from&&e.date<=preview.to&&(!preview.endAt||!e.start||core.day(e.date).getTime()+core.minutes(e.start)*60000<preview.endAt));next.events=next.events.filter(e=>!removed.includes(e));next.tombstones=[...new Set([...next.tombstones,...removed.map(e=>e.id)])];const now=Date.now();for(const e of preview.events){e.id=crypto.randomUUID();e.updatedAt=now;next.events.push(e);}next.prefs=preview.prefs;save(next);$('plan-preview').hidden=false;$('plan-preview').textContent='已確認並加入每日安排。原本已過時段保留，未完成事項不會自動搬動或標成完成。';}catch(e){$('plan-preview').textContent=e.message;}};
+  $('plan-confirm').onclick=()=>{if(!preview)return;try{if(preview.base!==JSON.stringify(state))throw Error('行程已改變，請重新產生預覽。');const next=JSON.parse(JSON.stringify(state));const removed=next.events.filter(e=>e.source==='plan'&&!core.retainPlan(e)&&e.date>=preview.from&&e.date<=preview.to&&(!preview.endAt||!e.start||core.day(e.date).getTime()+core.minutes(e.start)*60000<preview.endAt));next.events=next.events.filter(e=>!removed.includes(e));next.tombstones=[...new Set([...next.tombstones,...removed.map(e=>e.id)])];const now=Date.now(),added=[];for(const e of preview.events){e.id=crypto.randomUUID();e.updatedAt=now;added.push(e.id);next.events.push(e);}next.prefs=preview.prefs;save(next);planUndo={owner:store.owner,ids:added};paintPlanUndo();$('plan-preview').hidden=false;$('plan-preview').textContent='已確認並加入每日安排。原本已過時段保留，未完成事項不會自動搬動或標成完成。';}catch(e){$('plan-preview').textContent=e.message;}};
+  $('plan-undo-added').onclick=async()=>{if(!planUndo)return;const n=await clearPlan({ids:planUndo.ids},{title:'撤銷剛加入的一週規劃？',accept:'確認撤銷'});if(n!==null)planUndo=null;paintPlanUndo();};
+  $('plan-clear-week').onclick=()=>{const from=$('plan-from').value||core.dateKey(new Date());clearPlan({from,to:core.addDays(from,6)});};
   function deadlineLabel(at){const n=Date.parse(at)-Date.now(),hours=Math.ceil(Math.abs(n)/3600000);return (n<0?'逾期 ':'剩餘 ')+(hours>=24?Math.floor(hours/24)+' 天 '+hours%24+' 小時':hours+' 小時');}
   function editDeadline(id){const event=core.courseDeadline(state,id).event;if(event){showEventDetails(event.id);return;}document.querySelector('[data-page="materials"]').click();window.BlanktimeLearningUI.openHub(id);window.BlanktimeLearningUI.details(id);}
   $('week-prev').onclick=()=>{weekCursor=core.addDays(weekCursor,-7);render();};$('week-next').onclick=()=>{weekCursor=core.addDays(weekCursor,7);render();};$('week-today').onclick=()=>{weekCursor=core.dateKey(new Date());render();};
@@ -415,7 +437,7 @@
   document.querySelectorAll('[data-importance]').forEach(b=>b.onclick=()=>{$('event-form').elements.importance.value=b.dataset.importance;$('importance-value').value=b.dataset.importance;});
   window.addEventListener('blanktime:holidays',()=>render());
   const updateEndNote=()=>{$('plan-day-end-note').textContent=core.dayEnd(core.minutes($('plan-day-start').value),$('plan-day-end').value)>=1440?'結束於隔天凌晨':'當日結束';};$('plan-day-start').addEventListener('change',updateEndNote);$('plan-day-end').addEventListener('change',updateEndNote);
-  window.BlanktimePlanner={readWeek:()=>core.weekStart(weekCursor),readWeekDate:()=>weekCursor,readMonth:()=>month,read:()=>JSON.parse(JSON.stringify(state)),readDaily:()=>daily,goToday:()=>{daily=selected=weekCursor=core.dateKey(new Date());month=selected.slice(0,7);render();},mutate:update,replace:save,editCourse:openCourse,editEvent:openEvent,editCourseEvent,showEventDetails,eventCard,remove,editDeadline,setPreferences:p=>update(next=>{next.prefs=p;}),setDeadline:(id,at)=>update(next=>{next.deadlines={...next.deadlines,[id]:{at,updatedAt:Date.now()}};}),deadlineLabel};
+  window.BlanktimePlanner={readWeek:()=>core.weekStart(weekCursor),readWeekDate:()=>weekCursor,readMonth:()=>month,read:()=>JSON.parse(JSON.stringify(state)),readDaily:()=>daily,goToday:()=>{daily=selected=weekCursor=core.dateKey(new Date());month=selected.slice(0,7);render();},mutate:update,replace:save,editCourse:openCourse,editEvent:openEvent,editCourseEvent,showEventDetails,eventCard,remove,editDeadline,clearPlan,setPreferences:p=>update(next=>{next.prefs=p;}),setDeadline:(id,at)=>update(next=>{next.deadlines={...next.deadlines,[id]:{at,updatedAt:Date.now()}};}),deadlineLabel};
   let resizeTimer;window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(render,120);});
   window.addEventListener('blanktime:page',()=>render());
   function checkPastExams(){

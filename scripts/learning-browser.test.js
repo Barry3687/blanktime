@@ -36,7 +36,7 @@
   if(w.matchMedia('(max-width:760px)').matches)d.getElementById('week-seven-days').click();
   const first=d.querySelector('[data-fixed-course-id="'+table.courses[0].id+'"]');assert(first,'課表色塊未呈現課號');
   assert(first.querySelector('.tt-professor').textContent==='測試教授','教授未顯示或帶前綴');assert(first.querySelector('.tt-room').textContent==='測試教室203','地點未顯示或帶前綴');assert(first.querySelector('.tt-time').textContent==='09:00–10:00','時間未顯示');
-  assert(parseFloat(w.getComputedStyle(first.querySelector('strong')).fontSize)>=15,'課名字體過小');assert(first.style.height==='60px','每小時格高不一致');
+  assert(parseFloat(w.getComputedStyle(first.querySelector('strong')).fontSize)>=15,'課名字體過小');assert(first.style.height==='96px','每小時格高不一致');
   first.click();assert(d.getElementById('course-detail-info').textContent.includes('CS3012'),'課程詳情未顯示課號');d.getElementById('course-detail-close').click();
   for(const theme of w.BlanktimeThemes.themes){w.BlanktimeThemes.apply(d,theme.id);frame.style.width='390px';await wait();assert(d.documentElement.scrollWidth<=w.innerWidth,'課表主題 '+theme.id+' 整頁溢出');const current=d.querySelector('[data-fixed-course-id="'+table.courses[0].id+'"]');assert(current&&w.getComputedStyle(current).overflowY==='auto','窄欄長內容無法捲動查看');}
   d.querySelector('[data-page=study]').click();const beforePlan=JSON.stringify(w.BlanktimePlanner.read());d.getElementById('plan-generate').click();assert(!d.getElementById('plan-cancel').hidden,'未顯示取消預覽');d.getElementById('plan-cancel').click();assert(d.getElementById('plan-preview').hidden&&!d.getElementById('plan-preview').textContent,'取消未清空預覽');assert(JSON.stringify(w.BlanktimePlanner.read())===beforePlan,'取消修改了行事曆');

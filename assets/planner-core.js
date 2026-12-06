@@ -2,7 +2,7 @@
   'use strict';
   const values=scope.BlanktimeValue||(typeof module!=='undefined'?require('./value.js'):null);
   const TYPES=['task','assignment','report','exam','meeting','study','rest','flex','holiday','class'];
-  const TIMETABLE_HOUR=60;
+  const TIMETABLE_HOUR=96;
   const ALWAYS_CALENDAR=Object.freeze(['exam','assignment','report']);
   const IMPORTANT=['task',...ALWAYS_CALENDAR,'meeting'];
   function dateKey(date){return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;}
@@ -344,5 +344,16 @@
       const slots=gaps.map(g=>({date:addDays(date,Math.floor(g.start/1440)),start:time(g.start%1440),end:time(g.end%1440),minutes:g.end-g.start}));out.push({date,slots,minutes:slots.reduce((n,x)=>n+x.minutes,0)});
     }return out;
   }
-  const api={rescheduleStudySlot,ALWAYS_CALENDAR,validTagId,validTagCourse,mergeTimerTags,autoCompletePastExams,eventVisibility,DEFAULT_REMINDERS,reminderPrefs,weeklyLayout,weeklyFreeSlots,dayEnd,normalizeCourseCode,mergeSetting,DEFAULT_IMPORTANCE,eventDeadline,courseDeadline,groupAgenda,applyCoursePlan,TIMETABLE_HOUR,courseSummary,dateKey,day,addDays,minutes,time,blank,validate,forDay,isCalendarEvent,calendarForDay,status,retainPlan,priority,matrix,createPlan,merge,remainingMinutes,mergeDeadlines,reschedule,layoutMatrix,cancelClass,undoClassChange,markStudy,unfinished,deadlineEvents,fullForDay,weekStart,timetable};scope.BlanktimePlannerCore=api;if(typeof module!=='undefined')module.exports=api;
+  // Undo or clear automatic plan rows only: unfinished source==='plan' study/rest/flex, never courses, user items or kept records.
+  function clearPlanEvents(state,options={}){
+    const out=JSON.parse(JSON.stringify(state)),ids=options.ids?new Set(options.ids):null;
+    const scoped=ids||options.from||options.to;
+    const hit=e=>scoped&&e.source==='plan'&&e.completed!==true&&e.manualIncomplete!==true&&!['exam','assignment','report','class','holiday','meeting'].includes(e.type)&&(ids?ids.has(e.id):(!options.from||e.date>=options.from)&&(!options.to||e.date<=options.to)&&(!options.endAt||!e.start||stamp(e.date,minutes(e.start))<options.endAt));
+    const removed=(out.events||[]).filter(hit);
+    out.events=(out.events||[]).filter(e=>!removed.includes(e));
+    out.tombstones=[...new Set([...(out.tombstones||[]),...removed.map(e=>e.id)])];
+    const restFlexCount=removed.filter(e=>['rest','flex'].includes(e.type)).length;
+    return {state:validate(out),removedCount:removed.length,studyCount:removed.length-restFlexCount,restFlexCount};
+  }
+  const api={clearPlanEvents,rescheduleStudySlot,ALWAYS_CALENDAR,validTagId,validTagCourse,mergeTimerTags,autoCompletePastExams,eventVisibility,DEFAULT_REMINDERS,reminderPrefs,weeklyLayout,weeklyFreeSlots,dayEnd,normalizeCourseCode,mergeSetting,DEFAULT_IMPORTANCE,eventDeadline,courseDeadline,groupAgenda,applyCoursePlan,TIMETABLE_HOUR,courseSummary,dateKey,day,addDays,minutes,time,blank,validate,forDay,isCalendarEvent,calendarForDay,status,retainPlan,priority,matrix,createPlan,merge,remainingMinutes,mergeDeadlines,reschedule,layoutMatrix,cancelClass,undoClassChange,markStudy,unfinished,deadlineEvents,fullForDay,weekStart,timetable};scope.BlanktimePlannerCore=api;if(typeof module!=='undefined')module.exports=api;
 })(typeof window==='undefined'?globalThis:window);
