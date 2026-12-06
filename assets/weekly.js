@@ -54,8 +54,15 @@
   for(const day of visible){const date=P.addDays(from,day),col=node('div',undefined,'tt-day'+([0,6].includes(day)?' weekend':''));col.style.gridColumn=column(day);col.dataset.weekDate=date;col.dataset.weekday=day;
    const entries=layout.timed.filter(x=>x.date===date);for(let h=8;h<22;h++){if(entries.some(x=>x.top<(h-7)*60&&x.top+x.height>(h-8)*60))continue;const start=String(h).padStart(2,'0')+':00',end=String(h+1).padStart(2,'0')+':00',blank=button('＋',()=>{if(mode==='fixed')app().editCourse({weekday:day,start,end});else app().editEvent({date,start,end,type:'task',source:'user',includeCalendar:true,includeMatrix:true});},'wk-empty');blank.style.top=(h-8)*60+'px';blank.setAttribute('aria-label',(mode==='fixed'?'新增固定課程：':'新增事項：')+date+' '+start+'–'+end);col.append(blank);}
    for(const position of entries){const e=position.item,card=e.source==='course'?classCard(e):eventCard(e);Object.assign(card.style,{top:position.top+'px',height:position.height+'px',left:position.lane/position.lanes*100+'%',width:100/position.lanes+'%'});col.append(card);}
-   const now=new Date(),minute=now.getHours()*60+now.getMinutes();if((mode==='full'||one)&&date===today&&minute>=480&&minute<1320){const line=node('div','現在 '+P.time(minute),'wk-now');line.style.top=minute-480+'px';col.append(line);}grid.append(col);
-  }host.append(grid);
+   grid.append(col);
+  }
+  // One line across every visible day column; the dot marks today's column.
+  const now=new Date(),minute=now.getHours()*60+now.getMinutes(),todayIndex=visible.findIndex(day=>P.addDays(from,day)===today);
+  if((mode==='full'||one)&&todayIndex>=0&&minute>=480&&minute<1320){
+   const line=node('div',undefined,'wk-now'),at=todayIndex/visible.length*100+'%',dot=node('span',undefined,'wk-now-dot'),label=node('span','現在 '+P.time(minute),'wk-now-label');
+   line.style.top=minute-480+'px';line.setAttribute('aria-hidden','true');dot.style.left=at;label.style.left=at;line.append(dot,label);grid.append(line);
+  }
+  host.append(grid);
   const nextDate=P.addDays(from,7),spill=[...(state.prefs.dayEnd>1440?P.forDay(state,nextDate).filter(e=>e.start&&P.minutes(e.start)<state.prefs.dayEnd-1440):[]),...(preview?.plan.events.filter(e=>e.date===nextDate).map(e=>({...e,_preview:true}))||[])];if(mode==='full'&&spill.length&&(!one||visible.includes(6))){const box=node('section',undefined,'weekly-spill');box.append(node('h4','週六作息延伸至隔日凌晨'));for(const e of spill){const card=eventCard(e);card.prepend(node('span',e.date));box.append(card);}host.append(box);}
 
  }

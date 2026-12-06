@@ -15,7 +15,7 @@
       if (page === 'study') window.dispatchEvent(new Event('blanktime:study'));
     }
     function chooseView(view) {
-      document.getElementById('month-controls').hidden=view!=='month';document.getElementById('calendar-main-actions').hidden=view!=='month';
+      document.querySelector('.calendar-month-bar').hidden=view!=='month';document.getElementById('month-controls').hidden=view!=='month';document.getElementById('calendar-main-actions').hidden=view!=='month';
       for (const button of views) button.setAttribute("aria-pressed", String(button.dataset.view === view));
       for (const calendar of calendars) calendar.hidden = calendar.dataset.calendar !== view;
     }

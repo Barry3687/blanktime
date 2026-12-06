@@ -18,6 +18,6 @@ for(const theme of w.BlanktimeThemes.themes){w.BlanktimeThemes.apply(d,theme.id)
 }
 assert(w.getComputedStyle(d.querySelector('.timetable')).minWidth==='840px','整週最小寬度不符');
 if(width===390)d.getElementById('week-single-day').click();}d.querySelector('[data-view=month]').click();assert(d.getElementById('course-list').closest('[data-calendar=week]').hidden,'月曆仍顯示冗長課表');d.querySelector('[data-view=week]').click();}}
-A.goToday();d.getElementById('week-full').click();assert(d.querySelector('.tt-heading.is-today'),'今天欄首未高亮');const now=new Date(),minute=now.getHours()*60+now.getMinutes();if(minute>=480&&minute<1320)assert(d.querySelector('.wk-now'),'今日現在時間線缺少');ok=true;
+A.goToday();d.getElementById('week-full').click();assert(d.querySelector('.tt-heading.is-today'),'今天欄首未高亮');const now=new Date(),minute=now.getHours()*60+now.getMinutes();if(minute>=480&&minute<1320){const line=d.querySelector('.wk-now'),days=[...d.querySelectorAll('.weekly-grid .tt-day')],span=days.at(-1).getBoundingClientRect().right-days[0].getBoundingClientRect().left;assert(line,'今日現在時間線缺少');assert(Math.abs(line.getBoundingClientRect().width-span)<3,'現在時間線未貫穿所有可見日欄');assert(getComputedStyle(line).pointerEvents==='none','現在時間線攔截點擊');}ok=true;
 }catch(e){result.textContent='FAIL：'+e.message;console.error(e);}finally{S.batch(saved);w.BlanktimeWeekly.cancel();w.dispatchEvent(new w.Event('blanktime:library-refresh'));frame.style.width='100%';if(ok)result.textContent='PASS：合併工作表／重疊並排／日期鎖定／空格新增兩模式／480ms長按／預覽取消確認與競態／AI指令與events-only匯入／7主題桌面390px；測試資料已還原。';}
 })();

@@ -20,8 +20,20 @@
   const originalClick=w.HTMLAnchorElement.prototype.click,downloads=[];
   try{
     page('calendar');d.querySelector('[data-view=month]').click();
+    const box2=el=>el.getBoundingClientRect(),mid=r=>r.top+r.height/2;
+    const pair=(row,left,right,label)=>{const R=box2(row),a=box2(left),b=box2(right);assert(Math.abs(a.left-R.left)<2&&Math.abs(R.right-b.right)<2&&Math.abs(mid(a)-mid(b))<4,label+'左右未對齊');};
+    frame.style.width='1200px';frame.style.height='900px';await wait();
+    pair(d.querySelector('.calendar-header-row'),d.querySelector('.calendar-heading'),d.querySelector('.calendar-header-row .bt-views'),'月曆第一列');
+    pair(d.querySelector('.calendar-month-bar'),$('month-controls'),$('calendar-main-actions'),'月曆第二列');
+    d.querySelector('[data-view=week]').click();await wait();
+    assert(d.querySelector('.calendar-month-bar').hidden&&box2(d.querySelector('.calendar-header-row')).height>0,'週檢視未隱藏月份列或標題列跳動');
+    pair(d.querySelector('[data-calendar=week]>.planner-heading'),$('week-title'),$('week-next').parentElement,'週次導覽列');
+    pair(d.querySelector('.weekly-toolbar'),$('week-full').parentElement,$('timetable-import').parentElement,'工作表工具列');
+    {const now=new Date(),minute=now.getHours()*60+now.getMinutes(),days=[...d.querySelectorAll('.weekly-grid .tt-day')],line=d.querySelector('.wk-now');
+     if(days.length===7&&days.some(day=>day.dataset.weekDate===w.BlanktimePlannerCore.dateKey(now))&&minute>=480&&minute<1320){const span=box2(days[6]).right-box2(days[0]).left;assert(line&&Math.abs(box2(line).width-span)<3&&box2(line).width>box2(days[0]).width*6,'桌面現在時間線未橫跨 7 天');}}
+    d.querySelector('[data-view=month]').click();
     frame.style.width='390px';frame.style.height='760px';await wait();
-    assert(d.querySelector('.calendar-actions-row').getBoundingClientRect().height<=50,'手機月曆操作換成了第三列');
+    assert(d.querySelector('.calendar-header-row').getBoundingClientRect().height<=50,'手機月曆標題列換成了兩列');
     const month=$('month-grid').getBoundingClientRect();
     assert(month.top>0&&month.top+42<w.innerHeight,'手機首屏看不到月曆格子');
     assert(menu.hidden&&tool.getAttribute('aria-expanded')==='false','工具選單未預設收合');
