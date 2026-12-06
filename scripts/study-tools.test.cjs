@@ -4,6 +4,29 @@ const {mergeProgress}=require('../cloud/client.js'),B=require('../assets/backup-
 const sample=require('../skills/blanktime-study-coach/examples/minimal-package.json');
 const original=sample.lessons[0].concepts[0],id=original.id,ch=sample.lessons[0].id,day=86400000;
 const make=(chapter,n)=>({id:chapter+'-sample',title:'章 '+chapter,concepts:Array.from({length:n},(_,i)=>({...original,id:chapter+'-c'+String(i+1).padStart(2,'0')}))});
+const first=C.sm2Review({}, {correct:true,now:1});
+const second=C.sm2Review(first,{correct:true,chapterGrade:'A',now:2});
+const third=C.sm2Review(second,{correct:true,now:3});
+assert.deepEqual(first,{lastReviewedAt:1,intervalDays:1,streak:1,easeFactor:2.5,updatedAt:1});
+assert.deepEqual([second.intervalDays,second.streak,second.easeFactor],[6,2,2.6]);
+assert.deepEqual([third.intervalDays,third.streak,third.easeFactor],[Math.round(6*2.7),3,2.7]);
+assert.equal(C.sm2Review(first,{correct:true,chapterGrade:'C'}).intervalDays,4);
+assert.equal(C.sm2Review({intervalDays:60,streak:10,easeFactor:3},{correct:true}).intervalDays,60);
+assert.equal(C.sm2Review({easeFactor:3,streak:1},{correct:true}).easeFactor,3);
+assert.equal(C.sm2Review(first,{correct:false,quality:3}).streak,2);
+assert.deepEqual(C.sm2Review({streak:9,easeFactor:1.31},{correct:false,now:4}),{lastReviewedAt:4,intervalDays:1,streak:0,easeFactor:1.3,updatedAt:4});
+const legacy={lastReviewedAt:10,intervalDays:14,streak:2,updatedAt:10};
+const legacyMeta={reviews:{[id]:legacy}};
+assert.deepEqual(M.clean(legacyMeta),legacyMeta);
+assert.deepEqual(M.merge(legacyMeta,{}),legacyMeta);
+const upgraded=C.sm2Review(legacy,{correct:true,now:11});
+assert.equal(upgraded.easeFactor,2.6);
+assert.deepEqual(mergeProgress({studyMeta:legacyMeta},{studyMeta:{reviews:{[id]:upgraded}}}).studyMeta.reviews[id],upgraded);
+assert.equal(M.clean({reviews:{[id]:{...upgraded,easeFactor:1.29}}}).reviews?.[id],undefined);
+assert.equal(M.clean({reviews:{[id]:{...upgraded,intervalDays:61}}}).reviews?.[id],undefined);
+const wrongReview=C.recordLessonQuiz({reviews:{[id]:third}},id,{correct:false,now:4}).reviews[id];
+assert.deepEqual([wrongReview.intervalDays,wrongReview.streak,wrongReview.easeFactor],[1,0,2.16]);
+
 let meta=C.recordLessonQuiz({},id,{correct:false,now:1});
 assert.equal(meta.mistakes[id].wrongCount,1);
 assert.equal(C.recordLessonQuiz(meta,id,{correct:true,now:2}).mistakes[id].recoveryStreak,0);
@@ -45,10 +68,28 @@ assert.deepEqual(C.buildCheatSheet(withFigures,{mastery:{[ch]:'A'},weakOnly:true
 assert.equal(C.buildCheatSheet(withFigures,{includeDiagrams:false})[0].diagrams.length,0);
 const base={format:'blanktime.backup/v2',library:{courses:{[sample.courseId]:sample}},schedule:P.blank(),timerRecords:[]};
 assert.equal(B.merge({...base,studyMeta:{[sample.courseId]:cleared}},{...base,studyMeta:{[sample.courseId]:notes}},()=>{}).studyMeta[sample.courseId].notes[id].text,'');
+const reviewBackup=studyMeta=>({...base,studyMeta:{[sample.courseId]:studyMeta}});
+assert.deepEqual(B.merge(base,reviewBackup(legacyMeta),()=>{}).studyMeta[sample.courseId],legacyMeta);
+assert.deepEqual(B.merge(reviewBackup(legacyMeta),reviewBackup({reviews:{[id]:upgraded}}),()=>{}).studyMeta[sample.courseId].reviews[id],upgraded);
 assert.doesNotThrow(()=>B.merge(base,{format:'blanktime.backup/v1',library:{courses:{}}},()=>{}));
 
 const date='2026-12-03',now=P.day(date).getTime()+9*3600000,schedule=P.blank();
 schedule.deadlines={[sample.courseId]:{at:new Date(now+10*day).toISOString(),updatedAt:1}};
+const examSchedule=P.blank();
+const datedEvent=(id,type,days,completed=false)=>({id,title:id,type,source:'user',courseId:sample.courseId,date:P.dateKey(new Date(now+days*day)),deadline:new Date(now+days*day).toISOString(),importance:80,completed});
+examSchedule.events=[
+  datedEvent('earlier-assignment','assignment',1),
+  datedEvent('completed-exam','exam',1,true),
+  datedEvent('future-exam','exam',4),
+];
+const reviewMeta={reviews:{[id]:{...legacy,lastReviewedAt:now-2*day}}};
+assert.equal(C.examDaysRemaining(examSchedule,sample.courseId,now),4);
+assert.equal(C.examDaysRemaining(schedule,sample.courseId,now),null);
+assert.equal(C.dueReviews(sample,[id],{},reviewMeta,now).length,0);
+assert.equal(C.dueReviews(sample,[id],{},reviewMeta,now,{examDaysLeft:4})[0].dueAt,now);
+assert.equal(C.dueReviews(sample,[id],{},reviewMeta,now,{examDaysLeft:8}).length,0);
+assert.equal(C.buildMockExam(sample,{scope:'due',completed:[id],meta:reviewMeta,now,examDaysLeft:4}).questions[0].conceptId,id);
+assert.equal(C.buildDailyStudyGuide({catalogRows:[{courseId:sample.courseId,title:'考試科'}],packages:{[sample.courseId]:sample},getProgress:()=>[id],getMastery:()=>({}),getMeta:()=>reviewMeta,schedule:examSchedule,now}).review[0].due,1);
 const self={...sample,courseId:'self-study'};
 const guide=C.buildDailyStudyGuide({catalogRows:[{courseId:self.courseId,title:'自學'},{courseId:sample.courseId,title:'考試科'}],packages:{[sample.courseId]:sample,[self.courseId]:self},getProgress:()=>[],getMastery:()=>({}),getMeta:()=>({}),schedule,now});
 assert.equal(guide.learn[0].learningDays,8);assert.equal(guide.learn[1].quota,1);

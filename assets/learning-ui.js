@@ -84,7 +84,9 @@
   $('hub-concept-search').oninput=()=>renderConceptSearch();
   function renderHub(){
     const entry=catalog().find(r=>r.courseId===hubId);if(!entry){home();return;}const pkg=entry.material;const P=window.BlanktimePlannerCore,planner=window.BlanktimePlanner;if(!planner)return;
-    const state=planner.read(),done=D.progress(hubId),mastery=JSON.parse(S.getItem('blanktime:mastery:'+hubId)||'{}'),row=C.catalogSummary(entry,done,mastery,state),head=$('learning-hub-header');renderConceptSearch(pkg,done);const meta=D.studyMeta(hubId),last=lastRead(hubId);window.BlanktimeCourseNotes?.refresh(hubId,pkg,meta);const {courseNotes,...chapterMeta}=meta;const signature=JSON.stringify([S.owner,hubId,entry,done,last,mastery,state,chapterMeta]);if(hubSignature===signature)return;hubSignature=signature;head.replaceChildren();
+    const state=planner.read(),done=D.progress(hubId),mastery=JSON.parse(S.getItem('blanktime:mastery:'+hubId)||'{}'),row=C.catalogSummary(entry,done,mastery,state),head=$('learning-hub-header');renderConceptSearch(pkg,done);const meta=D.studyMeta(hubId),last=lastRead(hubId),now=Date.now();
+    const due=pkg?C.dueReviews(pkg,done,mastery,meta,now,{examDaysLeft:C.examDaysRemaining(state,hubId,now)}).length:0;
+    window.BlanktimeCourseNotes?.refresh(hubId,pkg,meta);const {courseNotes,...chapterMeta}=meta;const signature=JSON.stringify([S.owner,hubId,entry,done,last,mastery,state,chapterMeta,due]);if(hubSignature===signature)return;hubSignature=signature;head.replaceChildren();
     const info=node('div','');info.className='hub-header-info';const title=node('h1',row.title);title.dataset.courseId=hubId;const back=button('← 我的課程',home);back.className='hub-notes-return';info.append(title,back);
     if(pkg&&pkg.title!==row.title)info.append(node('p','教材：'+pkg.title));
     const parts=[...new Set(row.classes.map(cls=>[P.normalizeCourseCode(cls.code),cls.professor].filter(Boolean).join(' · ')).filter(Boolean))],times=[...new Set(row.classes.filter(c=>c.start).map(c=>'週'+['日','一','二','三','四','五','六'][c.weekday]+' '+c.start+'–'+c.end+(c.room?' '+c.room:'')))];
@@ -99,8 +101,10 @@
       exam.id='hub-mock-exam';
       const cheat=button('📋 重點速查表',()=>BlanktimeStudySession.openCheat(hubId));cheat.id='hub-cheat-sheet';
       actions.append(exam,button('⚡ 3 分鐘 5 題快刷',()=>BlanktimeStudySession.openExam(hubId,'quick5')),cheat);
-      const due=C.dueReviews(pkg,done,mastery,meta).length;
-      if(due)info.append(button('今日有 '+due+' 題待複習 →',()=>BlanktimeStudySession.openExam(hubId,'due')));
+      if(due){
+        const review=button('今日有 '+due+' 題待複習 →',()=>BlanktimeStudySession.openExam(hubId,'due'));
+        review.id='hub-due-review';review.className='hub-due-review-btn';actions.append(review);
+      }
     }
     actions.append(more);head.append(info,actions);
     const events=$('hub-events');events.replaceChildren();

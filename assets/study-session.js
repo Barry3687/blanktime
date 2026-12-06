@@ -25,12 +25,15 @@
     }).catch(()=>{if(versions.get(host)===version)host.append(node('p','公式暫以原始算式顯示。'));});
   }
   let session=null;
+  function reviewWindow(id,now=Date.now()){
+    return {now,examDaysLeft:C.examDaysRemaining(window.BlanktimePlanner.read(),id,now)};
+  }
   function openExam(id,scope='neighbors',{folderId=null}={}){
     const pkg=D.library().courses[id];if(!pkg)return;
     session={id,owner:S.owner,pkg,scope,folderId};
     if(!exam.open)exam.showModal();
     if(scope==='quick5'){
-      const result=C.buildMockExam(pkg,{scope,completed:D.progress(id),mastery:mastery(id),meta:D.studyMeta(id)});
+      const result=C.buildMockExam(pkg,{scope,completed:D.progress(id),mastery:mastery(id),meta:D.studyMeta(id),...reviewWindow(id)});
       if(result.questions.length)startQuestions(result.questions);else paint(examBody,[node('p',result.message)]);
       return;
     }
@@ -39,7 +42,8 @@
   function setup(){
     const {id,pkg,scope}=session,meta=D.studyMeta(id),completed=D.progress(id),grades=mastery(id);
     const rows=pkg.lessons.flatMap(l=>l.concepts),seen=new Set([...completed,...Object.keys(meta.visited||{})]),wrong=rows.filter(c=>meta.mistakes?.[c.id]?.active);
-    const due=C.dueReviews(pkg,completed,grades,meta).length,stars=rows.filter(c=>meta.bookmarks?.[c.id]?.starred).length;
+    const {now,examDaysLeft}=reviewWindow(id);
+    const due=C.dueReviews(pkg,completed,grades,meta,now,{examDaysLeft}).length,stars=rows.filter(c=>meta.bookmarks?.[c.id]?.starred).length;
     const mode=select(Object.entries(modeLabels)),anchor=select([['','最近閱讀的章節'],...pkg.lessons.map(l=>[l.id,l.title])]),count=select([['5','5 題'],['10','10 題'],['15','15 題'],['all','全部']]);
     mode.value=Object.hasOwn(modeLabels,scope)?scope:'neighbors';count.value='10';
     const folder=select([...C.activeFolders(meta).map(row=>[row.id,row.name]),['__unassigned__','未分類']]);
@@ -49,7 +53,7 @@
     mode.onchange();
     const message=node('p');message.setAttribute('role','status');
     const start=button('開始模擬考',()=>{
-      const result=C.buildMockExam(pkg,{scope:mode.value,anchorChapterId:anchor.value,folderId:folder.value,completed:D.progress(id),mastery:mastery(id),meta:D.studyMeta(id),count:count.value});
+      const result=C.buildMockExam(pkg,{scope:mode.value,anchorChapterId:anchor.value,folderId:folder.value,completed:D.progress(id),mastery:mastery(id),meta:D.studyMeta(id),count:count.value,...reviewWindow(id)});
       if(!result.questions.length){message.textContent=result.message;return;}
       startQuestions(result.questions);
     });
@@ -115,6 +119,7 @@
   }
   function results(correct,result){
     const {id,questions,choices,drafts}=session;
+    const {examDaysLeft}=reviewWindow(id);
     const nodes=[node('h3','得分 '+correct.filter(Boolean).length+' / '+questions.length+' · 錯題畢業 '+result.graduated+' 題')];
     for(const change of result.changes)nodes.push(rich('p',change.title+' · '+(change.from||'未評估')+' → '+(change.grade||'未評估')+' · '+change.nextHint));
     const wrong=questions.filter((_,i)=>!correct[i]);
@@ -128,6 +133,13 @@
       card.append(heading,rich('p',quiz.prompt));
       if(quiz.diagram)card.append(LectureFigures.figure(quiz.diagram));
       card.append(node('p','你的答案 '+labelOption(choices[i]??-1)+' · 正確答案 '+labelOption(q.optionOrder.indexOf(quiz.answer))));
+      const review=result.meta.reviews?.[q.conceptId];
+      if(review){
+        const days=C.reviewIntervalDays(review,examDaysLeft);
+        const next=node('p','下次複習：'+days+' 天後（SM-2 係數 EF '+review.easeFactor.toFixed(2)+'）');
+        next.className='mock-next-review';card.append(next);
+        if(days<review.intervalDays)card.append(node('p','考前提前複習。原 SM-2 間隔 '+review.intervalDays+' 天。'));
+      }
       q.optionOrder.forEach((original,j)=>{
         const right=original===quiz.answer,wrong=!right&&choices[i]===j;
         const row=node('div'),mark=node('span',right?'✓':wrong?'✕':'');

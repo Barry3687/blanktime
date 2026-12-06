@@ -189,14 +189,31 @@
   const DAY=86400000;
   const concepts=pkg=>(pkg?.lessons||[]).flatMap(chapter=>chapter.concepts.map(concept=>({chapterId:chapter.id,chapterTitle:chapter.title,conceptId:concept.id,concept})));
   const put=(meta,field,id,value)=>({...meta,[field]:{...meta[field],[id]:value}});
+  function sm2Review(prev={}, {correct,quality,chapterGrade='',now=Date.now()}={}){
+    const oldEF=Number.isFinite(prev?.easeFactor)?prev.easeFactor:2.5;
+    const oldStreak=Number.isSafeInteger(prev?.streak)&&prev.streak>=0?prev.streak:0;
+    const oldInterval=Number.isSafeInteger(prev?.intervalDays)&&prev.intervalDays>=1?prev.intervalDays:1;
+    const weak=['C','F'].includes(chapterGrade);
+    const q=Number.isInteger(quality)&&quality>=0&&quality<=5?quality:!correct?1:oldStreak>=1&&!weak?5:4;
+    const penalty=5-q;
+    const rawEF=oldEF+(0.1-penalty*(0.08+penalty*0.02));
+    const easeFactor=Math.max(1.3,Math.min(3,Math.round(rawEF*100)/100));
+    const streak=q<3?0:oldStreak+1;
+    let intervalDays=streak<2?1:streak===2?6:Math.min(60,Math.max(1,Math.round(oldInterval*easeFactor)));
+    if(weak&&intervalDays>3)intervalDays=Math.min(intervalDays,Math.max(2,Math.floor(intervalDays*0.7)));
+    return {lastReviewedAt:now,intervalDays,streak,easeFactor,updatedAt:now};
+  }
+  function recordMistake(meta,id,now){
+    return put(meta,'mistakes',id,{active:true,wrongCount:(meta.mistakes?.[id]?.wrongCount||0)+1,recoveryStreak:0,updatedAt:now});
+  }
   function recordLessonQuiz(meta,id,{correct,now=Date.now()}){
     if(correct)return {...meta};
-    const out=put(meta,'mistakes',id,{active:true,wrongCount:(meta.mistakes?.[id]?.wrongCount||0)+1,recoveryStreak:0,updatedAt:now});
-    return meta.reviews?.[id]?put(out,'reviews',id,{lastReviewedAt:now,intervalDays:1,streak:0,updatedAt:now}):out;
+    const out=recordMistake(meta,id,now),previous=meta.reviews?.[id];
+    return previous?put(out,'reviews',id,sm2Review(previous,{correct:false,now})):out;
   }
   function recordConceptUnderstood(meta,id,{now=Date.now()}={}){
     const out=put(meta,'visited',id,now);
-    return meta.reviews?.[id]?out:put(out,'reviews',id,{lastReviewedAt:now,intervalDays:1,streak:0,updatedAt:now});
+    return meta.reviews?.[id]?out:put(out,'reviews',id,{lastReviewedAt:now,intervalDays:1,streak:0,easeFactor:2.5,updatedAt:now});
   }
   function computeChapterMastery(lesson,meta={}){
     const ids=lesson.concepts.map(c=>c.id),n=ids.length||1;
@@ -217,15 +234,14 @@
       used.add(id);chapters.add(row.chapterId);
       const m=next.mock?.[id]||{},r=next.reviews?.[id]||{},mistake=next.mistakes?.[id];
       next=put(next,'mock',id,{correctCount:(m.correctCount||0)+Number(correct),wrongCount:(m.wrongCount||0)+Number(!correct),streak:correct?(m.streak||0)+1:0,lastResult:correct?'correct':'wrong',updatedAt:now});
-      if(!correct)next=recordLessonQuiz(next,id,{correct,now});
+      if(!correct)next=recordMistake(next,id,now);
       else if(mistake?.active){
         const recoveryStreak=(mistake.recoveryStreak||0)+1,active=recoveryStreak<2;
         if(!active)graduated++;
         next=put(next,'mistakes',id,{...mistake,recoveryStreak,active,updatedAt:now});
       }
-      const streak=correct?(r.streak||0)+1:0,currentGrade=mastery[row.chapterId]??pkg.study?.find(c=>c.chapterId===row.chapterId)?.mastery;
-      const days=[1,3,7,14,30][Math.min(streak,4)];
-      next=put(next,'reviews',id,{lastReviewedAt:now,intervalDays:correct&&['C','F'].includes(currentGrade)?Math.max(1,Math.floor(days/2)):days,streak,updatedAt:now});
+      const chapterGrade=mastery[row.chapterId]??pkg.study?.find(c=>c.chapterId===row.chapterId)?.mastery;
+      next=put(next,'reviews',id,sm2Review(r,{correct,chapterGrade,now}));
     }
     const grades={...mastery},changes=[];
     for(const lesson of pkg.lessons.filter(l=>chapters.has(l.id))){
@@ -235,11 +251,26 @@
     }
     return {meta:next,mastery:grades,graduated,changes};
   }
-  function dueReviews(pkg,completed=[],mastery={},meta={},now=Date.now()){
+  function examDaysRemaining(schedule,courseId,now=Date.now()){
+    let nearest=Infinity;
+    for(const exam of schedule?.events||[]){
+      if(exam.courseId!==courseId||exam.type!=='exam'||exam.completed)continue;
+      const deadline=Date.parse(P.eventDeadline(exam));
+      if(deadline>now)nearest=Math.min(nearest,deadline);
+    }
+    return Number.isFinite(nearest)?Math.ceil((nearest-now)/DAY):null;
+  }
+  function reviewIntervalDays(review,examDaysLeft=null){
+    if(Number.isFinite(examDaysLeft)&&examDaysLeft>=0&&examDaysLeft<=7){
+      return Math.min(review.intervalDays,Math.max(1,Math.floor(examDaysLeft/2)));
+    }
+    return review.intervalDays;
+  }
+  function dueReviews(pkg,completed=[],mastery={},meta={},now=Date.now(),{examDaysLeft=null}={}){
     const done=new Set(completed);
     return concepts(pkg).flatMap(row=>{
       const r=meta.reviews?.[row.conceptId];if(!r||!done.has(row.conceptId))return [];
-      const dueAt=r.lastReviewedAt+r.intervalDays*DAY;
+      const dueAt=r.lastReviewedAt+reviewIntervalDays(r,examDaysLeft)*DAY;
       return now>=dueAt?[{...row,dueAt,mastery:mastery[row.chapterId]||''}]:[];
     }).sort((a,b)=>a.dueAt-b.dueAt);
   }
@@ -296,11 +327,11 @@
     }
     return blocks.filter(Boolean).join('\n\n');
   }
-  function buildMockExam(pkg,{scope='neighbors',anchorChapterId=null,folderId=null,completed=[],mastery={},meta={},count=10,now=Date.now(),rng=Math.random}={}){
+  function buildMockExam(pkg,{scope='neighbors',anchorChapterId=null,folderId=null,completed=[],mastery={},meta={},count=10,now=Date.now(),examDaysLeft=null,rng=Math.random}={}){
     const seen=new Set([...completed,...Object.keys(meta.visited||{})]);
     const allowed=scope==='folder'?new Set(folderChapterIds(pkg,meta,folderId)):null;
     const pool=concepts(pkg).filter(row=>(!allowed||allowed.has(row.chapterId))&&seen.has(row.conceptId)&&row.concept.quiz?.options.length===4);
-    const due=new Set(dueReviews(pkg,completed,mastery,meta,now).map(r=>r.conceptId));
+    const due=new Set(dueReviews(pkg,completed,mastery,meta,now,{examDaysLeft}).map(r=>r.conceptId));
     const active=row=>meta.mistakes?.[row.conceptId]?.active===true;
     const focused=scope==='folder'?pool:scope==='due'?pool.filter(r=>due.has(r.conceptId)):scope==='mistakes'?pool.filter(active):pool.filter(r=>meta.bookmarks?.[r.conceptId]?.starred);
     const limit=count==='all'?Infinity:Math.max(0,Number(count)||0);
@@ -332,7 +363,8 @@
     for(const row of catalogRows){
       const id=row.courseId,pkg=packages[id];if(!pkg)continue;
       const completed=getProgress(id),mastery=getMastery(id),meta=getMeta(id);
-      const due=dueReviews(pkg,completed,mastery,meta,now),wrong=concepts(pkg).filter(r=>meta.mistakes?.[r.conceptId]?.active);
+      const examDaysLeft=examDaysRemaining(schedule,id,now);
+      const due=dueReviews(pkg,completed,mastery,meta,now,{examDaysLeft}),wrong=concepts(pkg).filter(r=>meta.mistakes?.[r.conceptId]?.active);
       const upcoming=schedule.events.filter(e=>e.courseId===id&&!e.completed&&['exam','assignment','report'].includes(e.type)&&Date.parse(P.eventDeadline(e))>now),legacy=schedule.deadlines?.[id];
       const deadline=P.courseDeadline({...schedule,events:upcoming,deadlines:{[id]:Date.parse(legacy?.at)>now?legacy:null}},id).at;
       const days=deadline?Math.max(1,Math.ceil((Date.parse(deadline)-now)/DAY)):null;
@@ -373,5 +405,5 @@
       return [{chapterId,chapterTitle,conceptId,title:concept.title,mastery:grade,mistake,starred,takeaway:concept.takeaway||'',formulas:[...new Set(blocks.filter(b=>['formula','box'].includes(b.type)).map(b=>b.formula||(b.type==='formula'?b.text:'')).filter(Boolean))],keys:boxes('key'),shortcuts,alerts:boxes('note'),diagrams:includeDiagrams?copy('diagram'):[],tables:includeTables?copy('table'):[],personalNote}];
     });
   }
-  const api={activeFolders,chapterFolderId,folderChapterIds,groupChaptersByFolder,chapterFilename,useChapterFilename,conceptDiagrams,noteFromConcepts,formalTitle,recordLessonQuiz,recordConceptUnderstood,applyMockExamResults,computeChapterMastery,buildMockExam,dueReviews,buildDailyStudyGuide,buildCheatSheet,nextChapterPrefix,buildStudyPrompt,extractPackageJson,buildFixPrompt,searchCourseConcepts,normalizePackage,sameContent,automaticRevision,mergeChapters,removeConceptPlans,nextAvailableCourseId,prepareMaterialImport,removeChapter,catalog,catalogSummary,bindMaterial,summary,next,position,moved,recent,courseTasks};if(typeof module!=='undefined')module.exports=api;else scope.BlanktimeLearningCore=api;
+  const api={activeFolders,chapterFolderId,folderChapterIds,groupChaptersByFolder,chapterFilename,useChapterFilename,conceptDiagrams,noteFromConcepts,formalTitle,sm2Review,examDaysRemaining,reviewIntervalDays,recordLessonQuiz,recordConceptUnderstood,applyMockExamResults,computeChapterMastery,buildMockExam,dueReviews,buildDailyStudyGuide,buildCheatSheet,nextChapterPrefix,buildStudyPrompt,extractPackageJson,buildFixPrompt,searchCourseConcepts,normalizePackage,sameContent,automaticRevision,mergeChapters,removeConceptPlans,nextAvailableCourseId,prepareMaterialImport,removeChapter,catalog,catalogSummary,bindMaterial,summary,next,position,moved,recent,courseTasks};if(typeof module!=='undefined')module.exports=api;else scope.BlanktimeLearningCore=api;
 })(typeof window==='undefined'?globalThis:window);

@@ -67,7 +67,7 @@
   }
   host.replaceChildren(review,learn);
  }
- function renderHealth(rows,counts,now){
+ function renderHealth(rows,counts,now,schedule){
   const host=$('study-live');$('study-demo').hidden=rows.length>0;
   const packages=D.library().courses;
   const cards=rows.map(row=>{
@@ -80,7 +80,7 @@
    if(pkg){
     const weak=row.chapters.filter(c=>['C','F','未評估',''].includes(c.mastery)).length;
     const wrong=Object.values(meta.mistakes||{}).filter(m=>m.active).length;
-    const due=BlanktimeLearningCore.dueReviews(pkg,D.progress(id),grades,meta,now).length;
+    const due=BlanktimeLearningCore.dueReviews(pkg,D.progress(id),grades,meta,now,{examDaysLeft:BlanktimeLearningCore.examDaysRemaining(schedule,id,now)}).length;
     card.append(node('p','已理解 '+row.done+' / '+row.total+'・'+summary+'%'),bar(row.done,row.total,row.title+'理解進度'),node('p','弱項或未評估 '+weak+' 章・錯題 '+wrong+' 題・今日待複習 '+due+' 題'));
    }else card.append(node('p','尚未放入教材'));
    card.append(node('p',row.at?row.deadlineTitle+'・'+row.countdown:'平穩自學'),node('p','專注累積 '+focus.all+' 次・近 7 天 '+focus.week+' 次'));
@@ -104,7 +104,7 @@
   $('summary-completed').replaceChildren(node('small','過去完成的事項'),node('strong',completed.total?'已完成 '+completed.total+' 項':'尚無已完成事項'),node('span',latest?'最近：'+latest.title+'（'+Number(latest.date.slice(5,7))+'/'+Number(latest.date.slice(8,10))+'）· 近 7 天 '+completed.weekCount+' 項':'完成事項後會集中記錄在這裡'));
   if($('completed-items-dialog').open)renderCompleted();
 
-  const records=json('window-seat-pomodoro-v1',{}).records||[],courseCounts=I.courseFocusCounts(records,schedule.timerTags,now),count=I.timerCounts(records,date,now);renderHealth(stats.rows,courseCounts,now);$('summary-timer').replaceChildren(node('small','今日番茄鐘'),node('strong','今日完成 '+count.today+' 次專注'),node('span','近 7 天 '+count.week+' 次'));$('summary-timer').onclick=()=>go('focus');
+  const records=json('window-seat-pomodoro-v1',{}).records||[],courseCounts=I.courseFocusCounts(records,schedule.timerTags,now),count=I.timerCounts(records,date,now);renderHealth(stats.rows,courseCounts,now,schedule);$('summary-timer').replaceChildren(node('small','今日番茄鐘'),node('strong','今日完成 '+count.today+' 次專注'),node('span','近 7 天 '+count.week+' 次'));$('summary-timer').onclick=()=>go('focus');
   const host=$('study-statistics');host.replaceChildren(node('h2','全學期學習統計總覽'));const grid=node('div',undefined,'statistics-grid'),coursePanel=node('section',undefined,'statistics-panel');coursePanel.append(node('h3','各科理解進度'));
   for(const row of stats.rows){const b=node('button',row.title);b.type='button';b.onclick=()=>{go('materials');BlanktimeLearningUI.openHub(row.courseId);};const line=node('div',undefined,'statistics-course');line.append(b,node('span',row.material?row.done+' / '+row.total+'・'+(row.total?Math.round(row.done/row.total*100):0)+'%':'尚未放入教材'),bar(row.done,row.total,row.title+'理解進度'),node('span','近 7 天專注 '+(Object.hasOwn(courseCounts,row.courseId)?courseCounts[row.courseId].week:0)+' 次'));coursePanel.append(line);}if(!stats.rows.length)coursePanel.append(node('p','加入教材後顯示各科學習進度。'));
   const gradePanel=node('section',undefined,'statistics-panel');gradePanel.append(node('h3','章節熟悉度分布'));const segments=node('div',undefined,'mastery-distribution'),legend=node('div',undefined,'mastery-legend'),total=Object.values(stats.grades).reduce((a,b)=>a+b,0);

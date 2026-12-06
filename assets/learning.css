@@ -473,3 +473,10 @@ html:is([data-theme="paper"],[data-theme="sky"],[data-theme="lilac"]) {
  #course-note-workspace{min-height:360px}
  .course-note-preview{height:auto;max-height:65dvh}
 }
+
+
+.hub-header-actions.dialog-actions{justify-content:flex-end;min-width:0;max-width:min(100%,600px);flex-wrap:wrap}
+.hub-header-actions button{max-width:100%;overflow-wrap:anywhere;white-space:normal}
+.hub-due-review-btn{border-color:var(--accent);background:var(--accent-soft);color:var(--ink)}
+.mock-next-review{font-variant-numeric:tabular-nums;color:var(--muted)}
+@media(max-width:760px){.hub-header-actions.dialog-actions{max-width:100%;justify-content:flex-start}}
