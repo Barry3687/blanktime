@@ -484,3 +484,10 @@ html:is([data-theme="paper"],[data-theme="sky"],[data-theme="lilac"]) {
 .hub-search-result .hub-search-meta .hub-search-badge{display:inline-block;padding:1px 8px;border-radius:999px;border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);font-weight:600}
 .hub-search-result.is-concept .hub-search-badge{border-color:var(--accent);color:var(--accent)}
 .hub-search-result.is-event .hub-search-badge{border-color:var(--warn-bar);color:var(--warn-ink)}
+/* Concept jump navigation: wraps, never scrolls sideways; targets clear the fixed top bar. */
+.concept-jump-nav{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 18px;max-width:100%;}
+.concept-jump-pill{min-height:38px;padding:6px 12px;border-radius:999px;border:1px solid var(--line-strong,var(--line));background:var(--surface,transparent);color:var(--ink,inherit);font:inherit;font-size:.875rem;line-height:1.2;cursor:pointer;}
+.concept-jump-pill:hover,.concept-jump-pill:focus-visible{border-color:var(--accent);background:var(--accent-soft,transparent);color:var(--ink,inherit);}
+.concept-jump-pill:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+@media(max-width:760px){.concept-jump-pill{min-height:44px;}}
+.teaching-section,.quiz-panel,.practice-panel,.personal-note,.concept-note-panel,.formula{scroll-margin-top:calc(var(--bt-chrome-height,62px) + 18px);}

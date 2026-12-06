@@ -127,6 +127,14 @@
   function retainPlan(event,now=Date.now()){
     return event.completed===true||event.manualIncomplete===true||!!event.start&&stamp(event.date,minutes(event.start))<=now;
   }
+  // Status is shown as a badge so the left bar can keep meaning only the event type.
+  function statusBadge(event,now=Date.now()){
+    if(['rest','flex','holiday','class'].includes(event.type))return null;
+    const s=status(event,now);if(s==='已完成')return {kind:'done',label:'✓ 已完成'};if(s!=='未完成')return null;
+    const due=eventDeadline(event);
+    if(['exam','assignment','report','task'].includes(event.type)&&due&&Date.parse(due)<now)return {kind:'overdue',label:'逾期'};
+    return {kind:'unfinished',label:'未完成'};
+  }
   const DEFAULT_IMPORTANCE={exam:95,report:80,assignment:75,meeting:65,task:50};
   function eventDeadline(event){return event.deadline|| (event.date?event.date+'T'+(event.start||'23:59')+':00':null);}
   function courseDeadline(state,id){
@@ -355,5 +363,20 @@
     const restFlexCount=removed.filter(e=>['rest','flex'].includes(e.type)).length;
     return {state:validate(out),removedCount:removed.length,studyCount:removed.length-restFlexCount,restFlexCount};
   }
-  const api={clearPlanEvents,rescheduleStudySlot,ALWAYS_CALENDAR,validTagId,validTagCourse,mergeTimerTags,autoCompletePastExams,eventVisibility,DEFAULT_REMINDERS,reminderPrefs,weeklyLayout,weeklyFreeSlots,dayEnd,normalizeCourseCode,mergeSetting,DEFAULT_IMPORTANCE,eventDeadline,courseDeadline,groupAgenda,applyCoursePlan,TIMETABLE_HOUR,courseSummary,dateKey,day,addDays,minutes,time,blank,validate,forDay,isCalendarEvent,calendarForDay,status,retainPlan,priority,matrix,createPlan,merge,remainingMinutes,mergeDeadlines,reschedule,layoutMatrix,cancelClass,undoClassChange,markStudy,unfinished,deadlineEvents,fullForDay,weekStart,timetable};scope.BlanktimePlannerCore=api;if(typeof module!=='undefined')module.exports=api;
+  // Undo as a forward edit so sync keeps it: changed rows come back with a newer updatedAt,
+  // rows added since the snapshot are tombstoned, and deleted rows return under fresh ids.
+  function restoreSnapshot(before,after,now=Date.now(),newId=()=>crypto.randomUUID()){
+    const out=JSON.parse(JSON.stringify(after)),dead=new Set(after.tombstones||[]),remap=new Map();out.tombstones=[...(out.tombstones||[])];
+    for(const kind of ['events','courses'])for(const row of before[kind]||[])if(dead.has(row.id)&&!(after[kind]||[]).some(x=>x.id===row.id))remap.set(row.id,newId());
+    const fix=row=>{const r=JSON.parse(JSON.stringify(row));if(remap.has(r.id))r.id=remap.get(r.id);if(r.taskId&&remap.has(r.taskId))r.taskId=remap.get(r.taskId);if(r.rescheduledFrom?.courseId&&remap.has(r.rescheduledFrom.courseId))r.rescheduledFrom.courseId=remap.get(r.rescheduledFrom.courseId);return r;};
+    for(const kind of ['events','courses']){
+      const current=new Map((after[kind]||[]).map(x=>[x.id,x])),kept=new Set((before[kind]||[]).map(x=>x.id)),rows=[];
+      for(const row of before[kind]||[]){const now_=current.get(row.id),r=fix(row);if(now_&&values.equal(now_,r)){rows.push(now_);continue;}r.updatedAt=Math.max(now,(now_?.updatedAt||0)+1);rows.push(r);}
+      for(const row of current.values())if(!kept.has(row.id))out.tombstones.push(row.id);
+      out[kind]=rows;
+    }
+    out.tombstones=[...new Set(out.tombstones)];
+    return validate(out);
+  }
+  const api={restoreSnapshot,statusBadge,clearPlanEvents,rescheduleStudySlot,ALWAYS_CALENDAR,validTagId,validTagCourse,mergeTimerTags,autoCompletePastExams,eventVisibility,DEFAULT_REMINDERS,reminderPrefs,weeklyLayout,weeklyFreeSlots,dayEnd,normalizeCourseCode,mergeSetting,DEFAULT_IMPORTANCE,eventDeadline,courseDeadline,groupAgenda,applyCoursePlan,TIMETABLE_HOUR,courseSummary,dateKey,day,addDays,minutes,time,blank,validate,forDay,isCalendarEvent,calendarForDay,status,retainPlan,priority,matrix,createPlan,merge,remainingMinutes,mergeDeadlines,reschedule,layoutMatrix,cancelClass,undoClassChange,markStudy,unfinished,deadlineEvents,fullForDay,weekStart,timetable};scope.BlanktimePlannerCore=api;if(typeof module!=='undefined')module.exports=api;
 })(typeof window==='undefined'?globalThis:window);

@@ -194,6 +194,19 @@ function personalNote(concept){
   },'secondary-button'));
   return panel;
 }
+// Jump pills for the parts this concept actually has: idea, formula, example, quiz and note.
+function addJumpNav(){
+  const sections=[...target.querySelectorAll(':scope>.teaching-section')],heading=s=>s.querySelector(':scope>h2,:scope>summary')?.textContent||'';
+  const formulaRe=/公式|算式|定義|定理/,exampleRe=/例題|範例|練習|實戰|計算|題/,isExample=s=>exampleRe.test(heading(s));
+  const formula=sections.find(s=>s.querySelector('.formula')||formulaRe.test(heading(s)));
+  const idea=sections.find(s=>!isExample(s)&&!formulaRe.test(heading(s)))||sections[0];
+  const items=[['觀念',idea],['公式',formula],['例題',sections.find(isExample)||target.querySelector(':scope>.practice-panel')],['驗證題',target.querySelector(':scope>.quiz-panel:not(.practice-panel)')],['筆記',target.querySelector(':scope>.concept-note-panel')]];
+  const seen=new Set(),valid=items.filter(([,el])=>el&&!seen.has(el)&&seen.add(el));
+  if(valid.length<2)return;
+  const nav=element('nav',undefined,'concept-jump-nav');nav.setAttribute('aria-label','本課段落導覽');
+  for(const [label,el] of valid)nav.append(button(label,()=>{if(el.tagName==='DETAILS')el.open=true;el.scrollIntoView({block:'start',behavior:document.documentElement.classList.contains('reduce-motion')?'auto':'smooth'});},'concept-jump-pill'));
+  const first=valid.map(x=>x[1]).sort((a,b)=>a.compareDocumentPosition(b)&Node.DOCUMENT_POSITION_FOLLOWING?-1:1)[0];target.insertBefore(nav,sections[0]||first);
+}
 function renderConcept() {
   flushNote();flushNote=()=>{};syncNote=()=>{};
   const token = ++renderToken;
@@ -318,6 +331,7 @@ function renderConcept() {
   const nextTitle=concept.nextPreview||lesson.concepts[currentIndex+1]?.title;
   if(nextTitle){const preview=element('aside',undefined,'next-preview');preview.append(element('h3','下一課預告'),rich('p',nextTitle));target.append(preview);}
   if(spa)target.append(personalNote(concept));
+  addJumpNav();
   const controls=element('div',undefined,'lesson-controls');
   const previous=button('← 上一課',()=>navigate(currentIndex-1),'secondary-button');previous.disabled=currentIndex===0;
   const nextIndex=currentIndex+1,isChapterEnd=nextIndex===lesson.concepts.length;

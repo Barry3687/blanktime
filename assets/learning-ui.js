@@ -3,8 +3,15 @@
   const $=id=>document.getElementById(id),D=window.BlanktimeData,S=window.BlanktimeStore,C=window.BlanktimeLearningCore;
   const node=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;return e;};
   const button=(text,fn)=>{const e=node('button',text);e.type='button';e.onclick=fn;return e;};
-  let toastTimer;
-  function toast(message){clearTimeout(toastTimer);const e=$('library-status');e.textContent=message;e.hidden=false;toastTimer=setTimeout(()=>{e.hidden=true;},6000);}
+  let toastTimer,toastRun=0;
+  // Bottom-right toast; options.undo adds a one-shot 復原 button and keeps it up for 8 seconds.
+  function toast(message,options={}){
+    clearTimeout(toastTimer);const e=$('library-status'),run=++toastRun,text=document.createElement('span'),canUndo=typeof options?.undo==='function';
+    text.className='bt-toast-text';text.textContent=String(message??'');e.replaceChildren(text);
+    if(canUndo){const undo=document.createElement('button');undo.type='button';undo.className='bt-toast-undo';undo.textContent='復原';let used=false;
+      undo.onclick=()=>{if(used||run!==toastRun)return;used=true;undo.disabled=true;clearTimeout(toastTimer);e.hidden=true;options.undo();};e.append(undo);}
+    e.hidden=false;toastTimer=setTimeout(()=>{if(run===toastRun)e.hidden=true;},canUndo?8000:6000);
+  }
   function catalog(){return C.catalog(window.BlanktimePlanner?.read()||JSON.parse(S.getItem('blanktime:planner:v1')||'{}'),D.library().courses);}
   function overview(){const schedule=window.BlanktimePlanner?.read()||JSON.parse(S.getItem('blanktime:planner:v1')||'{}');return catalog().map(row=>C.catalogSummary(row,D.progress(row.courseId),JSON.parse(S.getItem('blanktime:mastery:'+row.courseId)||'{}'),schedule));}
   const catalogMap=()=>Object.fromEntries(catalog().map(r=>[r.courseId,r]));
