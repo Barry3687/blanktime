@@ -51,7 +51,7 @@
     }).map(e=>e.id);
     if(!ids.length)return {state,changed:false,ids};
     const targets=new Set(ids),next=JSON.parse(JSON.stringify(state));
-    for(const e of next.events)if(targets.has(e.id)){e.completed=true;e.updatedAt=now;}
+    for(const e of next.events)if(targets.has(e.id)){e.completed=true;e.updatedAt=Math.max(now,(e.updatedAt||0)+1);}
     return {state:validate(next),changed:true,ids};
   }
   function eventVisibility(event){
@@ -224,9 +224,11 @@
     const isPlanRest=e=>e.source==='plan'&&e.type==='rest'&&e.title==='讀書後休息';
     // The rest that followed the old slot now belongs to the study block before it, or to nobody.
     const orphan=draft.events.find(e=>isPlanRest(e)&&e.date===old.date&&e.start===old.end),before=draft.events.find(e=>e.type==='study'&&e.date===old.date&&e.end===old.start&&e.start);
-    if(orphan&&before){orphan.start=old.start;orphan.end=time(minutes(old.start)+30);orphan.updatedAt=now;}
+    // A rest must end by 23:55; a late manual slot (e.g. 23:30) drops the orphan instead of writing 24:00.
+    const restFits=minutes(old.start)+30<=1435;
+    if(orphan&&before&&restFits){orphan.start=old.start;orphan.end=time(minutes(old.start)+30);orphan.updatedAt=Math.max(now,(orphan.updatedAt||0)+1);}
     else if(orphan){draft.events=draft.events.filter(e=>e!==orphan);draft.tombstones=[...new Set([...draft.tombstones,orphan.id])];}
-    else if(before&&!draft.events.some(e=>e.date===old.date&&e.type==='rest'&&e.start&&minutes(e.start)<=minutes(old.start)&&minutes(e.end)>=minutes(old.start)+30))draft.events.push({id:old.id+'-rest-kept',title:'讀書後休息',date:old.date,start:old.start,end:time(minutes(old.start)+30),type:'rest',source:'plan',importance:0,includeMatrix:false,completed:false,updatedAt:now,...(old.courseId?{courseId:old.courseId}:{})});
+    else if(before&&restFits&&!draft.events.some(e=>e.date===old.date&&e.type==='rest'&&e.start&&minutes(e.start)<=minutes(old.start)&&minutes(e.end)>=minutes(old.start)+30))draft.events.push({id:old.id+'-rest-kept',title:'讀書後休息',date:old.date,start:old.start,end:time(minutes(old.start)+30),type:'rest',source:'plan',importance:0,includeMatrix:false,completed:false,updatedAt:now,...(old.courseId?{courseId:old.courseId}:{})});
     const deadline=options.deadline||(old.courseId?courseDeadline(state,old.courseId).at:null),from=Math.max(now,stamp(old.date,minutes(old.end))),days=options.days||7;
     for(let index=0;index<days;index++){
       const date=addDays(dateKey(new Date(from)),index),nextDate=addDays(date,1),limit=Math.min(p.dayEnd,1440+p.dayStart);
@@ -252,9 +254,9 @@
         const hasFlex=rows.some(r=>r.type==='flex'&&r.end-r.start>=30&&stamp(date,r.end)>now);
         let flexOk=hasFlex;for(let s=Math.ceil(p.dayStart/30)*30;!flexOk&&s+30<=limit;s+=30)if(stamp(date,s)>=now&&!taken.some(b=>overlaps({start:s,end:s+30},b)))flexOk=true;
         if(!flexOk)continue;
-        const slotDate=addDays(date,Math.floor(start/1440)),moved={...old,date:slotDate,start:time(start%1440),end:time(end%1440),updatedAt:now};
+        const slotDate=addDays(date,Math.floor(start/1440)),moved={...old,date:slotDate,start:time(start%1440),end:time(end%1440),updatedAt:Math.max(now,(old.updatedAt||0)+1)};
         const nextState=draft;nextState.events.push(moved);
-        if(joinRest){const r=nextState.events.find(e=>e.id===joinRest.event.id);if(after){nextState.events=nextState.events.filter(e=>e!==r);nextState.tombstones=[...new Set([...nextState.tombstones,r.id])];}else{r.start=time(end%1440);r.end=time((end+30)%1440);r.updatedAt=now;rest=null;}}
+        if(joinRest){const r=nextState.events.find(e=>e.id===joinRest.event.id);if(after){nextState.events=nextState.events.filter(e=>e!==r);nextState.tombstones=[...new Set([...nextState.tombstones,r.id])];}else{r.date=addDays(date,Math.floor(end/1440));r.start=time(end%1440);r.end=time((end+30)%1440);r.updatedAt=Math.max(now,(r.updatedAt||0)+1);rest=null;}}
         let addedRest=null;
         if(rest){addedRest={id:old.id+'-rest-'+slotDate+'-'+time(end%1440).replace(':',''),title:'讀書後休息',date:addDays(date,Math.floor(end/1440)),start:time(end%1440),end:time((end+30)%1440),type:'rest',source:'plan',importance:0,includeMatrix:false,completed:false,updatedAt:now,...(old.courseId?{courseId:old.courseId}:{})};if(!nextState.events.some(e=>e.id===addedRest.id))nextState.events.push(addedRest);}
         validate(nextState);
@@ -297,7 +299,7 @@
   function reschedule(state,id,original,date,start,end,now,newId){
     const out=JSON.parse(JSON.stringify(state)),course=out.courses.find(c=>c.id===id);
     if(!course||!forDay(out,original).some(c=>c.source==='course'&&c.id===id+'@'+original))throw Error('原日期沒有這門課，請確認星期或停課紀錄');
-    day(date);course.exceptions.push(original);course.updatedAt=now;
+    day(date);course.exceptions.push(original);course.updatedAt=Math.max(now,(course.updatedAt||0)+1);
     out.events.push({id:newId,title:course.title+'（調課）',code:normalizeCourseCode(course.code||''),professor:course.professor||'',room:course.room||'',linkedCourseId:course.linkedCourseId||'',type:'class',source:'user',date,start,end,importance:0,includeCalendar:false,includeMatrix:false,completed:false,updatedAt:now,rescheduledFrom:{courseId:id,date:original}});
     return validate(out);
   }
@@ -319,14 +321,14 @@
   function cancelClass(state,id,date,now){
     const out=JSON.parse(JSON.stringify(state)),c=out.courses.find(c=>c.id===id);
     if(!c||!forDay(out,date).some(e=>e.source==='course'&&e.id===id+'@'+date))throw Error('這一天沒有這門固定課程，請核對日期與停課紀錄');
-    c.exceptions.push(date);c.updatedAt=now;return validate(out);
+    c.exceptions.push(date);c.updatedAt=Math.max(now,(c.updatedAt||0)+1);return validate(out);
   }
   function undoClassChange(state,id,date,now){
     const out=JSON.parse(JSON.stringify(state)),c=out.courses.find(c=>c.id===id);if(!c||!c.exceptions.includes(date))throw Error('找不到這筆停課紀錄');
     const removed=out.events.filter(e=>e.rescheduledFrom?.courseId===id&&e.rescheduledFrom.date===date);
-    out.events=out.events.filter(e=>!removed.includes(e));out.tombstones=[...new Set([...out.tombstones,...removed.map(e=>e.id)])];c.exceptions=c.exceptions.filter(x=>x!==date);c.updatedAt=now;return validate(out);
+    out.events=out.events.filter(e=>!removed.includes(e));out.tombstones=[...new Set([...out.tombstones,...removed.map(e=>e.id)])];c.exceptions=c.exceptions.filter(x=>x!==date);c.updatedAt=Math.max(now,(c.updatedAt||0)+1);return validate(out);
   }
-  function markStudy(state,id,completed,now){const out=JSON.parse(JSON.stringify(state)),e=out.events.find(e=>e.id===id);if(!e||e.type!=='study')throw Error('找不到讀書時段');e.completed=completed;e.manualIncomplete=!completed;e.updatedAt=now;return validate(out);}
+  function markStudy(state,id,completed,now){const out=JSON.parse(JSON.stringify(state)),e=out.events.find(e=>e.id===id);if(!e||e.type!=='study')throw Error('找不到讀書時段');e.completed=completed;e.manualIncomplete=!completed;e.updatedAt=Math.max(now,(e.updatedAt||0)+1);return validate(out);}
   function unfinished(state,now=Date.now()){return state.events.filter(e=>['study','task','assignment','report','exam','meeting'].includes(e.type)&&status(e,now)==='未完成');}
   function deadlineEvents(state,courses={}){return Object.entries(state.deadlines||{}).filter(([id,d])=>d.at&&courses[id]&&!courseDeadline(state,id).event).map(([id,d])=>({id:'deadline:'+id,courseId:id,title:courses[id].title+'・考試／複習期限',date:dateKey(new Date(d.at)),type:'exam',source:'deadline',deadline:d.at,deadlineOnly:true,importance:95,includeCalendar:true,completed:false}));}
   function fullForDay(state,date,courses={}){const rows=forDay(state,date),ids=new Set(rows.map(e=>e.id));return [...rows,...calendarForDay(state,date,courses).filter(e=>!ids.has(e.id))];}

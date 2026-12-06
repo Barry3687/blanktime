@@ -5,7 +5,7 @@
   const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
   // Titles may hold $...$; render them as text nodes, then let the local MathJax typeset the host (stale runs are skipped).
   const mathRuns=new WeakMap();
-  function mathText(node,text){if(window.BlanktimeStudyTools?.inline)window.BlanktimeStudyTools.inline(node,String(text??''));else node.textContent=String(text??'');return node;}
+  function mathText(node,text){node.replaceChildren();if(window.BlanktimeStudyTools?.inline)window.BlanktimeStudyTools.inline(node,String(text??''));else node.textContent=String(text??'');return node;}
   function typesetMath(host){if(!host)return;const run=(mathRuns.get(host)||0)+1;mathRuns.set(host,run);if(!window.BlanktimeStudyTools?.hasMath(host.textContent)||typeof ensureLocalMathJax!=='function')return;
     ensureLocalMathJax().then(()=>{if(mathRuns.get(host)!==run||!host.isConnected)return;window.MathJax.typesetClear?.([host]);return window.MathJax.typesetPromise([host]);}).catch(()=>{});}
   window.BlanktimeMathText={text:mathText,typeset:typesetMath};
@@ -14,7 +14,8 @@
   function load(){try{state=core.validate(JSON.parse(store.getItem(KEY)||'null')||core.blank());}catch(e){state=core.blank();$('planner-status').textContent='原行程資料無法讀取，請先備份再修正：'+e.message;}}
   // Remember only the ids added by the latest confirmed plan, scoped to the current account.
   let planUndo=null;
-  function paintPlanUndo(){if(planUndo&&planUndo.owner!==store.owner)planUndo=null;const b=$('plan-undo-added');if(b)b.hidden=!planUndo;}
+  // Hide undo once nothing in that batch can still be removed (cleared, deleted, done or already started).
+  function paintPlanUndo(){if(planUndo&&(planUndo.owner!==store.owner||!state||!core.clearPlanEvents(state,{ids:planUndo.ids,now:Date.now()}).removedCount))planUndo=null;const b=$('plan-undo-added');if(b)b.hidden=!planUndo;}
   async function clearPlan(options,{title='清除本週自動排程？',accept='確認清除'}={}){
     const say=text=>{$('planner-status').textContent=text;window.BlanktimeLearningUI?.toast?.(text);};
     const now=Date.now();let result;try{result=core.clearPlanEvents(state,{...options,now});}catch(e){say('無法清除：'+e.message);return null;}
@@ -44,7 +45,13 @@
     try{result=core.rescheduleStudySlot(state,id,Date.now());}catch(error){say('無法移動：'+error.message);return;}
     if(!result.ok){say('無法移動：'+result.reason);return;}
     const slot=s=>s.date+' '+s.start+'–'+s.end;
-    const ok=await window.BlanktimeDialogs.ask('原時間：'+slot(result.oldSlot)+'；新時間：'+slot(result.newSlot)+'；原因：'+result.reason+' 其餘行程、課表、已完成紀錄與休息／彈性時間都會保留。',{title:'移到下一個空檔？',accept:'確認移動'});
+    let warn='';
+    // Warn when the moved lesson would now come after later lessons of the same course.
+    try{const old=state.events.find(e=>e.id===id),pkg=old?.courseId&&old.conceptId?window.BlanktimeData?.library?.().courses?.[old.courseId]:null;
+      if(pkg?.lessons){const order=new Map();pkg.lessons.forEach((lesson,li)=>(lesson.concepts||[]).forEach((c,ci)=>order.set(c.id,{rank:order.size,label:'第'+(li+1)+'章第'+(ci+1)+'課'})));const mine=order.get(old.conceptId);
+        if(mine){const at=core.day(result.newSlot.date).getTime()+core.minutes(result.newSlot.start)*60000;const later=result.nextState.events.filter(e=>e.id!==id&&e.type==='study'&&!e.completed&&e.start&&e.courseId===old.courseId&&(order.get(e.conceptId)?.rank??-1)>mine.rank&&core.day(e.date).getTime()+core.minutes(e.start)*60000<at).map(e=>order.get(e.conceptId)).sort((a,b)=>a.rank-b.rank);
+          if(later.length)warn=' ⚠ 注意：移動後本課（'+mine.label+'）將排在「'+[...new Set(later.map(x=>x.label))].slice(0,3).join('、')+'」等後續課次之後，建議視需要一併調整順序。';}}}catch{}
+    const ok=await window.BlanktimeDialogs.ask('原時間：'+slot(result.oldSlot)+'；新時間：'+slot(result.newSlot)+'；原因：'+result.reason+' 其餘行程、課表、已完成紀錄與休息／彈性時間都會保留。'+warn,{title:'移到下一個空檔？',accept:'確認移動'});
     if(!ok)return;
     if(JSON.stringify(state)!==base){say('行程已變更，請重新按「移到下一個空檔」。');return;}
     try{save(result.nextState);offerUndo('已移到 '+slot(result.newSlot)+'。',base);}catch(error){say('未移動：'+error.message);}
@@ -111,7 +118,7 @@
   function render(){
     paintPlanUndo();
     const badges=(id,date)=>{const host=$(id),marks=window.BlanktimeInsightsCore.calendarLabels(state,date);host.replaceChildren(...marks.map(m=>el('span',m.title,'date-badge '+(m.source==='academic'?'is-academic':'is-holiday'))));host.hidden=!marks.length;};badges('today-date-badges',daily);badges('selected-date-badges',selected);window.BlanktimeHolidays?.sync(Number(month.slice(0,4)));
-    const today=core.dateKey(new Date());const unfinished=core.unfinished(state);$('unfinished-bar').hidden=!unfinished.length;$('unfinished-text').textContent=unfinished.length?'尚未完成：'+[...new Set(unfinished.map(e=>e.title))].join('、'):'';$('daily-date').value=daily;$('daily-title').textContent=daily===today?'今天的安排':'每日安排';$('today-date').textContent=new Intl.DateTimeFormat('zh-TW',{dateStyle:'full'}).format(core.day(daily));agenda($('today-agenda'),daily);
+    const today=core.dateKey(new Date());const unfinished=core.unfinished(state);$('unfinished-bar').hidden=!unfinished.length;mathText($('unfinished-text'),unfinished.length?'尚未完成：'+[...new Set(unfinished.map(e=>e.title))].join('、'):'');if(!$('unfinished-bar').hidden)typesetMath($('unfinished-bar'));$('daily-date').value=daily;$('daily-title').textContent=daily===today?'今天的安排':'每日安排';$('today-date').textContent=new Intl.DateTimeFormat('zh-TW',{dateStyle:'full'}).format(core.day(daily));agenda($('today-agenda'),daily);
     $('upcoming').replaceChildren();const due=state.events.filter(e=>!e.completed&&e.source==='user'&&['task','assignment','report','exam','meeting'].includes(e.type)).map(e=>({title:e.title,at:core.eventDeadline(e),event:e}));
     for(const pkg of Object.values(Object.fromEntries(window.BlanktimeLearningCore.catalog(state,window.BlanktimeData.library().courses).map(c=>[c.courseId,c])))){const d=core.courseDeadline(state,pkg.courseId),at=d.at;if(at&&!d.event)due.push({title:pkg.title+'・考試／複習',at,courseId:pkg.courseId});}
     due.sort((a,b)=>Date.parse(a.at)-Date.parse(b.at));
@@ -415,7 +422,10 @@
   window.addEventListener('blanktime:page',()=>showAiTools(false));
   function aiPayload(from=$('plan-from').value||core.dateKey(new Date())){
     const lib=window.BlanktimeData.library().courses;
-    return window.BlanktimeLearningCore.buildAiSchedulePayload({schedule:state,packages:lib,progress:id=>window.BlanktimeData.progress(id),mastery:id=>JSON.parse(store.getItem('blanktime:mastery:'+id)||'{}'),from,order:$('plan-order').value});
+    // Use the routine and chapter ticks currently on screen; fall back to saved prefs if the form is invalid.
+    const schedule=JSON.parse(JSON.stringify(state));
+    try{const dayStart=core.minutes($('plan-day-start').value),prefs={dayStart,dayEnd:core.dayEnd(dayStart,$('plan-day-end').value),maxStudyMinutes:Number($('plan-max').value)};if(prefs.maxStudyMinutes<60||prefs.maxStudyMinutes%60)throw Error();const probe={...schedule,prefs};core.validate(probe);schedule.prefs=prefs;}catch{schedule.prefs=state.prefs;}
+    return window.BlanktimeLearningCore.buildAiSchedulePayload({schedule,packages:lib,progress:id=>window.BlanktimeData.progress(id),mastery:id=>JSON.parse(store.getItem('blanktime:mastery:'+id)||'{}'),from,order:$('plan-order').value,excludedChapterKeys:planExcluded});
   }
   const weeklySkillUrl=()=>new URL('skills/blanktime-weekly-planner/SKILL.md',location.href).href;
   $('plan-ai-copy').onclick=async()=>{
@@ -448,18 +458,19 @@
       }
       host.append(day);
     }
-    for(const task of plan.pending)host.append(el('p',`待安排：${task.title}，尚需 ${task.minutes} 分鐘。${task.reason}`,'planner-warning'));
+    for(const task of plan.pending)host.append(mathText(el('p',undefined,'planner-warning'),`待安排：${task.title}，尚需 ${task.minutes} 分鐘。${task.reason}`));
     plan.warnings.forEach(w=>host.append(el('p',w,'planner-warning')));
     if(window.BlanktimeStudyTools?.hasMath(host.textContent)&&typeof ensureLocalMathJax==='function')ensureLocalMathJax().then(()=>{if(preview===plan)return window.MathJax.typesetPromise([host]);}).catch(()=>{});
   }
   $('plan-generate').onclick=()=>{clearPreview();$('plan-preview').hidden=false;try{const next=JSON.parse(JSON.stringify(state));next.prefs={dayStart:core.minutes($('plan-day-start').value),dayEnd:core.dayEnd(core.minutes($('plan-day-start').value),$('plan-day-end').value),maxStudyMinutes:Number($('plan-max').value)};core.validate(next);if(next.prefs.maxStudyMinutes<60||next.prefs.maxStudyMinutes%60)throw Error('每日最多讀書請以 60 分鐘為單位，至少 60 分鐘。');const tasks=[];
-    for(const event of state.events.filter(e=>!e.completed&&!e.start&&['task','assignment','report'].includes(e.type)))tasks.push({id:event.id,title:event.title,minutes:Math.max(60,Math.ceil((event.estimate||60)/60)*60),from:event.date,deadline:event.deadline,importance:event.importance,prerequisites:[]});
+    for(const event of state.events.filter(e=>!e.completed&&!e.start&&['task','assignment','report'].includes(e.type)))tasks.push({id:event.id,title:event.title,minutes:Math.max(60,Math.ceil((event.estimate||60)/60)*60),from:['assignment','report'].includes(event.type)||event.deadline?null:event.date,deadline:core.eventDeadline(event),importance:event.importance,prerequisites:[],courseId:event.courseId||null});
     const order=$('plan-order').value;for(const row of planChapters()){const chapterIds=row.chapters.filter(c=>c.left&&!planExcluded.has(planKey(row.pkg.courseId,c.id))).map(c=>c.id);if(chapterIds.length)tasks.push(...window.BlanktimeLearningCore.courseTasks(row.pkg,row.completed,row.mastery,state,{order,chapterIds}));}
     preview=core.createPlan(next,tasks,$('plan-from').value);preview.prefs=next.prefs;preview.base=JSON.stringify(state);paintPlanPreview($('plan-preview'),preview,tasks.length);$('plan-confirm').hidden=false;$('plan-cancel').hidden=false;
     }catch(e){$('plan-preview').textContent='尚未產生：'+e.message;}};
-  $('plan-confirm').onclick=()=>{if(!preview)return;try{if(preview.base!==JSON.stringify(state))throw Error('行程已改變，請重新產生預覽。');const next=JSON.parse(JSON.stringify(state));const removed=next.events.filter(e=>e.source==='plan'&&!core.retainPlan(e)&&e.date>=preview.from&&e.date<=preview.to&&(!preview.endAt||!e.start||core.day(e.date).getTime()+core.minutes(e.start)*60000<preview.endAt));next.events=next.events.filter(e=>!removed.includes(e));next.tombstones=[...new Set([...next.tombstones,...removed.map(e=>e.id)])];const now=Date.now(),added=[];for(const e of preview.events){e.id=crypto.randomUUID();e.updatedAt=now;added.push(e.id);next.events.push(e);}next.prefs=preview.prefs;save(next);planUndo={owner:store.owner,ids:added};paintPlanUndo();$('plan-preview').hidden=false;$('plan-preview').textContent='已確認並加入每日安排。原本已過時段保留，未完成事項不會自動搬動或標成完成。';}catch(e){$('plan-preview').textContent=e.message;}};
+  $('plan-confirm').onclick=()=>{if(!preview)return;try{if(preview.base!==JSON.stringify(state))throw Error('行程已改變，請重新產生預覽。');if(preview.events.some(e=>e.start&&core.day(e.date).getTime()+core.minutes(e.start)*60000<Date.now()))throw Error('預覽中的時段已開始，請重新產生。');const next=JSON.parse(JSON.stringify(state));const removed=next.events.filter(e=>e.source==='plan'&&!core.retainPlan(e)&&e.date>=preview.from&&e.date<=preview.to&&(!preview.endAt||!e.start||core.day(e.date).getTime()+core.minutes(e.start)*60000<preview.endAt));next.events=next.events.filter(e=>!removed.includes(e));next.tombstones=[...new Set([...next.tombstones,...removed.map(e=>e.id)])];const now=Date.now(),added=[];for(const e of preview.events){e.id=crypto.randomUUID();e.updatedAt=now;added.push(e.id);next.events.push(e);}next.prefs=preview.prefs;save(next);planUndo=added.length?{owner:store.owner,ids:added}:null;paintPlanUndo();$('plan-preview').hidden=false;$('plan-preview').textContent='已確認並加入每日安排。原本已過時段保留，未完成事項不會自動搬動或標成完成。';}catch(e){$('plan-preview').textContent=e.message;}};
   $('plan-undo-added').onclick=async()=>{if(!planUndo)return;const n=await clearPlan({ids:planUndo.ids},{title:'撤銷剛加入的一週規劃？',accept:'確認撤銷'});if(n!==null)planUndo=null;paintPlanUndo();};
-  $('plan-clear-week').onclick=()=>{const from=$('plan-from').value||core.dateKey(new Date());clearPlan({from,to:core.addDays(from,6)});};
+  // Match createPlan: with a routine past midnight, day 7's early hours live on day 8 up to endAt.
+  $('plan-clear-week').onclick=()=>{const from=$('plan-from').value||core.dateKey(new Date()),late=state.prefs.dayEnd>1440;clearPlan({from,to:core.addDays(from,6+(late?1:0)),endAt:core.day(core.addDays(from,6)).getTime()+state.prefs.dayEnd*60000});};
   function deadlineLabel(at){const n=Date.parse(at)-Date.now(),hours=Math.ceil(Math.abs(n)/3600000);return (n<0?'逾期 ':'剩餘 ')+(hours>=24?Math.floor(hours/24)+' 天 '+hours%24+' 小時':hours+' 小時');}
   function editDeadline(id){const event=core.courseDeadline(state,id).event;if(event){showEventDetails(event.id);return;}document.querySelector('[data-page="materials"]').click();window.BlanktimeLearningUI.openHub(id);window.BlanktimeLearningUI.details(id);}
   $('week-prev').onclick=()=>{weekCursor=core.addDays(weekCursor,-7);render();};$('week-next').onclick=()=>{weekCursor=core.addDays(weekCursor,7);render();};$('week-today').onclick=()=>{weekCursor=core.dateKey(new Date());render();};

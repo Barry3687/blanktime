@@ -23,6 +23,7 @@
     const box2=el=>el.getBoundingClientRect(),mid=r=>r.top+r.height/2;
     const pair=(row,left,right,label)=>{const R=box2(row),a=box2(left),b=box2(right);assert(Math.abs(a.left-R.left)<2&&Math.abs(R.right-b.right)<2&&Math.abs(mid(a)-mid(b))<4,label+'左右未對齊');};
     frame.style.width='1200px';frame.style.height='900px';await wait();
+    d.querySelector('[data-page=study]').click();await wait();{const tops=['plan-from','plan-day-start','plan-day-end','plan-max'].map(x=>$(x).getBoundingClientRect().top);assert(Math.max(...tops)-Math.min(...tops)<2,'讀書計畫四欄頂部未對齊：'+tops.map(Math.round).join(','));}d.querySelector('[data-page=calendar]').click();await wait();
     pair(d.querySelector('.calendar-header-row'),d.querySelector('.calendar-heading'),d.querySelector('.calendar-header-row .bt-views'),'月曆第一列');
     pair(d.querySelector('.calendar-month-bar'),$('month-controls'),$('calendar-main-actions'),'月曆第二列');
     d.querySelector('[data-view=week]').click();await wait();
@@ -72,6 +73,7 @@
     d.querySelector('[data-view=month]').click();
     const form=$('event-form'),more=$('event-more-settings');
     $('new-event').click();assert(!more.open,'新增事項預設展開更多');
+    more.open=true;await wait();{const note=form.elements.note.getBoundingClientRect().height,out=$('importance-value').getBoundingClientRect().height;assert(note>=72,'備註框被壓成 '+note+'px');assert(out<36,'重要程度數值被撐高為 '+out+'px');}more.open=false;
     const courseField=$('event-course-field');
     assert(more.contains(courseField),'一般待辦的課程欄仍外露');
     for(const category of ['exam','assignment','report','task']){
