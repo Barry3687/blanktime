@@ -44,6 +44,12 @@
     d.querySelector('[data-view=month]').click();
     const form=$('event-form'),more=$('event-more-settings');
     $('new-event').click();assert(!more.open,'新增事項預設展開更多');
+    const courseField=$('event-course-field');
+    assert(more.contains(courseField),'一般待辦的課程欄仍外露');
+    for(const category of ['exam','assignment','report','task']){
+      form.elements.type.value=category;form.elements.type.dispatchEvent(new w.Event('change',{bubbles:true}));
+      assert((category==='task'?more:$('event-basic-fields')).contains(courseField),'類別切換未更新課程欄 '+category);
+    }
     const heights=['start','end'].map(key=>form.elements[key].getBoundingClientRect().height);
     assert(heights[0]>=44&&Math.abs(heights[0]-heights[1])<2,'起訖時間欄位高度不一致');
     form.elements.title.value='進階欄位驗收';

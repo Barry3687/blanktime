@@ -188,6 +188,10 @@ function personalNote(concept){
     if(document.activeElement===input||input.value!==baseline||owner!==window.BlanktimeStore.owner)return;
     baseline=D.studyMeta(id).notes?.[concept.id]?.text||'';input.value=baseline;
   };
+  panel.append(button('前往課程筆記區 →',()=>{
+    flushNote();
+    window.BlanktimeLearningUI.openCourseNotes(id);
+  },'secondary-button'));
   return panel;
 }
 function renderConcept() {

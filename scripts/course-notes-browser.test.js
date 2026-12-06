@@ -73,9 +73,28 @@
     U.openHub(id);$('learning-hub-header').querySelector('.learning-more-btn').click();
     const rename=[...d.querySelectorAll('button')].find(b=>b.textContent==='重新命名課程');assert(rename,'找不到課程改名動作');rename.click();$('rename-form').elements.title.value='改名後的課程';$('rename-form').requestSubmit();
     assert($('learning-hub-header').querySelector('h1').textContent==='改名後的課程'&&w.BlanktimePlanner.read().studyCourses[0].title==='改名後的課程','課程名未同步到課表');
-    $('hub-tab-notes').click();$('course-note-new').click();
-    type('course-note-title','公式與待辦');type('course-note-content','- [ ] 完成複習\n\n==高亮== #重點\n\n[[綁定前筆記]]\n\n行內 $x^2$\n\n<script>window.fixtureUnsafe=true</script>');
-    $('hub-tab-chapters').click();$('hub-tab-notes').click();
+    frame.style.width='1200px';await wait();
+    const hub=$('learning-course-hub'),workspace=$('course-note-workspace'),mode=name=>$('course-note-modes').querySelector('[data-note-mode="'+name+'"]');
+    const shown=el=>el.getBoundingClientRect().height>0;
+    $('hub-tab-notes').click();
+    assert(hub.dataset.hubTab==='notes'&&!shown($('hub-events-panel'))&&!shown($('hub-planning-panel'))&&!shown(d.querySelector('.hub-header-actions')),'筆記模式仍顯示課程活動及排程');
+    mode('preview').click();
+    assert($('course-note-tools').hidden,'預覽模式仍顯示工具列');
+    $('course-note-new').click();
+    assert(workspace.dataset.mode==='split'&&$('course-note-content').value===''&&d.activeElement===$('course-note-title'),'桌面新增筆記未切換分欄、空內文或聚焦');
+    const areaRect=$('course-note-content').getBoundingClientRect(),previewRect=$('course-note-preview').getBoundingClientRect(),toolRect=$('course-note-tools').getBoundingClientRect(),workspaceRect=workspace.getBoundingClientRect();
+    assert(Math.abs(areaRect.width-previewRect.width)<2&&Math.abs(areaRect.height-previewRect.height)<2,'桌面編輯與預覽未等寬等高');
+    assert(toolRect.bottom<=workspaceRect.top&&Math.abs(toolRect.width-workspaceRect.width)<2,'工具列未橫跨工作區上方');
+    assert(workspaceRect.height>=360&&workspaceRect.bottom>=w.innerHeight-100,'筆記工作區未延伸至頁面底部');
+    const sidebar=hub.querySelector('.learning-home-sidebar'),noteList=hub.querySelector('.course-notes-list');
+    $('course-note-focus').click();
+    assert(!shown(sidebar)&&!shown(noteList)&&workspace.getBoundingClientRect().width>workspaceRect.width,'專注寫作未全寬或左欄仍在');
+    $('course-note-focus').dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+    assert(shown(sidebar)&&shown(noteList)&&$('course-note-focus').getAttribute('aria-pressed')==='false','Esc 未還原專注寫作');
+    type('course-note-title','公式與待辦');type('course-note-content','- 普通清單\n- [ ] 完成複習\n\n1. 編號清單\n\n==高亮== #重點\n\n[[綁定前筆記]]\n\n行內 $x^2$\n\n<script>window.fixtureUnsafe=true</script>');
+    $('hub-tab-chapters').click();
+    assert(shown($('hub-events-panel'))&&shown($('hub-planning-panel'))&&shown(d.querySelector('.hub-header-actions')),'切回章節時未還原課程區塊');
+    $('hub-tab-notes').click();
     assert($('course-note-content').value.includes('完成複習'),'切換分頁遺失編輯中內容');
     $('course-note-source').click();
     const sourceRows=[...$('note-source-chapters').querySelectorAll('.note-source-chapter')];
@@ -86,8 +105,12 @@
     await until(()=>$('course-note-preview').querySelector('.is-chalkboard-svg svg')&&$('course-note-preview').querySelector('mjx-container[jax="CHTML"]'),'本地 SVG 或公式未顯示');
     assert($('course-note-preview').querySelectorAll('.is-chalkboard-svg').length===1&&area.value.includes('![[diagram:'+secondId+'#')&&!area.value.includes('![[diagram:'+firstId+'#'),'逐課圖解選項失效');
     assert(!$('course-note-preview').querySelector('script')&&!w.fixtureUnsafe,'原始 HTML 意外執行');
+    const rendered=$('course-note-preview');
+    assert(w.getComputedStyle(rendered.querySelector('ul')).listStyleType==='disc'&&w.getComputedStyle(rendered.querySelector('ol')).listStyleType==='decimal','Markdown 清單標記遺失');
+    assert(w.getComputedStyle(rendered.querySelector('.md-task-item')).listStyleType==='none','待辦項意外顯示圓點');
     $('course-note-preview').querySelector('input[type=checkbox]').click();
     assert(area.value.includes('- [x] 完成複習'),'預覽待辦未回寫原文');
+    await until(()=>[...$('course-note-tags').querySelectorAll('button')].some(button=>button.textContent==='#重點'),'自動儲存後沒有出現內文標籤');
     clickText('course-note-tags','#重點');
     assert($('course-note-list').querySelectorAll('[data-note-id]').length===1,'標籤未篩選筆記');
     clickText('course-note-preview','綁定前筆記');
@@ -101,6 +124,31 @@
     try{w.HTMLAnchorElement.prototype.click=function(){download=this.download;};$('course-note-export').click();}
     finally{w.HTMLAnchorElement.prototype.click=original;}
     assert(download==='驗收.md','匯出檔名錯誤');
+    type('course-note-content','[[並聯電阻]]');
+    await until(()=>$('course-note-preview').querySelector('.md-wikilink.is-missing'),'尚未建立的 Wiki 連結無狀態標記');
+    const missing=$('course-note-preview').querySelector('.md-wikilink.is-missing');
+    assert(missing.textContent==='＋ 並聯電阻'&&missing.title.includes('點擊新建筆記'),'Wiki 未顯示新增提示');
+    missing.click();
+    assert($('course-note-title').value==='並聯電阻'&&area.value===''&&d.activeElement===area,'Wiki 新建未聚焦空內文');
+    assert(!noteList.querySelector('[aria-label^="刪除"]'),'清單仍有外露刪除按鈕');
+    $('course-note-delete').click();assert(d.querySelector('.bt-confirm[open]'),'編輯區刪除未經自訂確認');
+    d.querySelector('.bt-confirm .danger-button').click();
+    await until(()=>Object.values(D.studyMeta(id).courseNotes).some(n=>n.title==='並聯電阻'&&n.deleted),'確認後未刪除筆記');
+    U.openConcept(id,firstId);
+    type('concept-personal-note','閱讀時寫下的觀念筆記');
+    clickText(d.querySelector('.concept-note-panel'),'前往課程筆記區 →');
+    assert(hub.dataset.hubTab==='notes'&&!hub.hidden&&D.studyMeta(id).notes[firstId].text==='閱讀時寫下的觀念筆記','閱讀按鈕未先儲存或未到筆記頁');
+    frame.style.width='390px';await wait();
+    $('hub-tab-chapters').click();$('hub-tab-notes').click();
+    assert(shown(noteList)&&!shown(hub.querySelector('.course-notes-editor')),'390px 預設未進入清單層');
+    $('course-note-list').querySelector('[data-note-id]').click();
+    assert(!shown(noteList)&&shown($('course-note-back')),'選筆記後未進入手機編輯層');
+    mode('preview').click();
+    $('course-note-back').click();
+    assert(shown(noteList)&&!shown(hub.querySelector('.course-notes-editor')),'手機返回清單無效');
+    $('course-note-new').click();
+    assert(workspace.dataset.mode==='edit'&&area.value===''&&d.activeElement===$('course-note-title')&&!shown(noteList),'手機新增未進入編輯層或未聚焦');
+    $('course-note-back').click();
     for(const width of [1200,390]){
       frame.style.width=width+'px';
       for(const {id:palette} of w.BlanktimeThemes.themes){
@@ -114,7 +162,7 @@
         close('md-import-dialog');
       }
     }
-    status.textContent='PASS：資料夾新增改名排序、Ctrl 多選與拖放、範圍連動、檔名與課程改名、空白課程筆記遷移、逐課 SVG／本地 CHTML、Markdown 安全、待辦、標籤、Wiki 連結、批次匯入與匯出、七套主題桌面／390px。';
+    status.textContent='PASS：資料夾新增改名排序、Ctrl 多選與拖放、範圍連動、檔名與課程改名、空白課程筆記遷移、逐課 SVG／本地 CHTML、Markdown 安全、待辦、標籤、Wiki 連結、批次匯入與匯出、滿版等高、手機清單與編輯、刪除確認、閱讀直達、七套主題桌面／390px。';
   }finally{
     U.home();S.batch(saved);w.BlanktimeThemes.apply(d,theme);
   }
