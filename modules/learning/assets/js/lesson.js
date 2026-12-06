@@ -97,7 +97,7 @@ function refreshProgress() {
   if (!savedProgress.available && view.querySelector("#storage-note")) view.querySelector("#storage-note").textContent = "瀏覽器無法保存進度，本次仍可閱讀。";
   const nav = view.querySelector("#concept-nav");
   let feedback=view.querySelector('#chapter-feedback');
-  if(!feedback){feedback=element('section',undefined,'chapter-feedback');feedback.id='chapter-feedback';const label=element('p');label.id='chapter-progress-label';label.setAttribute('role','status');const bar=element('progress');bar.id='chapter-mini-progress';bar.setAttribute('aria-label','本章理解進度');const toggle=button('只看未理解',()=>{onlyUnlearned=!onlyUnlearned;refreshProgress();});toggle.id='concept-filter';toggle.setAttribute('aria-pressed','false');feedback.append(label,bar,toggle);nav.before(feedback);}
+  if(!feedback){feedback=element('section',undefined,'chapter-feedback');feedback.id='chapter-feedback';const label=element('p');label.id='chapter-progress-label';label.setAttribute('role','status');const bar=element('progress');bar.id='chapter-mini-progress';bar.setAttribute('aria-label','本章理解進度');const toggle=button('只看未理解',()=>{onlyUnlearned=!onlyUnlearned;refreshProgress();},'concept-filter-toggle');toggle.id='concept-filter';toggle.setAttribute('aria-pressed','false');feedback.append(label,bar,toggle);nav.before(feedback);}
   feedback.querySelector('#chapter-progress-label').textContent=`已理解 ${count} / ${ids.length} 個觀念 · ${ids.length?Math.round(count/ids.length*100):0}%`;
   feedback.querySelector('#chapter-mini-progress').max=ids.length||1;feedback.querySelector('#chapter-mini-progress').value=count;feedback.querySelector('#concept-filter').setAttribute('aria-pressed',String(onlyUnlearned));
   if(window.MathJax?.typesetClear)window.MathJax.typesetClear([nav]);
@@ -143,10 +143,25 @@ function draftInput(concept,practice=false){
 }
 function copyActions(concept,input,host,practice=false){
   const actions=element('div',undefined,'quiz-copy-actions'),status=element('p',undefined,'source-note');status.setAttribute('role','status');
-  for(const [mode,label] of practice?[['review','複製給 AI 批改短題']]:[['review','複製給 AI 批改我的推導'],['help','這步還不懂（請補教）'],['variation','出同觀念變化題／無選項短題'],['exam','考前精簡複習']])actions.append(button(label,async()=>{
-    const text=BlanktimeStudyTools.reviewPrompt(lesson,concept,quizStates.get(concept.id)?.choice,input.value,mode,practice);
-    try{await navigator.clipboard.writeText(text);status.textContent='已複製，貼至 ChatGPT／Gemini 即可；網站不會自動傳送。';}catch{let fallback=host.querySelector('.copy-fallback');if(!fallback){fallback=element('textarea',undefined,'copy-fallback');fallback.readOnly=true;fallback.setAttribute('aria-label','手動複製求助內容');host.append(fallback);}fallback.value=text;status.textContent='請從文字框手動複製。';}
-  },'secondary-button'));host.append(actions,status);
+  let mode;
+  if(!practice){
+    const label=element('label','問 AI ');
+    mode=element('select');mode.setAttribute('aria-label','AI 求助類型');
+    for(const [value,text] of [['review','批改我的推導'],['help','這步還不懂（請補教）'],['variation','出同觀念變化題']]){
+      const option=element('option',text);option.value=value;mode.append(option);
+    }
+    label.append(mode);actions.append(label);
+  }
+  actions.append(button(practice?'📋 複製給 AI 批改短題':'📋 複製給 AI',async()=>{
+    const text=BlanktimeStudyTools.reviewPrompt(lesson,concept,quizStates.get(concept.id)?.choice,input.value,mode?.value||'review',practice);
+    try{await navigator.clipboard.writeText(text);status.textContent='已複製，可貼到 ChatGPT、Gemini 或 Claude 對話。';}
+    catch{
+      let fallback=host.querySelector('.copy-fallback');
+      if(!fallback){fallback=element('textarea',undefined,'copy-fallback');fallback.readOnly=true;fallback.setAttribute('aria-label','手動複製求助內容');host.append(fallback);}
+      fallback.value=text;fallback.select();status.textContent='請從文字框手動複製。';
+    }
+  },'secondary-button'));
+  host.append(actions,status);
 }
 let flushNote=()=>{},syncNote=()=>{};
 function personalNote(concept){
