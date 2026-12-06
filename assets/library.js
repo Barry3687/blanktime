@@ -2,6 +2,7 @@
   'use strict';
   const store = window.BlanktimeStore || localStorage;
   const $ = id => document.getElementById(id), data = window.BlanktimeData;
+  let fileName="",fileInput="",useFileName=true;
   let pending = null, pendingContext = null, confirming = false;
   const text = (tag, value) => { const n = document.createElement(tag); n.textContent = value; return n; };
   function status(message) { window.BlanktimeLearningUI.toast(message); }
@@ -11,7 +12,7 @@
     window.BlanktimeLearningUI.refresh();
   }
   function reloadLearning() { window.BlanktimeLearningUI.home(); }
-  function invalidate() { pending = null; pendingContext = null; $('package-confirm').hidden = true; $('package-preview').replaceChildren(); }
+  function invalidate() { $('package-use-filename-field').hidden=true; pending = null; pendingContext = null; $('package-confirm').hidden = true; $('package-preview').replaceChildren(); }
   let transferId=0,promptSignature='';
   function currentPromptOptions(){
     const id=$('material-target').value,row=window.BlanktimeLearningUI.catalog().find(r=>r.courseId===id),pkg=data.library().courses[id]||null;
@@ -37,10 +38,10 @@
     const actions=text('div','');actions.className='dialog-actions material-fix-actions';const fix=text('button','📋 複製修正訊息給 AI');fix.type='button';fix.onclick=async()=>{const prompt=window.BlanktimeLearningCore.buildFixPrompt(message,currentPromptOptions().courseTitle);try{await navigator.clipboard.writeText(prompt);$('package-transfer-status').textContent='修正訊息已複製，貼回原AI對話後重新帶回完整教材即可。';}catch{const fallback=text('pre',prompt);fallback.className='material-fix-text';actions.replaceChildren(fix,fallback);$('package-transfer-status').textContent='瀏覽器未允許複製，請選取下方修正訊息手動複製。';}};actions.append(fix);host.append(actions);
   }
   function checkSize(raw){if(new TextEncoder().encode(raw).byteLength>5*1024*1024)throw Error('教材內容請小於 5 MB；較大的課程請分章整理。');}
-  $('package-text').addEventListener('input',()=>{transferId++;invalidate();});
+  $('package-text').addEventListener('input',()=>{transferId++;fileName='';invalidate();});
   async function readPackageFile(file){
-    invalidate();const token=++transferId,owner=store.owner,target=$('material-target').value;if(!file)return;
-    try{if(!/\.(json|txt)$/i.test(file.name))throw Error('請選擇 AI 產出的 .json 或 .txt 教材檔案。');if(file.size>5*1024*1024)throw Error('教材包請小於 5 MB；較大的課程請分章整理。');const raw=await file.text();if(token!==transferId||owner!==store.owner||target!==$('material-target').value)return;checkSize(raw);$('package-text').value=raw;$('package-transfer-status').textContent='已讀取「'+file.name+'」，請核對下方教材預覽。';$('package-check').click();}
+    invalidate();fileName='';const token=++transferId,owner=store.owner,target=$('material-target').value;if(!file)return;
+    try{if(!/\.(json|txt)$/i.test(file.name))throw Error('請選擇 AI 產出的 .json 或 .txt 教材檔案。');if(file.size>5*1024*1024)throw Error('教材包請小於 5 MB；較大的課程請分章整理。');const raw=await file.text();if(token!==transferId||owner!==store.owner||target!==$('material-target').value)return;checkSize(raw);fileName=file.name;fileInput=raw;useFileName=true;$('package-text').value=raw;$('package-transfer-status').textContent='已讀取「'+file.name+'」，請核對下方教材預覽。';$('package-check').click();}
     catch(e){if(token===transferId){invalidate();showImportFailure('檔案讀取失敗：'+e.message);}}
   }
   $('package-file').onchange=()=>readPackageFile($('package-file').files[0]);
@@ -49,19 +50,24 @@
   dropzone.addEventListener('dragleave',()=>dropzone.classList.remove('is-dragover'));
   dropzone.addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();dropzone.classList.remove('is-dragover');const files=e.dataTransfer?.files;if(files?.length!==1){invalidate();showImportFailure('一次請放入一份教材檔案，確認加入後再放下一批。');return;}readPackageFile(files[0]);});
   $('package-paste').onclick=async()=>{
-    invalidate();const token=++transferId,owner=store.owner,target=$('material-target').value;let raw;
+    invalidate();fileName='';const token=++transferId,owner=store.owner,target=$('material-target').value;let raw;
     try{raw=await navigator.clipboard.readText();}
     catch{if(token!==transferId)return;$('package-manual-details').open=true;$('package-text').focus();$('package-transfer-status').textContent='瀏覽器未允許讀取剪貼簿。請在文字框按 Ctrl+V（Mac 用 ⌘V）貼上，再按「預覽匯入內容」。';return;}
     if(token!==transferId||owner!==store.owner||target!==$('material-target').value)return;
     try{checkSize(raw);$('package-text').value=raw;$('package-transfer-status').textContent='已貼上AI內容，請核對下方教材預覽。';$('package-check').click();}catch(e){showImportFailure(e.message);}
   };
-  $('material-import-dialog').addEventListener('close',event=>{if(event.currentTarget.open)return;transferId++;invalidate();});
+  $('material-import-dialog').addEventListener('close',event=>{if(event.currentTarget.open)return;transferId++;fileName='';invalidate();});
   function modeTarget(){
     const id=$('material-target').value,existing=data.library().courses[id],field=$('material-import-mode-field'),mode=$('material-import-mode');
     field.hidden=!existing;if(!existing||!['replace','merge'].includes(mode.value))mode.value='replace';return {id,existing,mode:existing?mode.value:'replace'};
   }
   function prepare(){
-    const input=$('package-text').value;checkSize(input);const pkg=window.BlanktimeLearningCore.normalizePackage(window.BlanktimeLearningCore.extractPackageJson(input)),counts=window.BlanktimeValidate(pkg);
+    const input=$('package-text').value;checkSize(input);
+    const M=window.BlanktimeLearningCore,original=M.normalizePackage(M.extractPackageJson(input));
+    const name=input===fileInput&&original.lessons?.length===1?M.chapterFilename(fileName):'';
+    const nameField=$('package-use-filename-field');
+    nameField.hidden=!name;$('package-filename-title').textContent=name;$('package-use-filename').checked=useFileName;
+    const pkg=name&&useFileName?M.useChapterFilename(original,fileName):original,counts=window.BlanktimeValidate(pkg);
     const target=modeTarget(),targetId=target.id,lib=data.library(),schedule=window.BlanktimePlanner.read(),core=window.BlanktimeLearningCore;
     if(target.mode==='merge'){
       const summary=core.mergeChapters(target.existing,pkg,{validatePackage:window.BlanktimeValidate}),clean=core.removeConceptPlans(schedule,targetId,summary.removedConceptIds);
@@ -72,6 +78,7 @@
     const base=target.existing||lib.courses[result.pkg.courseId]||null,incomingLessonIds=new Set(result.pkg.lessons.map(l=>l.id));
     return {...result,input,counts,mode:'replace',baseRevision:base?.revision??null,basePackage:base,droppedChapters:base?base.lessons.filter(l=>!incomingLessonIds.has(l.id)):[]};
   }
+  $('package-use-filename').onchange=e=>{useFileName=e.target.checked;preview();};
   function preview(){
     invalidate();
     try{

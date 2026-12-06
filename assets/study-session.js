@@ -3,7 +3,7 @@
   const D=BlanktimeData,C=BlanktimeLearningCore,S=BlanktimeStore;
   const $=id=>document.getElementById(id);
   const exam=$('mock-exam-dialog'),examBody=$('mock-exam-body'),cheat=$('cheat-sheet-dialog'),cheatBody=$('cheat-sheet-body');
-  const modeLabels={neighbors:'鄰近 2～3 章聚焦模擬考',mistakes:'錯題本特訓',due:'今日待複習模擬考',bookmarks:'★ 收藏重點模擬考'};
+  const modeLabels={neighbors:'鄰近 2～3 章聚焦模擬考',mistakes:'錯題本特訓',due:'今日待複習模擬考',bookmarks:'★ 收藏重點模擬考',folder:'📂 指定資料夾模擬考'};
   const mastery=id=>JSON.parse(S.getItem('blanktime:mastery:'+id)||'{}');
   const node=(tag,text='')=>{const el=document.createElement(tag);el.textContent=text;return el;};
   const rich=(tag,text)=>BlanktimeStudyTools.inline(node(tag),text);
@@ -25,9 +25,9 @@
     }).catch(()=>{if(versions.get(host)===version)host.append(node('p','公式暫以原始算式顯示。'));});
   }
   let session=null;
-  function openExam(id,scope='neighbors'){
+  function openExam(id,scope='neighbors',{folderId=null}={}){
     const pkg=D.library().courses[id];if(!pkg)return;
-    session={id,owner:S.owner,pkg,scope};
+    session={id,owner:S.owner,pkg,scope,folderId};
     if(!exam.open)exam.showModal();
     if(scope==='quick5'){
       const result=C.buildMockExam(pkg,{scope,completed:D.progress(id),mastery:mastery(id),meta:D.studyMeta(id)});
@@ -42,11 +42,14 @@
     const due=C.dueReviews(pkg,completed,grades,meta).length,stars=rows.filter(c=>meta.bookmarks?.[c.id]?.starred).length;
     const mode=select(Object.entries(modeLabels)),anchor=select([['','最近閱讀的章節'],...pkg.lessons.map(l=>[l.id,l.title])]),count=select([['5','5 題'],['10','10 題'],['15','15 題'],['all','全部']]);
     mode.value=Object.hasOwn(modeLabels,scope)?scope:'neighbors';count.value='10';
-    const anchorLabel=label('基準章節',anchor);anchorLabel.hidden=mode.value!=='neighbors';
-    mode.onchange=()=>{anchorLabel.hidden=mode.value!=='neighbors';};
+    const folder=select([...C.activeFolders(meta).map(row=>[row.id,row.name]),['__unassigned__','未分類']]);
+    folder.value=session.folderId||folder.value;
+    const anchorLabel=label('基準章節',anchor),folderLabel=label('資料夾',folder);
+    mode.onchange=()=>{anchorLabel.hidden=mode.value!=='neighbors';folderLabel.hidden=mode.value!=='folder';};
+    mode.onchange();
     const message=node('p');message.setAttribute('role','status');
     const start=button('開始模擬考',()=>{
-      const result=C.buildMockExam(pkg,{scope:mode.value,anchorChapterId:anchor.value,completed:D.progress(id),mastery:mastery(id),meta:D.studyMeta(id),count:count.value});
+      const result=C.buildMockExam(pkg,{scope:mode.value,anchorChapterId:anchor.value,folderId:folder.value,completed:D.progress(id),mastery:mastery(id),meta:D.studyMeta(id),count:count.value});
       if(!result.questions.length){message.textContent=result.message;return;}
       startQuestions(result.questions);
     });
@@ -63,7 +66,7 @@
         })));
       details.append(card);
     }
-    paint(examBody,[node('p','已看過 '+rows.filter(c=>seen.has(c.id)).length+' / '+rows.length+' 課 · 錯題本 '+wrong.length+' 題（連對 2 次移出） · 今日待複習 '+due+' 題 · ★ 收藏 '+stars+' 題'),actions(label('模式',mode),anchorLabel,label('題數',count),start),message,details]);
+    paint(examBody,[node('p','已看過 '+rows.filter(c=>seen.has(c.id)).length+' / '+rows.length+' 課 · 錯題本 '+wrong.length+' 題（連對 2 次移出） · 今日待複習 '+due+' 題 · ★ 收藏 '+stars+' 題'),actions(label('模式',mode),anchorLabel,folderLabel,label('題數',count),start),message,details]);
   }
   function startQuestions(questions){Object.assign(session,{questions,index:0,choices:{},drafts:{},submitted:false});question();}
   function question(){
@@ -144,15 +147,19 @@
   }
   let cheatId=null,cheatOwner=null;
   const filters=$('cheat-sheet-filters');
-  function openCheat(id){
+  function openCheat(id,{folderId=null}={}){
     const pkg=D.library().courses[id];if(!pkg)return;
     cheatId=id;cheatOwner=S.owner;filters.reset();
+    const folders=C.activeFolders(D.studyMeta(id));
+    document.getElementById('cheat-folder-field').hidden=!folders.length;
+    filters.elements.folder.replaceChildren(new Option('全部資料夾',''),...folders.map(row=>new Option(row.name,row.id)),new Option('未分類','__unassigned__'));
+    filters.elements.folder.value=folderId||'';
     filters.elements.chapter.replaceChildren(new Option('全部章節',''),...pkg.lessons.map(l=>new Option(l.title,l.id)));
     if(!cheat.open)cheat.showModal();renderCheat();
   }
   function renderCheat(){
     const pkg=D.library().courses[cheatId];if(!pkg||cheatOwner!==S.owner){cheat.close();return;}
-    const f=filters.elements,opts={mastery:mastery(cheatId),studyMeta:D.studyMeta(cheatId),chapterIds:f.chapter.value?[f.chapter.value]:null};
+    const f=filters.elements,opts={mastery:mastery(cheatId),studyMeta:D.studyMeta(cheatId),chapterIds:f.chapter.value?[f.chapter.value]:null,folderId:f.folder.value||null};
     for(const key of ['weakOnly','focusOnly','notesOnly','includeDiagrams','includeTables'])opts[key]=f[key].checked;
     const data=C.buildCheatSheet(pkg,opts),nodes=[node('h3',C.formalTitle(pkg,BlanktimePlanner.read())),node('p','共 '+data.length+' 個觀念')];
     if(!data.length)nodes.push(node('p','沒有符合條件的觀念。'));

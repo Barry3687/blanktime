@@ -334,3 +334,67 @@ html:is([data-theme="paper"],[data-theme="sky"],[data-theme="lilac"]) {
 #mock-exam-body .lesson-figure {min-width:0;max-width:100%;margin:12px 0;overflow-x:auto}
 #mock-exam-body .lesson-figure svg {display:block;width:100%;height:auto;min-width:0}
 #mock-exam-body .lesson-figure.is-chalkboard-svg {background:#0D0E12;color:#F4F4F6;border:1px solid #434855;border-radius:12px;padding:12px}
+
+/* Course chapters and Markdown notes */
+.hub-tabs{display:flex;flex-wrap:wrap;gap:8px;border-bottom:1px solid var(--line);margin-bottom:16px;padding-bottom:8px}
+.hub-tabs button[aria-selected=true],.hub-tabs button[aria-pressed=true],.hub-folder-bar button[aria-pressed=true],.course-note-tags button[aria-pressed=true],.course-note-list-card button[aria-current=true]{border-color:var(--accent);background:var(--accent-soft);color:var(--ink)}
+#hub-tab-notes span{display:inline-block;padding:1px 6px;border-radius:10px;background:var(--surface-3);font-variant-numeric:tabular-nums}
+.hub-folder-bar,.hub-bulk-bar,.hub-folder-heading,.hub-chapter-actions,.course-note-tags,.course-note-tools{display:flex;flex-wrap:wrap;align-items:center;gap:10px;min-width:0}
+.hub-folder-bar,.hub-bulk-bar{margin:12px 0}
+.hub-bulk-bar{padding:10px;border:1px solid var(--line-strong);border-radius:10px}
+.hub-folder-bar button,.course-note-tags button{border-radius:24px}
+.hub-folder-group{grid-column:1/-1;border:1px solid var(--line-strong);border-radius:12px;padding:12px;min-width:0;background:var(--surface-2)}
+.hub-folder-heading h3{margin:0}
+.hub-folder-heading progress{height:8px;max-width:100%;accent-color:var(--accent)}
+.hub-folder-actions{margin:8px 0 10px}
+.hub-folder-chapters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.hub-panel .hub-chapter.is-selected,.hub-folder-group.is-drop-target,.hub-folder-bar .is-drop-target{outline:2px solid var(--accent);outline-offset:-2px;background:var(--accent-soft)}
+.hub-chapter.is-dragging{opacity:.6}
+.hub-drag-handle{display:inline-block;cursor:grab;color:var(--muted)}
+.hub-selected-badge{color:var(--accent);font-weight:650}
+.hub-chapter-actions label{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.hub-chapter-actions select,.hub-bulk-bar select{min-width:0;max-width:100%}
+.course-notes-layout{display:grid;grid-template-columns:minmax(180px,1fr) minmax(0,3fr);gap:16px;min-width:0}
+.course-notes-list,.course-notes-editor,#course-note-input-panel,.course-note-preview{min-width:0}
+.course-notes-list{border-inline-end:1px solid var(--line);padding-inline-end:14px}
+.course-notes-list label,.course-notes-editor label{display:grid;gap:5px;margin:8px 0}
+.course-notes-list input,.course-notes-editor input:not([type=checkbox]),#course-note-content,#md-import-file{width:100%;min-width:0;max-width:100%}
+.course-notes-list .dialog-actions,.course-notes-editor .dialog-actions{margin:0 0 8px}
+.course-note-tags{gap:6px}
+.course-note-tags button,.course-note-list-card>button:last-child,.course-note-tools button{font-size:.85rem;padding:5px 8px;min-height:34px;white-space:normal}
+#course-note-list{max-height:66dvh;overflow:auto;margin-top:10px}
+.course-note-list-card{display:grid;gap:7px;border:1px solid var(--line);border-radius:9px;padding:8px;margin-bottom:8px;overflow-wrap:anywhere}
+.course-note-list-card>button:first-child{text-align:start;white-space:normal;font-weight:650}
+.course-note-list-card>button:last-child{justify-self:start;color:var(--warn-ink)}
+.course-note-list-card time{color:var(--muted);font-size:.82rem;font-variant-numeric:tabular-nums}
+#course-note-workspace{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;min-width:0}
+#course-note-workspace:is([data-mode=edit],[data-mode=preview]){grid-template-columns:minmax(0,1fr)}
+#course-note-workspace[data-mode=preview] #course-note-input-panel,#course-note-workspace[data-mode=edit] .course-note-preview{display:none}
+#course-note-content{margin-top:8px;resize:vertical;min-height:240px;line-height:1.55}
+.course-note-preview{padding:14px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);line-height:1.65;overflow-wrap:anywhere}
+.course-note-preview>p:first-child{margin-top:0}
+.course-note-preview :is(pre,.formula,.table-scroll){max-width:100%;overflow-x:auto}
+.course-note-preview .table-scroll{margin:.8em 0}
+.course-note-preview table{border-collapse:collapse;width:100%}
+.course-note-preview :is(th,td){padding:6px 10px;border:1px solid var(--line-strong);text-align:start}
+.course-note-preview :is(blockquote,.md-callout){margin:10px 0;padding:8px 12px;border-inline-start:3px solid var(--accent);background:var(--surface)}
+.course-note-preview .md-warning{border-color:var(--warn-bar)}
+.course-note-preview .md-tip{border-color:var(--class-bar)}
+.course-note-preview .md-important{border-color:var(--ink)}
+.md-wiki{display:inline;min-height:0;font-size:inherit;color:var(--accent);border:0;background:transparent;padding:1px 2px;text-decoration:underline}
+.md-wiki.is-missing{text-decoration-style:dashed}
+.md-highlight{color:var(--accent-ink);background:var(--accent);border-radius:3px;padding:0 2px}
+.md-missing{display:block;background:var(--surface);border:1px dashed var(--line-strong);border-radius:8px;padding:8px;margin:8px 0;color:var(--muted)}
+.course-note-preview li label{display:inline-flex;align-items:baseline;gap:6px;margin:0}
+.course-note-preview .is-chalkboard-svg{max-width:100%}
+.course-note-preview .is-chalkboard-svg svg{max-width:100%;height:auto}
+.note-source-options,.note-source-line{display:flex;flex-wrap:wrap;gap:8px 18px;margin:10px 0}
+.note-source-chapter{border:1px solid var(--line);border-radius:9px;padding:10px;margin-top:8px}
+.note-source-chapter label,.note-source-options label{display:inline-flex;gap:6px;align-items:baseline}
+.note-source-chapter summary{cursor:pointer;color:var(--accent);padding:6px 0}
+.note-source-line{justify-content:space-between;border-top:1px solid var(--line);padding-top:8px}
+:is(#md-import-dialog,#chapter-folder-dialog,#rename-dialog) label{display:grid;gap:6px}
+:is(#md-import-dialog,#chapter-folder-dialog,#rename-dialog) :is(input,select){max-width:100%;min-width:0}
+#md-import-preview{overflow-wrap:anywhere}
+@container(max-width:700px){.hub-folder-chapters,.course-notes-layout,#course-note-workspace{grid-template-columns:minmax(0,1fr)}.course-notes-list{border-inline-end:0;border-bottom:1px solid var(--line);padding:0 0 10px}#course-note-list{max-height:260px}}
+@media(max-width:680px){#course-note-modes [data-note-mode=split]{display:none}.hub-folder-group{padding:8px}#course-note-content{min-height:180px}}

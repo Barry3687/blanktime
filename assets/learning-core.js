@@ -27,7 +27,7 @@
     lines.push('本領域五步教學：'+style.steps+'。'+style.practice,
       '兩階段與品質硬門檻：先總目錄＋批次規劃表，再按確認範圍精寫（明確選直接首批／原地重寫則照本輪範圍）。每批合計最多10課；N≤10的單章完整交付，相鄰小章合計≤10可同批且保留獨立chapterId。N>10用k=ceil(N/10)取最少批數，q=floor(N/k)、r=N%k，前r批各q+1課、其餘各q課。如12→6/6、14→7/7、20→10/10、36→9/9/9/9、11→6/5；各子章用獨立遞增chNN防撞。不得把單課壓成口號、重複模板，takeaway／直覺／key分工；quiz.solution完整詳解不可複製examShortcut。',
       '使用 blanktime.study-package/v1。每批只含本批完整章的lessons／study；tasks用30／60分鐘，prerequisiteIds只填本章存在且較早的觀念，跨章先備寫concept.prerequisites文字；quiz有唯一正解的四選一與四項解析。已有教材在網站選「合併新增／原地更新章節」，不整份取代。',
-      '省Token但不省教學：同對話回覆「繼續」接下一批；支援寫檔時直接寫UTF-8 minified batch-01.json等檔案，每批立即驗證並提供下載，不先印全文草稿再印JSON。全部完成後回覆「合併」，以程式合併已有檔案並驗證，勿由AI重寫整份。純聊天室則輸出單行JSON，網站逐批合併。',
+      '省Token但不省教學：同對話回覆「繼續」接下一批；支援寫檔時直接寫UTF-8 精簡檔案。單章以「第N章、標題.json」命名，例如「第1章、MOSFET基礎.json」，lesson.title 必須與去副檔名的檔名相同。多章用「第4-5章、標題A與標題B.json」，各章仍使用自己的「第N章、標題」。移除或替換檔名內的斜線、反斜線、冒號、星號、問號、雙引號、角括號與直線符號，每批立即驗證並提供下載，不先印全文草稿再印JSON。全部完成後回覆「合併」，以程式合併已有檔案並驗證，勿由AI重寫整份。純聊天室則輸出單行JSON，網站逐批合併。',
       '每批僅挑最必要的1～3課畫圖（可0），其餘比較／步驟用table/list。SVG黑底#0D0E12、白線#F4F4F6、輔助#8C92A4，必填svg/alt/caption、正數viewBox、≤40960 bytes；僅svg-safety.js白名單靜態幾何與文字，禁止script／foreignObject／style／事件／外連，僅同圖defs marker可url(#id)。',
       '自編四選一或無選項短題確實需要電路圖、波形、幾何或空間示意時，可選填 quiz.diagram／practice.diagram，使用同一安全黑底白線 SVG 規格（kind: "svg"，type 可省略或填 "diagram"）。圖、alt 與 caption 只能提供題目已知條件，不可標出答案數值、解法或洩漏正解；不需要圖就省略。',
       '每次交付僅4～6行簡短回報：本批觀念數、真實來源頁次或自學規劃依據、實際驗證結果、warnings、下載與「進度：已完成X/Y章（第b/k批），還剩N個章節（M批）；下一批…，回覆『繼續』」。無確切總目錄必寫「尚未建立整學期總目錄，無法計算剩餘章節數」，不得猜數字。最後一批明示剩0章，可回覆『合併』或網站逐批匯入。',
@@ -248,12 +248,61 @@
     for(let i=out.length-1;i>0;i--){const j=Math.min(i,Math.floor(rng()*(i+1)));[out[i],out[j]]=[out[j],out[i]];}
     return out;
   }
-  function buildMockExam(pkg,{scope='neighbors',anchorChapterId=null,completed=[],mastery={},meta={},count=10,now=Date.now(),rng=Math.random}={}){
+  function activeFolders(meta){
+    return Object.entries(meta?.folders||{}).filter(([,row])=>!row.deleted).map(([id,row])=>({...row,id})).sort((a,b)=>a.order-b.order||(a.id<b.id?-1:a.id>b.id?1:0));
+  }
+  function chapterFolderId(meta,chapterId){
+    const id=meta?.chapterFolders?.[chapterId]?.folderId;
+    return id&&Object.hasOwn(meta.folders||{},id)&&!meta.folders[id].deleted?id:null;
+  }
+  function folderChapterIds(pkg,meta,folderId){
+    const target=folderId==='__unassigned__'?null:folderId;
+    return pkg.lessons.filter(lesson=>chapterFolderId(meta,lesson.id)===target).map(lesson=>lesson.id);
+  }
+  function groupChaptersByFolder(pkg,meta){
+    return [...activeFolders(meta),{id:'__unassigned__',name:'未分類'}].map(folder=>({...folder,chapterIds:folderChapterIds(pkg,meta,folder.id)}));
+  }
+  function chapterFilename(filename){
+    const name=String(filename||'').replace(/\.(?:json|txt)$/i,'').trim();
+    return name.length<=200&&!/^(?:batch[-_ ]?\d+|package|minimal-package|chalkboard-package|study[-_ ]?package)$/i.test(name)?name:'';
+  }
+  function useChapterFilename(pkg,filename){
+    const title=chapterFilename(filename);
+    return title&&pkg.lessons?.length===1?{...pkg,lessons:[{...pkg.lessons[0],title}]}:pkg;
+  }
+  function conceptDiagrams(concept){
+    return [...(concept.sections||[]).flatMap(s=>s.blocks||[]).filter(b=>b.type==='diagram'),concept.quiz?.diagram,concept.practice?.diagram].filter(Boolean);
+  }
+  function noteFromConcepts(pkg,meta,{ids=[],diagrams=[],takeaway=true,formulas=true,shortcuts=true,personal=true}={}){
+    const selected=new Set(ids),illustrated=new Set(diagrams),blocks=[];
+    const rows=new Map(buildCheatSheet(pkg,{studyMeta:meta,includeDiagrams:false}).map(row=>[row.conceptId,row]));
+    const wiki=text=>text.replace(/[\[\]|\r\n]/g,' ').trim();
+    for(const lesson of pkg.lessons){
+      const entries=lesson.concepts.filter(c=>selected.has(c.id));
+      if(!entries.length)continue;
+      blocks.push('## '+lesson.title);
+      for(const c of entries){
+        const row=rows.get(c.id);
+        blocks.push('### [['+c.id+'|'+wiki(c.title)+']]');
+        if(takeaway)blocks.push(...[row.takeaway,...row.keys].filter(Boolean).map(x=>'- '+x));
+        if(formulas)blocks.push(...row.formulas.map(x=>'$$\n'+x.replace(/^\s*(?:\$\$?|\\\[|\\\()|\s*(?:\$\$?|\\\]|\\\))\s*$/g,'').trim()+'\n$$'));
+        if(shortcuts&&row.shortcuts.length)blocks.push('> [!tip] 考場速解\n'+row.shortcuts.flatMap(x=>x.split('\n').map(line=>'> '+line)).join('\n'));
+        if(shortcuts&&row.alerts.length)blocks.push('> [!warning] 避雷提醒\n'+row.alerts.flatMap(x=>x.split('\n').map(line=>'> '+line)).join('\n'));
+        if(personal&&row.personalNote)blocks.push('**我的單課筆記**\n\n'+row.personalNote);
+        if(illustrated.has(c.id))conceptDiagrams(c).forEach((diagram,index)=>{
+          if(diagram.kind==='svg')blocks.push('![[diagram:'+c.id+'#'+(index+1)+'|'+wiki(diagram.caption||diagram.alt||'圖解')+']]');
+        });
+      }
+    }
+    return blocks.filter(Boolean).join('\n\n');
+  }
+  function buildMockExam(pkg,{scope='neighbors',anchorChapterId=null,folderId=null,completed=[],mastery={},meta={},count=10,now=Date.now(),rng=Math.random}={}){
     const seen=new Set([...completed,...Object.keys(meta.visited||{})]);
-    const pool=concepts(pkg).filter(row=>seen.has(row.conceptId)&&row.concept.quiz?.options.length===4);
+    const allowed=scope==='folder'?new Set(folderChapterIds(pkg,meta,folderId)):null;
+    const pool=concepts(pkg).filter(row=>(!allowed||allowed.has(row.chapterId))&&seen.has(row.conceptId)&&row.concept.quiz?.options.length===4);
     const due=new Set(dueReviews(pkg,completed,mastery,meta,now).map(r=>r.conceptId));
     const active=row=>meta.mistakes?.[row.conceptId]?.active===true;
-    const focused=scope==='due'?pool.filter(r=>due.has(r.conceptId)):scope==='mistakes'?pool.filter(active):pool.filter(r=>meta.bookmarks?.[r.conceptId]?.starred);
+    const focused=scope==='folder'?pool:scope==='due'?pool.filter(r=>due.has(r.conceptId)):scope==='mistakes'?pool.filter(active):pool.filter(r=>meta.bookmarks?.[r.conceptId]?.starred);
     const limit=count==='all'?Infinity:Math.max(0,Number(count)||0);
     let chosen;
     if(scope==='quick5'){
@@ -276,7 +325,7 @@
       const used=new Set(chosen.map(r=>r.conceptId));
       chosen.push(...[...nearby,...extras].filter(r=>!used.has(r.conceptId)).slice(0,total-chosen.length));
     }
-    return {questions:chosen.map(row=>({...row,optionOrder:shuffled([0,1,2,3],rng)})),seenCount:pool.length,message:!pool.length?'先閱讀至少 1 個觀念，即可開啟模擬考':'此範圍沒有可作答的觀念。'};
+    return {questions:chosen.map(row=>({...row,optionOrder:shuffled([0,1,2,3],rng)})),seenCount:pool.length,message:scope==='folder'&&!pool.length?(allowed.size?'這個資料夾尚無已讀且可作答的觀念。':'這個資料夾尚無章節。'):!pool.length?'先閱讀至少 1 個觀念，即可開啟模擬考':'此範圍沒有可作答的觀念。'};
   }
   function buildDailyStudyGuide({catalogRows,packages,getProgress,getMastery,getMeta,schedule,now=Date.now()}){
     const date=P.dateKey(new Date(now)),review=[],learn=[];
@@ -312,17 +361,17 @@
     }
     return {date,availableMinutes,review,learn,pending};
   }
-  function buildCheatSheet(pkg,{mastery={},studyMeta={},chapterIds=null,weakOnly=false,focusOnly=false,notesOnly=false,includeDiagrams=true,includeTables=false}={}){
-    const selected=chapterIds===null?null:new Set(chapterIds);
+  function buildCheatSheet(pkg,{mastery={},studyMeta={},chapterIds=null,folderId=null,weakOnly=false,focusOnly=false,notesOnly=false,includeDiagrams=true,includeTables=false}={}){
+    const selected=chapterIds===null?null:new Set(chapterIds),folder=folderId===null?null:new Set(folderChapterIds(pkg,studyMeta,folderId));
     return concepts(pkg).flatMap(({chapterId,chapterTitle,conceptId,concept})=>{
       const grade=mastery[chapterId]??pkg.study?.find(c=>c.chapterId===chapterId)?.mastery??'';
       const mistake=studyMeta.mistakes?.[conceptId]?.active===true,starred=studyMeta.bookmarks?.[conceptId]?.starred===true,personalNote=studyMeta.notes?.[conceptId]?.text||'';
-      if(selected&&!selected.has(chapterId)||weakOnly&&!['','C','F'].includes(grade)||focusOnly&&!mistake&&!starred||notesOnly&&!personalNote.trim())return [];
+      if(folder&&!folder.has(chapterId)||selected&&!selected.has(chapterId)||weakOnly&&!['','C','F'].includes(grade)||focusOnly&&!mistake&&!starred||notesOnly&&!personalNote.trim())return [];
       const blocks=(concept.sections||[]).flatMap(section=>section.blocks||[]),boxes=variant=>blocks.filter(b=>b.type==='box'&&b.variant===variant).map(b=>[b.title,b.text,...(b.items||[]),...(b.lines||[])].filter(Boolean).join(' ')).filter(Boolean);
       const shortcuts=[...new Set([...boxes('shortcut'),concept.quiz?.examShortcut].filter(Boolean).map(s=>s.trim()))];
       const copy=type=>JSON.parse(JSON.stringify(blocks.filter(b=>b.type===type)));
-      return [{chapterId,chapterTitle,conceptId,title:concept.title,mastery:grade,mistake,starred,takeaway:concept.takeaway||'',formulas:[...new Set(blocks.filter(b=>['formula','box'].includes(b.type)).map(b=>b.formula).filter(Boolean))],keys:boxes('key'),shortcuts,alerts:boxes('note'),diagrams:includeDiagrams?copy('diagram'):[],tables:includeTables?copy('table'):[],personalNote}];
+      return [{chapterId,chapterTitle,conceptId,title:concept.title,mastery:grade,mistake,starred,takeaway:concept.takeaway||'',formulas:[...new Set(blocks.filter(b=>['formula','box'].includes(b.type)).map(b=>b.formula||(b.type==='formula'?b.text:'')).filter(Boolean))],keys:boxes('key'),shortcuts,alerts:boxes('note'),diagrams:includeDiagrams?copy('diagram'):[],tables:includeTables?copy('table'):[],personalNote}];
     });
   }
-  const api={formalTitle,recordLessonQuiz,recordConceptUnderstood,applyMockExamResults,computeChapterMastery,buildMockExam,dueReviews,buildDailyStudyGuide,buildCheatSheet,nextChapterPrefix,buildStudyPrompt,extractPackageJson,buildFixPrompt,searchCourseConcepts,normalizePackage,sameContent,automaticRevision,mergeChapters,removeConceptPlans,nextAvailableCourseId,prepareMaterialImport,removeChapter,catalog,catalogSummary,bindMaterial,summary,next,position,moved,recent,courseTasks};if(typeof module!=='undefined')module.exports=api;else scope.BlanktimeLearningCore=api;
+  const api={activeFolders,chapterFolderId,folderChapterIds,groupChaptersByFolder,chapterFilename,useChapterFilename,conceptDiagrams,noteFromConcepts,formalTitle,recordLessonQuiz,recordConceptUnderstood,applyMockExamResults,computeChapterMastery,buildMockExam,dueReviews,buildDailyStudyGuide,buildCheatSheet,nextChapterPrefix,buildStudyPrompt,extractPackageJson,buildFixPrompt,searchCourseConcepts,normalizePackage,sameContent,automaticRevision,mergeChapters,removeConceptPlans,nextAvailableCourseId,prepareMaterialImport,removeChapter,catalog,catalogSummary,bindMaterial,summary,next,position,moved,recent,courseTasks};if(typeof module!=='undefined')module.exports=api;else scope.BlanktimeLearningCore=api;
 })(typeof window==='undefined'?globalThis:window);

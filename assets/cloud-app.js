@@ -40,7 +40,7 @@
     const local=C.documents(window.BlanktimeData.library())[id],remote=connection?.repository?.snapshot('course',id)?.payload;
     return [local,remote].filter(doc=>doc&&C.status(doc)!=='purged').map(C.pkg).filter(pkg=>Array.isArray(pkg?.lessons)).sort((a,b)=>b.revision-a.revision)[0]||null;
   }
-  function cleanProgress(id,payload){const pkg=currentPackage(id);if(!pkg)return payload;const ids=new Set(pkg.lessons.flatMap(l=>l.concepts.map(c=>c.id)));const out={...payload,completed:(payload.completed||[]).filter(id=>ids.has(id)),lastId:ids.has(payload.lastId)?payload.lastId:null};if(out.studyMeta){out.studyMeta=window.BlanktimeStudyMeta.clean(out.studyMeta,ids);if(!Object.keys(out.studyMeta).length)delete out.studyMeta;}return out;}
+  function cleanProgress(id,payload){const pkg=currentPackage(id);if(!pkg)return payload;const ids=new Set(pkg.lessons.flatMap(l=>l.concepts.map(c=>c.id)));const out={...payload,completed:(payload.completed||[]).filter(id=>ids.has(id)),lastId:ids.has(payload.lastId)?payload.lastId:null};if(out.studyMeta){out.studyMeta=window.BlanktimeStudyMeta.clean(out.studyMeta,ids,new Set(pkg.lessons.map(l=>l.id)));if(!Object.keys(out.studyMeta).length)delete out.studyMeta;}return out;}
   function cleanMastery(id,payload){const pkg=currentPackage(id);if(!pkg)return payload;const ids=new Set(pkg.lessons.map(l=>l.id));return Object.fromEntries(Object.entries(payload||{}).filter(([id])=>ids.has(id)));}
   function apply(row){
     if(!row||!user)return;
@@ -104,7 +104,7 @@ return C.resolve(remote,item.payload,item.baseCourse);
               return {...cleanProgress(item.id,payload),generation:item.version};
             }
             if((remote?.generation||'initial')!==item.baseGeneration&&!item.metaOnly)throw Error('另一台裝置重設過進度，請核對本機紀錄後重試。');
-            return {...cleanProgress(item.id,api.mergeProgress(item.metaOnly&&(remote?.generation||'initial')!==item.baseGeneration?{studyMeta:{notes:item.payload.studyMeta?.notes,bookmarks:item.payload.studyMeta?.bookmarks}}:item.payload,remote)),generation:remote?.generation||'initial'};
+            return {...cleanProgress(item.id,api.mergeProgress(item.metaOnly&&(remote?.generation||'initial')!==item.baseGeneration?{studyMeta:{notes:item.payload.studyMeta?.notes,bookmarks:item.payload.studyMeta?.bookmarks,folders:item.payload.studyMeta?.folders,chapterFolders:item.payload.studyMeta?.chapterFolders,courseNotes:item.payload.studyMeta?.courseNotes}}:item.payload,remote)),generation:remote?.generation||'initial'};
           }
           if(item.kind==='mastery') {
             if(item.purge||purged(item.id)||C?.status(repository().snapshot('course',item.id)?.payload)==='purged')return {_coursePurged:item.payload._coursePurged||'purged'};
@@ -140,6 +140,16 @@ return C.resolve(remote,item.payload,item.baseCourse);
           pending[key].baseGeneration=row.payload.generation||'initial';
           pending[key].baseRevision=row.revision;
           savePending();
+        }else if(item.kind==='schedule'&&pending[key]){
+          // The next local edit may have started while this schedule was saving.
+          // Compare against our acknowledged local changes, retaining real remote conflicts.
+          pending[key].baseState=item.payload;
+          pending[key].baseRevision=row.revision;
+          savePending();
+        }else if(item.kind==='course'&&pending[key]){
+          pending[key].baseCourse=row.payload;
+          pending[key].baseRevision=row.revision;
+          savePending();
         }
       }
       notifyChanges();note(Object.keys(pending).length?'仍有變更待同步':'已同步');
@@ -162,7 +172,7 @@ return C.resolve(remote,item.payload,item.baseCourse);
         queue('schedule','shared',state,{baseState:previous?.baseState||before,protectPlanDeletes,autoExamIds});
       }
       const progress=key.match(/^blanktime:learning:progress:([a-z0-9-]+)(:last)?$/);
-      const metaId=key.match(/^blanktime:study-meta:([a-z0-9-]+)$/)?.[1];
+      const metaId=key.match(/^blanktime:study-meta:([a-z0-9][a-z0-9:-]{0,159})$/)?.[1];
       if(progress||metaId){const id=progress?.[1]||metaId,completed=JSON.parse(store.getItem(pk(id))||'[]'),studyMeta=JSON.parse(store.getItem(sm(id))||'{}'),payload={completed,lastId:store.getItem(pk(id)+':last')};
         if(Object.keys(studyMeta).length)payload.studyMeta=studyMeta;
         queue('progress',id,payload,{metaOnly:!!metaId&&(!pending['progress:'+id]||pending['progress:'+id].metaOnly===true),reset:source==='study-reset'||!!progress&&!progress[2]&&completed.length===0&&!['chapter-delete','chapter-merge'].includes(source)});
