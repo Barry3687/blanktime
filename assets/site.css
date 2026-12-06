@@ -66,6 +66,11 @@ dialog{color:var(--ink);background:var(--surface);border:1px solid var(--line-st
 /* Three-step material workspace: inputs stay static while previews are reconciled. */
 #material-import-dialog{width:min(860px,calc(100vw - 24px));max-width:calc(100vw - 24px);box-sizing:border-box;}
 .material-wizard .material-step{display:grid;gap:14px;padding:20px;margin:20px 0;min-width:0;border:1px solid var(--line-strong);border-radius:14px;background:var(--surface);}
+.material-target-bar{display:grid;gap:6px;margin:16px 0 0;min-width:0;}
+.material-wizard .material-wizard-tabs{margin:16px 0 0;}
+.material-wizard-tabs button{flex:1 1 220px;min-height:44px;padding:8px 14px;}
+.material-wizard-tabs button[aria-selected=true]{border-color:var(--accent);background:var(--accent-soft);color:var(--ink);}
+.material-wizard .material-go-import-row{justify-content:flex-end;}
 .material-step h3{display:flex;align-items:center;gap:10px;margin:0;font-size:1.1rem;}.material-step-number{display:inline-grid;place-items:center;flex:0 0 30px;width:30px;height:30px;border-radius:50%;background:var(--accent-soft);color:var(--ink);font-variant-numeric:tabular-nums;}
 .material-wizard label{display:grid;gap:8px;min-width:0;}.material-prompt-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;}
 .material-wizard input,.material-wizard select,.material-wizard textarea{box-sizing:border-box;width:100%;min-width:0;max-width:100%;min-height:44px;}.material-wizard [hidden]{display:none!important;}.material-wizard p{margin:0;overflow-wrap:anywhere;}

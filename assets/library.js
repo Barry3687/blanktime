@@ -40,17 +40,30 @@
   function checkSize(raw){if(new TextEncoder().encode(raw).byteLength>5*1024*1024)throw Error('教材內容請小於 5 MB；較大的課程請分章整理。');}
   $('package-text').addEventListener('input',()=>{transferId++;fileName='';invalidate();});
   async function readPackageFile(file){
-    invalidate();fileName='';const token=++transferId,owner=store.owner,target=$('material-target').value;if(!file)return;
+    setWizardMode('import');invalidate();fileName='';const token=++transferId,owner=store.owner,target=$('material-target').value;if(!file)return;
     try{if(!/\.(json|txt)$/i.test(file.name))throw Error('請選擇 AI 產出的 .json 或 .txt 教材檔案。');if(file.size>5*1024*1024)throw Error('教材包請小於 5 MB；較大的課程請分章整理。');const raw=await file.text();if(token!==transferId||owner!==store.owner||target!==$('material-target').value)return;checkSize(raw);fileName=file.name;fileInput=raw;useFileName=true;$('package-text').value=raw;$('package-transfer-status').textContent='已讀取「'+file.name+'」，請核對下方教材預覽。';$('package-check').click();}
     catch(e){if(token===transferId){invalidate();showImportFailure('檔案讀取失敗：'+e.message);}}
   }
+  // Two tabs: import an existing file (default) or build a prompt for an AI chat.
+  let wizardMode='import';
+  function setWizardMode(mode){
+    wizardMode=mode==='ai'?'ai':'import';
+    $('material-import-panel').hidden=wizardMode!=='import';$('material-ai-section').hidden=wizardMode!=='ai';
+    for(const [id,value] of [['material-mode-import','import'],['material-mode-ai','ai']]){const tab=$(id),on=wizardMode===value;tab.setAttribute('aria-selected',String(on));tab.setAttribute('tabindex',on?'0':'-1');}
+    return wizardMode;
+  }
+  $('material-mode-import').onclick=()=>setWizardMode('import');
+  $('material-mode-ai').onclick=()=>setWizardMode('ai');
+  for(const id of ['material-mode-import','material-mode-ai'])$(id).addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const next=e.key==='Home'?'import':e.key==='End'?'ai':wizardMode==='import'?'ai':'import';setWizardMode(next);$(next==='ai'?'material-mode-ai':'material-mode-import').focus();});
+  $('material-go-import').onclick=()=>{setWizardMode('import');$('package-dropzone').focus();};
+  setWizardMode('import');
   $('package-file').onchange=()=>readPackageFile($('package-file').files[0]);
   const dropzone=$('package-dropzone');dropzone.onclick=()=>$('package-file').click();
   dropzone.addEventListener('dragover',e=>{e.preventDefault();dropzone.classList.add('is-dragover');});
   dropzone.addEventListener('dragleave',()=>dropzone.classList.remove('is-dragover'));
   dropzone.addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();dropzone.classList.remove('is-dragover');const files=e.dataTransfer?.files;if(files?.length!==1){invalidate();showImportFailure('一次請放入一份教材檔案，確認加入後再放下一批。');return;}readPackageFile(files[0]);});
   $('package-paste').onclick=async()=>{
-    invalidate();fileName='';const token=++transferId,owner=store.owner,target=$('material-target').value;let raw;
+    setWizardMode('import');invalidate();fileName='';const token=++transferId,owner=store.owner,target=$('material-target').value;let raw;
     try{raw=await navigator.clipboard.readText();}
     catch{if(token!==transferId)return;$('package-manual-details').open=true;$('package-text').focus();$('package-transfer-status').textContent='瀏覽器未允許讀取剪貼簿。請在文字框按 Ctrl+V（Mac 用 ⌘V）貼上，再按「預覽匯入內容」。';return;}
     if(token!==transferId||owner!==store.owner||target!==$('material-target').value)return;
@@ -115,7 +128,7 @@
       }
     }
   }
-  $('package-check').onclick=preview;
+  $('package-check').onclick=()=>{setWizardMode('import');return preview();};
   $('material-target').addEventListener('change',()=>{transferId++;refreshPrompt(true);const mode=$('material-import-mode');if(mode.dataset.userChosen!=='true'&&data.library().courses[$('material-target').value])mode.value='merge';modeTarget();if($('package-text').value.trim())preview();else invalidate();});
   $('material-import-mode').addEventListener('change',()=>{transferId++;$('material-import-mode').dataset.userChosen='true';if($('package-text').value.trim())preview();else invalidate();});
   function matchesPreview(fresh,context,pkg){return fresh.input===context.input&&fresh.targetId===context.targetId&&fresh.mode===context.mode&&fresh.baseRevision===context.baseRevision&&JSON.stringify(fresh.basePackage)===context.basePackage&&window.BlanktimeValue.equal(fresh.pkg,pkg);}
@@ -151,7 +164,7 @@
     catch{$('study-prompt-details').open=true;$('prompt-status').textContent='瀏覽器未允許自動複製，請從下方預覽手動複製指令。';window.BlanktimeLearningUI.toast('請到「加入教材 → 預覽指令與格式參考」手動複製。');return false;}
   };
   for(const id of ['prompt-track','prompt-source','prompt-action','prompt-rewrite-chapter'])$(id).addEventListener('change',()=>refreshPrompt());$('prompt-goal').addEventListener('input',()=>refreshPrompt());
-  window.BlanktimeMaterialWizard=Object.freeze({refreshPrompt,useCourse(id=''){
+  window.BlanktimeMaterialWizard=Object.freeze({refreshPrompt,setMode:setWizardMode,mode:()=>wizardMode,useCourse(id=''){
     const select=$('material-target');select.replaceChildren();const first=text('option','獨立教材（不指定課程）');first.value='';select.append(first);const rows=window.BlanktimeLearningUI.catalog();for(const row of rows){const o=text('option',row.title);o.value=row.courseId;select.append(o);}select.value=rows.some(row=>row.courseId===id)?id:'';const mode=$('material-import-mode');mode.value=data.library().courses[select.value]?'merge':'replace';mode.dataset.userChosen='false';select.dispatchEvent(new Event('change'));return refreshPrompt(true);
   }});
   refreshPrompt();window.addEventListener('blanktime:library-refresh',()=>refreshPrompt());
