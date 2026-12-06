@@ -18,6 +18,17 @@ for(const theme of w.BlanktimeThemes.themes){w.BlanktimeThemes.apply(d,theme.id)
 }
 assert(w.getComputedStyle(d.querySelector('.timetable')).minWidth==='840px','整週最小寬度不符');
 if(width===390)d.getElementById('week-single-day').click();}d.querySelector('[data-view=month]').click();assert(d.getElementById('course-list').closest('[data-calendar=week]').hidden,'月曆仍顯示冗長課表');d.querySelector('[data-view=week]').click();}}
+frame.style.width='390px';await wait();{const tog=d.getElementById('week-more-toggle'),tools=d.getElementById('weekly-more-tools'),shut=()=>tog.getAttribute('aria-expanded')==='false'&&w.getComputedStyle(tools).display==='none';
+assert(w.getComputedStyle(tog).display!=='none'&&shut(),'手機更多工具未預設收合');assert(d.querySelector('.weekly-toolbar').getBoundingClientRect().height<=60,'手機工作表動作列不是單列精簡');
+tog.click();assert(tog.getAttribute('aria-expanded')==='true'&&w.getComputedStyle(tools).display!=='none','更多工具展開失敗');d.getElementById('week-fixed').click();await wait();assert(d.getElementById('week-fixed').getAttribute('aria-pressed')==='true'&&shut()&&tog.textContent.includes('固定'),'切換固定課表後未自動收合或未標示模式');
+tog.click();d.getElementById('week-full').click();await wait();assert(d.getElementById('week-full').getAttribute('aria-pressed')==='true'&&shut()&&!tog.textContent.includes('固定'),'切回完整工作表後未收合');
+tog.click();d.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));assert(shut(),'Esc 未收合更多工具');
+const list=d.getElementById('course-list');assert(d.querySelector('.timetable.is-single-day')&&list.scrollWidth<=list.clientWidth+1&&d.documentElement.scrollWidth<=w.innerWidth,'手機單日工作表橫向溢出');
+d.querySelector('[data-page=today]').click();const day=d.getElementById('daily-date');day.value='2031-01-05';day.dispatchEvent(new w.Event('change',{bubbles:true}));await wait();
+const empty=d.querySelector('#today-agenda .bt-empty-item'),acts=empty&&[...empty.querySelectorAll('button')];assert(acts&&acts.map(b=>b.textContent).join('|')==='＋ 新增事項|匯入課表'&&empty.querySelector('.bt-empty').textContent==='這一天還沒有安排。你可以新增事項或匯入固定課表。','首頁空狀態缺少行動按鈕');
+acts[0].click();assert(d.getElementById('event-dialog').open&&d.getElementById('event-form').elements.date.value==='2031-01-05','空狀態新增事項未帶日期開啟');d.getElementById('event-dialog').close();
+acts[1].click();assert(d.getElementById('planner-import-dialog').open,'空狀態匯入課表未開啟精靈');d.getElementById('planner-import-dialog').close();
+d.querySelector('[data-page=calendar]').click();d.querySelector('[data-view=week]').click();frame.style.width='1200px';await wait();}
 A.goToday();d.getElementById('week-full').click();assert(d.querySelector('.tt-heading.is-today'),'今天欄首未高亮');const now=new Date(),minute=now.getHours()*60+now.getMinutes();if(minute>=480&&minute<1320){const line=d.querySelector('.wk-now'),days=[...d.querySelectorAll('.weekly-grid .tt-day')],span=days.at(-1).getBoundingClientRect().right-days[0].getBoundingClientRect().left;assert(line,'今日現在時間線缺少');assert(Math.abs(line.getBoundingClientRect().width-span)<3,'現在時間線未貫穿所有可見日欄');assert(getComputedStyle(line).pointerEvents==='none','現在時間線攔截點擊');}ok=true;
 }catch(e){result.textContent='FAIL：'+e.message;console.error(e);}finally{S.batch(saved);w.BlanktimeWeekly.cancel();w.dispatchEvent(new w.Event('blanktime:library-refresh'));frame.style.width='100%';if(ok)result.textContent='PASS：合併工作表／重疊並排／日期鎖定／空格新增兩模式／480ms長按／預覽取消確認與競態／AI指令與events-only匯入／7主題桌面390px；測試資料已還原。';}
 })();

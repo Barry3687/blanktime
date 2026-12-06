@@ -105,6 +105,7 @@
   if($('completed-items-dialog').open)renderCompleted();
 
   const records=json('window-seat-pomodoro-v1',{}).records||[],courseCounts=I.courseFocusCounts(records,schedule.timerTags,now),count=I.timerCounts(records,date,now);renderHealth(stats.rows,courseCounts,now,schedule);$('summary-timer').replaceChildren(node('small','今日番茄鐘'),node('strong','今日完成 '+count.today+' 次專注'),node('span','近 7 天 '+count.week+' 次'));$('summary-timer').onclick=()=>go('focus');
+  const soon=!!due&&Date.parse(P.eventDeadline(due))-now<=3*86400000;summaryLine=(items.length?(daily===date?'今日進度 ':'當日進度 ')+finished+'/'+items.length:(daily===date?'今日尚無待辦':'當日尚無待辦'))+' · 專注 '+count.today+' 次'+(soon?' · 近期有到期':'');paintSummaryToggle();
   const host=$('study-statistics');host.replaceChildren(node('h2','全學期學習統計總覽'));const grid=node('div',undefined,'statistics-grid'),coursePanel=node('section',undefined,'statistics-panel');coursePanel.append(node('h3','各科理解進度'));
   for(const row of stats.rows){const b=node('button',row.title);b.type='button';b.onclick=()=>{go('materials');BlanktimeLearningUI.openHub(row.courseId);};const line=node('div',undefined,'statistics-course');line.append(b,node('span',row.material?row.done+' / '+row.total+'・'+(row.total?Math.round(row.done/row.total*100):0)+'%':'尚未放入教材'),bar(row.done,row.total,row.title+'理解進度'),node('span','近 7 天專注 '+(Object.hasOwn(courseCounts,row.courseId)?courseCounts[row.courseId].week:0)+' 次'));coursePanel.append(line);}if(!stats.rows.length)coursePanel.append(node('p','加入教材後顯示各科學習進度。'));
   const gradePanel=node('section',undefined,'statistics-panel');gradePanel.append(node('h3','章節熟悉度分布'));const segments=node('div',undefined,'mastery-distribution'),legend=node('div',undefined,'mastery-legend'),total=Object.values(stats.grades).reduce((a,b)=>a+b,0);
@@ -124,6 +125,10 @@
  const shortcut=node('button','寒暑假與節日設定');shortcut.type='button';shortcut.onclick=calendarSettings;document.querySelector('[data-settings-panel="preferences"] .dialog-actions')?.append(shortcut);
  function holidayStatus(message=''){const year=Number(BlanktimePlanner.readMonth().slice(0,4)),e=BlanktimeHolidays.entry(year);$('holiday-sync-status').textContent=message||(e?year+'・'+e.source+'・'+new Date(e.at).toLocaleString('zh-TW'):year+'・使用內建離線基本節日；線上尚未公告或無法連線時保留此資料。');}
  $('holiday-sync-now').onclick=async()=>{const b=$('holiday-sync-now');b.disabled=true;holidayStatus('同步中…');try{const f=$('calendar-settings-form').elements;if(!f.autoSync.checked){holidayStatus('自動同步已關閉；儲存後套用。');return;}const r=await BlanktimeHolidays.sync(Number(BlanktimePlanner.readMonth().slice(0,4)),true);holidayStatus(r?'':'目前無法取得線上資料，已保留離線年表。');}finally{b.disabled=false;}};
+ // Phones fold the four summary cards into one line so the day's agenda is on the first screen.
+ let summaryLine='';
+ function paintSummaryToggle(){const open=$('today-summary').classList.contains('is-mobile-open');$('today-summary-toggle').setAttribute('aria-expanded',String(open));$('today-summary-toggle').replaceChildren(node('span',summaryLine,'today-summary-line'),node('span',open?'收合 ▴':'展開摘要 ▾','today-summary-hint'));}
+ $('today-summary-toggle').onclick=()=>{$('today-summary').classList.toggle('is-mobile-open');paintSummaryToggle();};
  window.BlanktimeInsights={render};render();
  setInterval(()=>renderGuide(BlanktimePlanner.read(),Date.now()),60000);
  window.addEventListener('blanktime:study',render);window.addEventListener('blanktime:planner-updated',render);window.addEventListener('storage',e=>{if(e.key==='blanktime:planner:v1')render();});window.addEventListener('blanktime:store-change',e=>{if(/^(blanktime:library:|blanktime:learning:|blanktime:mastery:|blanktime:study-meta:|blanktime:planner:v1|window-seat-pomodoro-v1)/.test(e.detail.key))render();});

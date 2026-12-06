@@ -13,7 +13,23 @@
  $('week-single-day').onclick=()=>pickView(true);
  $('week-seven-days').onclick=()=>pickView(false);
  mobile.addEventListener('change',render);
- $('week-today').addEventListener('click',()=>{pickedDate=P.dateKey(new Date());weekSeen=app().readWeek();render();});
+ $('week-today').addEventListener('click',()=>{pickedDate=P.dateKey(new Date());weekSeen=app().readWeek();render();requestNowScroll();});
+ // Phones keep the secondary worksheet tools behind 更多工具; desktop shows them inline.
+ const moreTools=$('weekly-more-tools'),moreToggle=$('week-more-toggle');
+ function setMoreTools(open){moreTools.classList.toggle('is-open',open);moreToggle.setAttribute('aria-expanded',String(open));}
+ function paintMoreToggle(){moreToggle.textContent=mode==='fixed'?'⋯ 更多・固定':'⋯ 更多工具';moreToggle.setAttribute('aria-label',mode==='fixed'?'更多工具（目前只看固定課表）':'更多工具');}
+ moreToggle.onclick=()=>setMoreTools(!moreTools.classList.contains('is-open'));
+ moreTools.addEventListener('click',e=>{if(e.target.closest('button'))setMoreTools(false);});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&moreTools.classList.contains('is-open')){setMoreTools(false);moreToggle.focus();}});
+ for(const el of document.querySelectorAll('[data-page],[data-view]'))el.addEventListener('click',()=>setMoreTools(false));
+ // Bring the now line into view only when the person arrives at today, never during edits.
+ function scrollToNowIfNeeded(){
+  const week=document.querySelector('[data-calendar="week"]'),line=document.querySelector('#course-list .wk-now');
+  if(!week||week.hidden||!week.getClientRects().length||!(mobile.matches&&singleDay)||pickedDate!==P.dateKey(new Date())||!line)return;
+  line.scrollIntoView({block:'center',inline:'nearest',behavior:'auto'});
+ }
+ function requestNowScroll(){requestAnimationFrame(scrollToNowIfNeeded);}
+ for(const el of document.querySelectorAll('[data-view="week"],[data-page="calendar"]'))el.addEventListener('click',requestNowScroll);
 
  function clear(message=''){preview=null;$('weekly-preview-tools').hidden=true;$('weekly-warnings').replaceChildren();if(message)$('weekly-status').textContent=message;}
  function choose(value){if(value==='fixed'&&preview)clear('已切換固定課表，未套用的預覽已取消。');mode=value;try{S.setItem('blanktime:weekly-mode:v1',value);}catch{}render();}
@@ -24,7 +40,7 @@
  function render(){if(!app())return;const state=app().read(),from=app().readWeek(),today=P.dateKey(new Date()),signature=JSON.stringify(state);for(const year of new Set([Number(from.slice(0,4)),Number(P.addDays(from,6).slice(0,4))]))window.BlanktimeHolidays?.sync(year);
   if(owner!==S.owner){owner=S.owner;mode=S.getItem('blanktime:weekly-mode:v1')==='fixed'?'fixed':'full';clear();}
   if(preview&&(preview.base!==signature||preview.owner!==S.owner||preview.week!==from))clear('行程、帳號或週期已改變，預覽已取消；請重新產生。');
-  for(const [id,value] of [['week-full','full'],['week-fixed','fixed']])$(id).setAttribute('aria-pressed',String(mode===value));$('week-auto').disabled=mode==='fixed';$('week-ai').disabled=mode==='fixed';
+  for(const [id,value] of [['week-full','full'],['week-fixed','fixed']])$(id).setAttribute('aria-pressed',String(mode===value));paintMoreToggle();$('week-auto').disabled=mode==='fixed';$('week-ai').disabled=mode==='fixed';
   const one=mobile.matches&&singleDay,nav=$('week-day-picker');
   if(weekSeen!==from||!pickedDate){weekSeen=from;pickedDate=today>=from&&today<=P.addDays(from,6)?today:app().readWeekDate();}
   const days=dayNames.map((_,day)=>day),courses=Object.fromEntries(C.catalog(state,D.library().courses).map(r=>[r.courseId,r]));
@@ -38,7 +54,7 @@
   if(one){
     nav.replaceChildren(...days.map(day=>{
       const date=P.addDays(from,day),selected=date===pickedDate;
-      const b=button('',()=>{pickedDate=date;render();nav.querySelector('.is-selected')?.focus();},'week-day-pill'+(date===today?' is-today':'')+(selected?' is-selected':''));
+      const b=button('',()=>{const back=pickedDate!==date&&date===today;pickedDate=date;render();nav.querySelector('.is-selected')?.focus();if(back)requestNowScroll();},'week-day-pill'+(date===today?' is-today':'')+(selected?' is-selected':''));
       b.setAttribute('aria-pressed',String(selected));if(date===today)b.setAttribute('aria-current','date');
       b.setAttribute('aria-label','週'+dayNames[day]+' '+date+'，'+itemRows[day].length+' 筆行程');
       b.append(node('span',dayNames[day]),node('strong',String(Number(date.slice(-2)))),node('small',itemRows[day].length+' 項'));
@@ -73,5 +89,5 @@
  $('week-cancel').onclick=()=>{clear('預覽已取消，行事曆未變更。');render();};
  $('week-confirm').onclick=()=>{const draft=preview;if(!draft)return;try{const state=app().read(),now=Date.now();if(draft.owner!==S.owner||draft.week!==app().readWeek()||draft.base!==JSON.stringify(state))throw Error('行程或帳號已改變，請重新預覽。');if(draft.plan.events.some(e=>P.day(e.date).getTime()+P.minutes(e.start)*60000<now))throw Error('預覽中的時段已開始，請重新產生。');for(const e of draft.plan.events)state.events.push({...e,id:crypto.randomUUID(),updatedAt:now});P.validate(state);app().replace(state);clear('已加入工作表，既有行程與完成／未完成紀錄保留。');render();}catch(e){clear(e.message);render();}};
  $('week-ai').onclick=async()=>{const state=app().read(),from=app().readWeek(),to=P.addDays(from,6),free=P.weeklyFreeSlots(state,from),fixed=[];for(let i=0;i<7;i++)fixed.push(...P.forDay(state,P.addDays(from,i)).filter(e=>e.type==='class').map(e=>({date:e.date,title:e.title,code:P.normalizeCourseCode(e.code||''),start:e.start,end:e.end,room:e.room||''})));const due=state.events.filter(e=>!e.completed&&['exam','assignment','report','task'].includes(e.type)).map(e=>({id:e.id,title:e.title,deadline:P.eventDeadline(e),courseId:e.courseId||'',note:e.note||'',minutes:e.estimate||60}));const concepts=tasks(state).filter(t=>t.conceptId);const message='請使用留白日程每週排程 Skill：'+new URL('skills/blanktime-weekly-planner/SKILL.md',location.href).href+'\n以繁體中文規劃 '+from+' 至 '+to+'，目前台北時間為 '+new Date().toLocaleString('sv-SE',{timeZone:'Asia/Taipei'})+'。過去時段不可安排。\n每日作息（分鐘）：'+JSON.stringify(state.prefs)+'\n本週可用空格（跨凌晨以實際日期表示，23:55–00:00不可安排）：\n'+JSON.stringify(free,null,2)+'\n本週固定課表／補課：\n'+JSON.stringify(fixed,null,2)+'\n考試作業與未完成待辦：\n'+JSON.stringify(due,null,2)+'\n尚未理解的教材觀念（importance依熟悉度加權，F/C=60分鐘）：\n'+JSON.stringify(concepts,null,2)+'\n規則：只能使用上方空格；讀書30或60分鐘、每段正式休息至少30分鐘、每日另留獨立連續30分鐘彈性；保留既有行程，不覆蓋或更動完成／未完成。所有時刻5分鐘倍數、start<end、00:00–23:55；不跨過午夜儲存單筆。遵守每日最多讀書分鐘與先備觀念，按期限與重要度排列，排不下列出待安排原因，不壓縮休息。\n輸出可貼進「匯入與管理課表」的完整JSON：{"format":"blanktime.schedule/v1","courses":[],"events":[{"id":"本次唯一新ID","title":"課名・觀念","type":"study","date":"YYYY-MM-DD","start":"HH:MM","end":"HH:MM","courseId":"沿用提供的ID，未連結則省略","conceptId":"沿用提供的ID，未連結則省略","note":"安排理由","includeCalendar":false,"includeMatrix":false}]}。休息type=rest、彈性type=flex。不得偽造教材、課程或觀念ID；不要輸出既有行程。';$('weekly-copy-text').value=message;try{await navigator.clipboard.writeText(message);$('weekly-copy-area').hidden=true;$('weekly-status').textContent='已複製本週空格與排程指令，貼至 ChatGPT／Gemini 即可。';}catch{$('weekly-copy-area').hidden=false;$('weekly-status').textContent='剪貼簿受限，請從下方文字區手動複製。';}};
- window.BlanktimeWeekly={render,cancel:()=>{clear();render();}};
+ window.BlanktimeWeekly={render,scrollToNow:scrollToNowIfNeeded,cancel:()=>{clear();render();}};
 })();

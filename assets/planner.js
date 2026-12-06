@@ -31,7 +31,12 @@
   function agenda(host,date,importantOnly=false){
     host.replaceChildren();const courses=Object.fromEntries(window.BlanktimeLearningCore.catalog(state,window.BlanktimeData.library().courses).map(c=>[c.courseId,c])),rows=importantOnly?core.calendarForDay(state,date,courses):core.fullForDay(state,date,courses);
 
-    if(!rows.length)host.append(el('p',importantOnly?'這一天沒有重要事項。可切換完整時間表查看。':'這一天還沒有安排。你可以新增事項或匯入固定課表。','bt-empty'));
+    if(!rows.length&&importantOnly)host.append(el('p','這一天沒有重要事項。可切換完整時間表查看。','bt-empty'));
+    if(!rows.length&&!importantOnly){
+      const item=el('li','','bt-empty-item'),actions=el('div','','dialog-actions'),add=el('button','＋ 新增事項','bt-primary'),load=el('button','匯入課表');
+      add.type=load.type='button';add.onclick=()=>openEvent({date});load.onclick=()=>$('planner-import').click();
+      actions.append(add,load);item.append(el('p','這一天還沒有安排。你可以新增事項或匯入固定課表。','bt-empty'),actions);host.append(item);
+    }
     let nowShown=false;const minute=new Date().getHours()*60+new Date().getMinutes(),isToday=date===core.dateKey(new Date());
     for(const group of core.groupAgenda(rows)){
       const e=group.items[0];if(isToday&&!importantOnly&&!nowShown&&e.start&&core.minutes(e.start)>minute){host.append(el('li','現在 '+core.time(minute),'now-line'));nowShown=true;}

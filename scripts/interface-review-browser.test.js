@@ -28,7 +28,7 @@
     d.querySelector('[data-view=week]').click();await wait();
     assert(d.querySelector('.calendar-month-bar').hidden&&box2(d.querySelector('.calendar-header-row')).height>0,'週檢視未隱藏月份列或標題列跳動');
     pair(d.querySelector('[data-calendar=week]>.planner-heading'),$('week-title'),$('week-next').parentElement,'週次導覽列');
-    pair(d.querySelector('.weekly-toolbar'),$('week-full').parentElement,$('timetable-import').parentElement,'工作表工具列');
+    pair(d.querySelector('.weekly-toolbar'),$('week-full').parentElement,$('timetable-import'),'工作表工具列');assert(w.getComputedStyle($('week-more-toggle')).display==='none'&&box2($('week-new-event')).top===box2($('timetable-import')).top&&box2($('week-new-event')).left<box2($('week-auto')).left,'桌面工作表工具列順序或更多工具鈕外露');
     {const now=new Date(),minute=now.getHours()*60+now.getMinutes(),days=[...d.querySelectorAll('.weekly-grid .tt-day')],line=d.querySelector('.wk-now');
      if(days.length===7&&days.some(day=>day.dataset.weekDate===w.BlanktimePlannerCore.dateKey(now))&&minute>=480&&minute<1320){const span=box2(days[6]).right-box2(days[0]).left;assert(line&&Math.abs(box2(line).width-span)<3&&box2(line).width>box2(days[0]).width*6,'桌面現在時間線未橫跨 7 天');}}
     d.querySelector('[data-view=month]').click();
