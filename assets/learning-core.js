@@ -102,6 +102,34 @@
       results.push({chapterId:chapter.id,chapterTitle:chapter.title,chapterIndex,conceptId:concept.id,conceptIndex,title:concept.title,completed:done.has(concept.id),snippet});
     }return results;
   }
+  // One course-wide search across concepts, chapters, Markdown notes and linked exams or assignments. Plain text only.
+  function searchCourseWorkspace({pkg=null,query='',completed=[],notes={},courseNotes=[],events=[],chapterFolders={},folders={}}={}){
+    const plain=value=>String(value??'').normalize('NFKC').replace(/\s+/g,' ').trim();
+    const words=plain(query).toLowerCase().split(/\s+/).filter(Boolean);if(!words.length)return [];
+    const snip=(text,fallback='')=>{const source=plain(text)||plain(fallback),lower=source.toLowerCase(),hit=words.map(w=>lower.indexOf(w)).filter(i=>i>=0).sort((a,b)=>a-b)[0]??0,at=Math.max(0,hit-32);return (at?'…':'')+source.slice(at,at+140)+(source.length>at+140?'…':'');};
+    const matches=parts=>{const hay=parts.map(plain).join(' ').toLowerCase();return words.every(w=>hay.includes(w));};
+    const best=parts=>parts.map(plain).filter(Boolean).reduce((top,text)=>{const n=words.filter(w=>text.toLowerCase().includes(w)).length;return n>top.n?{n,text}:top;},{n:-1,text:''}).text;
+    const out=searchCourseConcepts(pkg,query,{completed,notes}).map(r=>({...r,kind:'concept',badge:'觀念',subtitle:r.chapterTitle}));
+    const done=new Set(completed),folderOf=id=>{const f=chapterFolders?.[id]?.folderId;return f&&folders?.[f]&&!folders[f].deleted?folders[f].name:'';};
+    for(const [chapterIndex,chapter] of (pkg?.lessons||[]).entries()){
+      const folder=folderOf(chapter.id);if(!matches([chapter.title,folder]))continue;
+      const list=chapter.concepts||[],target=list.find(c=>!done.has(c.id))||list[0];
+      out.push({kind:'chapter',badge:'章節',chapterId:chapter.id,chapterIndex,conceptId:target?.id||null,title:chapter.title,subtitle:(folder?folder+' · ':'')+list.length+' 課 · 已理解 '+list.filter(c=>done.has(c.id)).length,snippet:snip(best([chapter.title,folder]))});
+    }
+    const noteRows=Array.isArray(courseNotes)?courseNotes:Object.entries(courseNotes||{}).map(([id,row])=>({...row,id}));
+    for(const row of noteRows){
+      if(!row||row.deleted)continue;const tags=(row.tags||[]).map(t=>'#'+String(t).replace(/^#/,''));
+      if(!matches([row.title,row.content,...tags]))continue;
+      out.push({kind:'note',badge:'筆記',noteId:row.id,title:plain(row.title),subtitle:tags.join(' '),snippet:snip(best([row.content,...tags,row.title]),row.content)});
+    }
+    for(const e of events||[]){
+      if(!e||!['exam','assignment','report'].includes(e.type))continue;
+      const label={exam:'考試',assignment:'作業',report:'報告'}[e.type],when=[e.date,e.start].filter(Boolean).join(' ')||String(e.deadline||'').slice(0,10);
+      if(!matches([e.title,e.note,e.date,label,when]))continue;
+      out.push({kind:'event',badge:'考試／作業',eventId:e.id,title:plain(e.title),subtitle:label+(when?' · '+when:'')+(e.completed?' · 已完成':''),snippet:snip(best([e.note,e.title,when]),e.note||e.title)});
+    }
+    return out;
+  }
   function next(pkg,completed=[],last=''){
     const all=pkg.lessons.flatMap(l=>l.concepts.map(c=>({chapterId:l.id,conceptId:c.id})));
     const done=new Set(completed),pending=x=>!done.has(x.conceptId);
@@ -266,12 +294,20 @@
     }
     return review.intervalDays;
   }
+  // One short sentence telling the learner why this question shows up today.
+  function reviewReason(meta,conceptId,examDaysLeft=null,due=false){
+    const r=meta?.reviews?.[conceptId];
+    if(due&&r&&Number.isFinite(examDaysLeft)&&reviewIntervalDays(r,examDaysLeft)<r.intervalDays)return examDaysLeft<=0?'今日考試，這題提前複習':'距考試剩 '+examDaysLeft+' 天，這題提前到今天複習';
+    if(meta?.mistakes?.[conceptId]?.active===true)return '錯題本加強複習（連對 2 次移出）';
+    if(due&&r)return 'SM-2 記憶間隔到期複習';
+    return '';
+  }
   function dueReviews(pkg,completed=[],mastery={},meta={},now=Date.now(),{examDaysLeft=null}={}){
     const done=new Set(completed);
     return concepts(pkg).flatMap(row=>{
       const r=meta.reviews?.[row.conceptId];if(!r||!done.has(row.conceptId))return [];
       const dueAt=r.lastReviewedAt+reviewIntervalDays(r,examDaysLeft)*DAY;
-      return now>=dueAt?[{...row,dueAt,mastery:mastery[row.chapterId]||''}]:[];
+      return now>=dueAt?[{...row,dueAt,mastery:mastery[row.chapterId]||'',reviewReason:reviewReason(meta,row.conceptId,examDaysLeft,true)}]:[];
     }).sort((a,b)=>a.dueAt-b.dueAt);
   }
   function shuffled(rows,rng){
@@ -356,7 +392,7 @@
       const used=new Set(chosen.map(r=>r.conceptId));
       chosen.push(...[...nearby,...extras].filter(r=>!used.has(r.conceptId)).slice(0,total-chosen.length));
     }
-    return {questions:chosen.map(row=>({...row,optionOrder:shuffled([0,1,2,3],rng)})),seenCount:pool.length,message:scope==='folder'&&!pool.length?(allowed.size?'這個資料夾尚無已讀且可作答的觀念。':'這個資料夾尚無章節。'):!pool.length?'先閱讀至少 1 個觀念，即可開啟模擬考':'此範圍沒有可作答的觀念。'};
+    return {questions:chosen.map(row=>({...row,optionOrder:shuffled([0,1,2,3],rng),reviewReason:reviewReason(meta,row.conceptId,examDaysLeft,due.has(row.conceptId))})),seenCount:pool.length,message:scope==='folder'&&!pool.length?(allowed.size?'這個資料夾尚無已讀且可作答的觀念。':'這個資料夾尚無章節。'):!pool.length?'先閱讀至少 1 個觀念，即可開啟模擬考':'此範圍沒有可作答的觀念。'};
   }
   function buildDailyStudyGuide({catalogRows,packages,getProgress,getMastery,getMeta,schedule,now=Date.now()}){
     const date=P.dateKey(new Date(now)),review=[],learn=[];
@@ -405,5 +441,5 @@
       return [{chapterId,chapterTitle,conceptId,title:concept.title,mastery:grade,mistake,starred,takeaway:concept.takeaway||'',formulas:[...new Set(blocks.filter(b=>['formula','box'].includes(b.type)).map(b=>b.formula||(b.type==='formula'?b.text:'')).filter(Boolean))],keys:boxes('key'),shortcuts,alerts:boxes('note'),diagrams:includeDiagrams?copy('diagram'):[],tables:includeTables?copy('table'):[],personalNote}];
     });
   }
-  const api={activeFolders,chapterFolderId,folderChapterIds,groupChaptersByFolder,chapterFilename,useChapterFilename,conceptDiagrams,noteFromConcepts,formalTitle,sm2Review,examDaysRemaining,reviewIntervalDays,recordLessonQuiz,recordConceptUnderstood,applyMockExamResults,computeChapterMastery,buildMockExam,dueReviews,buildDailyStudyGuide,buildCheatSheet,nextChapterPrefix,buildStudyPrompt,extractPackageJson,buildFixPrompt,searchCourseConcepts,normalizePackage,sameContent,automaticRevision,mergeChapters,removeConceptPlans,nextAvailableCourseId,prepareMaterialImport,removeChapter,catalog,catalogSummary,bindMaterial,summary,next,position,moved,recent,courseTasks};if(typeof module!=='undefined')module.exports=api;else scope.BlanktimeLearningCore=api;
+  const api={activeFolders,chapterFolderId,folderChapterIds,groupChaptersByFolder,chapterFilename,useChapterFilename,conceptDiagrams,noteFromConcepts,formalTitle,sm2Review,examDaysRemaining,reviewIntervalDays,recordLessonQuiz,recordConceptUnderstood,applyMockExamResults,computeChapterMastery,buildMockExam,dueReviews,reviewReason,buildDailyStudyGuide,buildCheatSheet,nextChapterPrefix,buildStudyPrompt,extractPackageJson,buildFixPrompt,searchCourseConcepts,searchCourseWorkspace,normalizePackage,sameContent,automaticRevision,mergeChapters,removeConceptPlans,nextAvailableCourseId,prepareMaterialImport,removeChapter,catalog,catalogSummary,bindMaterial,summary,next,position,moved,recent,courseTasks};if(typeof module!=='undefined')module.exports=api;else scope.BlanktimeLearningCore=api;
 })(typeof window==='undefined'?globalThis:window);

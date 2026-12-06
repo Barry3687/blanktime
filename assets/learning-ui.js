@@ -72,13 +72,21 @@
   function chapterLabel(title,index){return /^(?:第\s*[0-9一二三四五六七八九十百]+\s*章|(?:ch|chapter)\s*\d+)/i.test(title.trim())?title:'第'+(index+1)+'章・'+title;}
   function resetConceptSearch(){const input=$('hub-concept-search'),results=$('hub-concept-results');input.value='';results.hidden=true;results.replaceChildren();delete results.dataset.signature;}
   function renderConceptSearch(pkg=D.library().courses[hubId],completed=D.progress(hubId)){
-    const wrap=$('hub-concept-search-wrap'),input=$('hub-concept-search'),host=$('hub-concept-results');wrap.hidden=!pkg;
-    if(!pkg||!input.value.trim()){host.hidden=true;host.replaceChildren();delete host.dataset.signature;return;}
-    const query=input.value.trim(),results=C.searchCourseConcepts(pkg,query,{completed,notes:D.studyMeta(hubId).notes}),signature=JSON.stringify([hubId,query,results]);host.hidden=false;if(host.dataset.signature===signature)return;host.dataset.signature=signature;host.replaceChildren();
-    host.append(node('p',results.length?'找到 '+results.length+' 個符合的觀念':'找不到符合「'+query+'」的觀念'));
+    const wrap=$('hub-concept-search-wrap'),input=$('hub-concept-search'),host=$('hub-concept-results'),meta=hubId?D.studyMeta(hubId):{};
+    const courseNotes=Object.entries(meta.courseNotes||{}).filter(([,row])=>!row.deleted).map(([id,row])=>({...row,id}));
+    const events=(window.BlanktimePlanner?.read().events||[]).filter(e=>hubId&&e.courseId===hubId&&['exam','assignment','report'].includes(e.type));
+    wrap.hidden=!(pkg||courseNotes.length||events.length);
+    if(wrap.hidden||!input.value.trim()){host.hidden=true;host.replaceChildren();delete host.dataset.signature;return;}
+    const query=input.value.trim(),results=C.searchCourseWorkspace({pkg,query,completed,notes:meta.notes,courseNotes,events,chapterFolders:meta.chapterFolders,folders:meta.folders}),signature=JSON.stringify([hubId,query,results]);host.hidden=false;if(host.dataset.signature===signature)return;host.dataset.signature=signature;host.replaceChildren();
+    host.append(node('p',results.length?'找到 '+results.length+' 個符合結果':'找不到符合「'+query+'」的內容'));
     if(!results.length){host.append(button('清除搜尋',()=>{resetConceptSearch();input.focus();}));return;}
-    for(const result of results){const courseId=hubId,item=button('',()=>openConcept(courseId,result.conceptId));item.className='hub-search-result';item.dataset.conceptId=result.conceptId;
-      const meta=node('span','');meta.className='hub-search-meta';meta.append(node('span',result.completed?'✓ 已理解':'未理解'),node('span',chapterLabel(result.chapterTitle,result.chapterIndex)));const snippet=node('span',result.snippet);snippet.className='hub-search-snippet';item.append(meta,node('strong','第'+(result.conceptIndex+1)+'課・'+result.title),snippet);host.append(item);
+    const courseId=hubId;
+    const open={concept:r=>openConcept(courseId,r.conceptId),chapter:r=>{if(r.conceptId)openConcept(courseId,r.conceptId);},note:r=>{openCourseNotes(courseId);window.BlanktimeCourseNotes?.open?.(r.noteId);},event:r=>window.BlanktimePlanner.showEventDetails(r.eventId)};
+    for(const result of results){const item=button('',()=>open[result.kind](result));item.className='hub-search-result is-'+result.kind;item.dataset.kind=result.kind;
+      const meta=node('span','');meta.className='hub-search-meta';const badge=node('span',result.badge);badge.className='hub-search-badge';meta.append(badge);
+      if(result.kind==='concept'){item.dataset.conceptId=result.conceptId;meta.append(node('span',result.completed?'✓ 已理解':'未理解'),node('span',chapterLabel(result.chapterTitle,result.chapterIndex)));item.append(meta,node('strong','第'+(result.conceptIndex+1)+'課・'+result.title));}
+      else{if(result.kind==='chapter')item.dataset.chapterId=result.chapterId;if(result.kind==='note')item.dataset.noteId=result.noteId;if(result.kind==='event')item.dataset.eventId=result.eventId;if(result.subtitle)meta.append(node('span',result.subtitle));item.append(meta,node('strong',result.kind==='chapter'?chapterLabel(result.title,result.chapterIndex):result.title));}
+      const snippet=node('span',result.snippet);snippet.className='hub-search-snippet';item.append(snippet);host.append(item);
     }
   }
   $('hub-concept-search').oninput=()=>renderConceptSearch();

@@ -24,11 +24,28 @@ tog.click();assert(tog.getAttribute('aria-expanded')==='true'&&w.getComputedStyl
 tog.click();d.getElementById('week-full').click();await wait();assert(d.getElementById('week-full').getAttribute('aria-pressed')==='true'&&shut()&&!tog.textContent.includes('固定'),'切回完整工作表後未收合');
 tog.click();d.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));assert(shut(),'Esc 未收合更多工具');
 const list=d.getElementById('course-list');assert(d.querySelector('.timetable.is-single-day')&&list.scrollWidth<=list.clientWidth+1&&d.documentElement.scrollWidth<=w.innerWidth,'手機單日工作表橫向溢出');
+{const frameTick=()=>new Promise(r=>w.requestAnimationFrame(()=>setTimeout(r,30)));w.scrollTo(0,0);d.getElementById('week-today').click();await frameTick();
+assert(list.classList.contains('is-single-day-scroll')&&w.getComputedStyle(list).overflowY==='auto'&&list.scrollHeight>list.clientHeight+20,'手機單日工作表未改為內部垂直捲動');
+assert(['.tt-corner','.tt-heading'].every(s=>w.getComputedStyle(d.querySelector('.weekly-grid.is-single-day>'+s)).position==='sticky'),'單日欄首未固定於捲動區頂部');
+const mNow=new Date().getHours()*60+new Date().getMinutes(),jump=d.getElementById('week-jump-now');
+if(mNow>=480&&mNow<1320){assert(!jump.hidden&&jump.getBoundingClientRect().height>=44,'缺少跳到現在按鈕');assert(w.scrollY===0,'進入今天時外層視窗被捲走');
+ list.scrollTop=0;jump.click();await frameTick();const line=list.querySelector('.wk-now').getBoundingClientRect(),box=list.getBoundingClientRect();assert(w.scrollY===0&&line.top>=box.top&&line.bottom<=box.bottom,'跳到現在未只捲動工作表內部');
+ const other=d.querySelector('.week-day-pill:not(.is-today)');other.click();jump.click();await frameTick();assert(d.querySelector('.week-day-pill.is-today').classList.contains('is-selected')&&w.scrollY===0,'跳到現在未先切回今天');
+ const top=d.querySelector('.week-day-picker').getBoundingClientRect().top;assert(top>=0&&top<w.innerHeight,'星期膠囊被捲出畫面');}
+else assert(jump.hidden,'非作息時段仍顯示跳到現在');
+d.querySelector('[data-view=month]').click();await wait();const cells=[...d.querySelectorAll('#month-grid .calendar-cell')],withMarks=cells.filter(c=>c.querySelector('.calendar-cell-compact'));
+assert(withMarks.length&&withMarks.every(c=>w.getComputedStyle(c.querySelector('.calendar-cell-compact')).display==='flex'&&c.querySelector('.calendar-cell-compact').getAttribute('aria-hidden')==='true')&&[...d.querySelectorAll('#month-grid .calendar-cell-item')].every(x=>w.getComputedStyle(x).display==='none'),'手機月曆未改顯示精簡色點');
+assert(Math.max(...cells.map(c=>c.getBoundingClientRect().height))<80&&d.documentElement.scrollWidth<=w.innerWidth,'手機月曆格高度未收緊或溢出');
+w.scrollTo(0,200);const scrolled=w.scrollY>0;d.querySelector('[data-page=study]').click();assert(!scrolled||w.scrollY===0,'切換主分頁未回到頂部');d.querySelector('[data-page=calendar]').click();
+const pick=cells.find(c=>!c.classList.contains('outside-month')&&!c.classList.contains('is-today'));pick.click();const picked=d.getElementById('selected-date').textContent,open=d.getElementById('calendar-open-day');assert(open.getBoundingClientRect().height>=44,'查看這一天按鈕過小');
+w.scrollTo(0,200);open.click();await wait();assert(!d.querySelector('[data-panel=today]').hidden&&d.getElementById('daily-date').value===picked&&w.scrollY===0,'查看這一天未跳到該日首頁安排');
+frame.style.width='1200px';await wait();d.querySelector('[data-page=calendar]').click();d.querySelector('[data-view=month]').click();const desk=d.querySelector('#month-grid .calendar-cell-compact');assert(!desk||w.getComputedStyle(desk).display==='none','桌機月曆顯示了手機色點');assert([...d.querySelectorAll('#month-grid .calendar-cell-item')].every(x=>w.getComputedStyle(x).display!=='none'),'桌機月曆隱藏了文字');
+frame.style.width='390px';await wait();d.querySelector('[data-view=week]').click();}
 d.querySelector('[data-page=today]').click();const day=d.getElementById('daily-date');day.value='2031-01-05';day.dispatchEvent(new w.Event('change',{bubbles:true}));await wait();
 const empty=d.querySelector('#today-agenda .bt-empty-item'),acts=empty&&[...empty.querySelectorAll('button')];assert(acts&&acts.map(b=>b.textContent).join('|')==='＋ 新增事項|匯入課表'&&empty.querySelector('.bt-empty').textContent==='這一天還沒有安排。你可以新增事項或匯入固定課表。','首頁空狀態缺少行動按鈕');
 acts[0].click();assert(d.getElementById('event-dialog').open&&d.getElementById('event-form').elements.date.value==='2031-01-05','空狀態新增事項未帶日期開啟');d.getElementById('event-dialog').close();
 acts[1].click();assert(d.getElementById('planner-import-dialog').open,'空狀態匯入課表未開啟精靈');d.getElementById('planner-import-dialog').close();
 d.querySelector('[data-page=calendar]').click();d.querySelector('[data-view=week]').click();frame.style.width='1200px';await wait();}
 A.goToday();d.getElementById('week-full').click();assert(d.querySelector('.tt-heading.is-today'),'今天欄首未高亮');const now=new Date(),minute=now.getHours()*60+now.getMinutes();if(minute>=480&&minute<1320){const line=d.querySelector('.wk-now'),days=[...d.querySelectorAll('.weekly-grid .tt-day')],span=days.at(-1).getBoundingClientRect().right-days[0].getBoundingClientRect().left;assert(line,'今日現在時間線缺少');assert(Math.abs(line.getBoundingClientRect().width-span)<3,'現在時間線未貫穿所有可見日欄');assert(getComputedStyle(line).pointerEvents==='none','現在時間線攔截點擊');}ok=true;
-}catch(e){result.textContent='FAIL：'+e.message;console.error(e);}finally{S.batch(saved);w.BlanktimeWeekly.cancel();w.dispatchEvent(new w.Event('blanktime:library-refresh'));frame.style.width='100%';if(ok)result.textContent='PASS：合併工作表／重疊並排／日期鎖定／空格新增兩模式／480ms長按／預覽取消確認與競態／AI指令與events-only匯入／7主題桌面390px；測試資料已還原。';}
+}catch(e){result.textContent='FAIL：'+e.message;console.error(e);}finally{S.batch(saved);w.BlanktimeWeekly.cancel();w.dispatchEvent(new w.Event('blanktime:library-refresh'));frame.style.width='100%';if(ok)result.textContent='PASS：合併工作表／手機單日內部捲動與跳到現在／月曆精簡色點與查看這一天／切頁回頂部／重疊並排／日期鎖定／空格新增兩模式／480ms長按／預覽取消確認與競態／AI指令與events-only匯入／7主題桌面390px；測試資料已還原。';}
 })();

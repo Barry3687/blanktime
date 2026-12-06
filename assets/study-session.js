@@ -30,6 +30,7 @@
   }
   function openExam(id,scope='neighbors',{folderId=null}={}){
     const pkg=D.library().courses[id];if(!pkg)return;
+    clearPaused();closeRevisitPrompt();
     session={id,owner:S.owner,pkg,scope,folderId};
     if(!exam.open)exam.showModal();
     if(scope==='quick5'){
@@ -94,7 +95,8 @@
     const prev=button('上一題',()=>{session.index--;question();}),next=button('下一題',()=>{session.index++;question();});
     prev.disabled=index===0;next.disabled=index+1===questions.length;
     const controls=actions(prev,next,button('提交考卷',submit));controls.classList.add('mock-sticky-actions');
-    paint(examBody,[node('h3','第 '+(index+1)+' / '+questions.length+' 題'),jump,rich('p',q.chapterTitle),fieldset,label('一句話推導（選填）',draft),controls]);
+    const reason=q.reviewReason?node('p',q.reviewReason):null;if(reason)reason.className='mock-review-reason';
+    paint(examBody,[node('h3','第 '+(index+1)+' / '+questions.length+' 題'),jump,rich('p',q.chapterTitle),...(reason?[reason]:[]),fieldset,label('一句話推導（選填）',draft),controls]);
     exam.scrollTop=0;
   }
   async function submit(){
@@ -110,15 +112,48 @@
     try{
       S.batch([[BlanktimeStudyMeta.key(id),JSON.stringify(result.meta)],['blanktime:mastery:'+id,JSON.stringify(result.mastery)]]);
       BlanktimeLearningUI.touchRecentCourse(id);results(correct,result);
-    }catch(error){current.submitted=false;BlanktimeLearningUI.toast(error.message);}
+    }catch(error){current.submitted=false;BlanktimeLearningUI.toast(error.message);return;}
+    const wrong=questions.filter((_,i)=>!correct[i]);
+    // Wait for the submit click to finish bubbling so backdrop handlers do not close the new prompt.
+    if(wrong.length)setTimeout(()=>askRevisit(current,wrong),0);
   }
+  // After a review with mistakes, offer to reread the concept first; a stale answer is ignored.
+  let revisitPrompt=null,pausedReview=null;
+  async function askRevisit(current,wrong){
+    if(current!==session||!exam.open||current.owner!==S.owner)return;
+    const names=[...new Set(wrong.map(q=>q.concept.title))],listed=names.slice(0,3).join('、')+(names.length>3?' 等 '+names.length+' 題':'');
+    const answer=BlanktimeDialogs.ask('錯題觀念：'+listed+'。可先回看公式與筆記，看完再一鍵回到這輪複習檢討；也可先留在檢討頁。',{title:'有 '+wrong.length+' 題答錯，要先回看對應觀念嗎？',accept:'立即回看觀念',cancel:'先不要'});
+    const dialog=[...document.querySelectorAll('dialog.bt-confirm[open]')].pop()||null;revisitPrompt=dialog;
+    const yes=await answer;if(revisitPrompt===dialog)revisitPrompt=null;
+    if(!yes||current!==session||!exam.open||current.owner!==S.owner)return;
+    revisit(wrong[0].conceptId);
+  }
+  function closeRevisitPrompt(){const dialog=revisitPrompt;revisitPrompt=null;if(dialog?.open)dialog.close();}
+  exam.addEventListener('close',closeRevisitPrompt);
+  const returnBar=$('mock-return-bar');
+  function clearPaused(){pausedReview=null;returnBar.hidden=true;}
+  function revisit(conceptId){
+    const current=session;if(!current?.review)return;
+    pausedReview={owner:S.owner,id:current.id,session:{...current},correct:current.review.correct,result:current.review.result,scrollTop:exam.scrollTop};
+    const score=current.review.correct.filter(Boolean).length+' / '+current.questions.length;
+    exam.close();BlanktimeData.openConcept(current.id,conceptId,{exact:true});
+    $('mock-return-text').textContent='正在複習檢討中（得分 '+score+'）';returnBar.hidden=false;
+  }
+  function resumeReview(){
+    const paused=pausedReview;clearPaused();
+    if(!paused||paused.owner!==S.owner||!D.library().courses[paused.id])return;
+    session=paused.session;if(!exam.open)exam.showModal();results(paused.correct,paused.result);
+    exam.scrollTop=paused.scrollTop;requestAnimationFrame(()=>{if(session===paused.session)exam.scrollTop=paused.scrollTop;});
+  }
+  $('mock-return-resume').onclick=resumeReview;$('mock-return-end').onclick=clearPaused;
+  window.addEventListener('blanktime:store-change',()=>{if(pausedReview&&(pausedReview.owner!==S.owner||!D.library().courses[pausedReview.id]))clearPaused();});
   function reshuffle(order){
     const out=[...order];
     for(let i=out.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[out[i],out[j]]=[out[j],out[i]];}
     return out;
   }
   function results(correct,result){
-    const {id,questions,choices,drafts}=session;
+    const {id,questions,choices,drafts}=session;session.review={correct,result};
     const {examDaysLeft}=reviewWindow(id);
     const nodes=[node('h3','得分 '+correct.filter(Boolean).length+' / '+questions.length+' · 錯題畢業 '+result.graduated+' 題')];
     for(const change of result.changes)nodes.push(rich('p',change.title+' · '+(change.from||'未評估')+' → '+(change.grade||'未評估')+' · '+change.nextHint));
@@ -132,6 +167,7 @@
       badge.setAttribute('role','img');badge.setAttribute('aria-label',correct[i]?'答對':'答錯或未作答');heading.prepend(badge);
       card.append(heading,rich('p',quiz.prompt));
       if(quiz.diagram)card.append(LectureFigures.figure(quiz.diagram));
+      if(q.reviewReason){const why=node('p',q.reviewReason);why.className='mock-review-reason';card.append(why);}
       card.append(node('p','你的答案 '+labelOption(choices[i]??-1)+' · 正確答案 '+labelOption(q.optionOrder.indexOf(quiz.answer))));
       const review=result.meta.reviews?.[q.conceptId];
       if(review){
@@ -148,7 +184,7 @@
       });
       if(quiz.solution)card.append(rich('p',quiz.solution));
       if(quiz.examShortcut)card.append(rich('p','考場速解 · '+quiz.examShortcut));
-      card.append(actions(button('前往原觀念複習 →',()=>readConcept(exam,id,q.conceptId)),button('複製本題給 AI 批改',async()=>{
+      card.append(actions(button('前往原觀念複習 →',()=>revisit(q.conceptId)),button('複製本題給 AI 批改',async()=>{
         const prompt=['請逐步批改我的答案與推導。',quiz.prompt,...q.optionOrder.map((original,j)=>labelOption(j)+'. '+quiz.options[original]),'我的答案 '+labelOption(choices[i]??-1),'我的推導 '+(drafts[i]||'未填寫'),q.concept.sourceSummary].filter(Boolean).join('\n');
         try{await navigator.clipboard.writeText(prompt);BlanktimeLearningUI.toast('已複製題目與推導。');}
         catch{const input=node('textarea');input.readOnly=true;input.value=prompt;input.setAttribute('aria-label','可手動複製的批改指令');card.append(input);input.select();}

@@ -26,8 +26,11 @@
  function scrollToNowIfNeeded(){
   const week=document.querySelector('[data-calendar="week"]'),line=document.querySelector('#course-list .wk-now');
   if(!week||week.hidden||!week.getClientRects().length||!(mobile.matches&&singleDay)||pickedDate!==P.dateKey(new Date())||!line)return;
-  line.scrollIntoView({block:'center',inline:'nearest',behavior:'auto'});
+  // Scroll only inside the worksheet box so the day pills and toolbar stay on screen.
+  const host=$('course-list'),offset=line.getBoundingClientRect().top-host.getBoundingClientRect().top+host.scrollTop;
+  host.scrollTop=Math.max(0,offset-host.clientHeight/3);
  }
+ $('week-jump-now').onclick=()=>{const today=P.dateKey(new Date()),from=app().readWeek();if(pickedDate===today&&today>=from&&today<=P.addDays(from,6))scrollToNowIfNeeded();else $('week-today').click();};
  function requestNowScroll(){requestAnimationFrame(scrollToNowIfNeeded);}
  for(const el of document.querySelectorAll('[data-view="week"],[data-page="calendar"]'))el.addEventListener('click',requestNowScroll);
 
@@ -51,6 +54,7 @@
   });
   $('week-single-day').setAttribute('aria-pressed',String(singleDay));$('week-seven-days').setAttribute('aria-pressed',String(!singleDay));
   nav.hidden=!one;
+  { const minuteNow=new Date().getHours()*60+new Date().getMinutes();$('week-jump-now').hidden=!one||minuteNow<480||minuteNow>=1320; }
   if(one){
     nav.replaceChildren(...days.map(day=>{
       const date=P.addDays(from,day),selected=date===pickedDate;
@@ -62,7 +66,7 @@
     }));
   }
   const visible=one?[P.day(pickedDate).getDay()]:days,column=day=>one?2:day+2;
-  const host=$('course-list');host.replaceChildren();host.setAttribute('aria-label',one?'單日工作表':'每週工作表，可在此區內橫向捲動');const grid=node('div',undefined,'timetable weekly-grid'+(one?' is-single-day':''));grid.style.setProperty('--tt-hour',P.TIMETABLE_HOUR+'px');grid.setAttribute('role','group');grid.setAttribute('aria-label',mode==='fixed'?'每週固定課表':'每週工作表');grid.append(node('div','時間','tt-corner'));
+  const host=$('course-list');host.replaceChildren();host.classList.toggle('is-single-day-scroll',one);host.setAttribute('aria-label',one?'單日工作表':'每週工作表，可在此區內橫向捲動');const grid=node('div',undefined,'timetable weekly-grid'+(one?' is-single-day':''));grid.style.setProperty('--tt-hour',P.TIMETABLE_HOUR+'px');grid.setAttribute('role','group');grid.setAttribute('aria-label',mode==='fixed'?'每週固定課表':'每週工作表');grid.append(node('div','時間','tt-corner'));
   for(const day of visible){const date=P.addDays(from,day),head=node('div',undefined,'tt-heading'+([0,6].includes(day)?' weekend':'')+(date===today?' is-today':''));head.style.gridColumn=column(day);head.append(node('strong','週'+['日','一','二','三','四','五','六'][day]),node('span',date.slice(5).replace('-','/')));for(const mark of BlanktimeInsightsCore.calendarLabels(state,date))head.append(node('small',mark.title,'date-badge '+(mark.source==='academic'?'is-academic':'is-holiday')));grid.append(head);}
   const layout=P.weeklyLayout(visible.flatMap(day=>itemRows[day]));const outsideCorner=node('div','全天／期限','wk-outside-corner');grid.append(outsideCorner);
   for(const day of visible){const date=P.addDays(from,day),box=node('div',undefined,'wk-outside'+([0,6].includes(day)?' weekend':''));box.style.gridColumn=column(day);for(const e of layout.outside.filter(x=>x.date===date)){const item=eventCard(e);box.append(item);}if(!box.children.length)box.append(node('small','—'));grid.append(box);}

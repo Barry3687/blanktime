@@ -211,3 +211,33 @@ dialog{color:var(--ink);background:var(--surface);border:1px solid var(--line-st
  .weekly-secondary-tools>button{order:0}
  .week-day-picker:not([hidden]){margin:6px 0 8px}
 }
+/* Phone single-day worksheet scrolls inside its own box so the controls stay visible. */
+.week-jump-now:not([hidden]){display:block;min-height:44px;margin:0 0 8px auto;padding:8px 14px}
+@media(max-width:760px){
+ #course-list.is-single-day-scroll{max-height:min(64dvh,560px);overflow-y:auto;overscroll-behavior:contain}
+ #course-list.is-single-day-scroll .weekly-grid.is-single-day>.tt-corner,#course-list.is-single-day-scroll .weekly-grid.is-single-day>.tt-heading{position:sticky;top:0;z-index:5;background:var(--surface)}
+ #course-list.is-single-day-scroll .weekly-grid.is-single-day>.tt-heading.is-today{background:linear-gradient(var(--accent-soft),var(--accent-soft)),var(--surface)}
+}
+/* Phone month: date plus deduplicated type dots and a count instead of wrapped titles. */
+.calendar-cell-compact{display:none}
+.selected-date-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.selected-date-head>h3{margin:0}
+#calendar-open-day{min-height:44px;padding:8px 14px}
+@media(max-width:760px){
+ .calendar-cell .calendar-cell-item{display:none}
+ .calendar-cell{min-height:58px;padding:6px 2px;align-items:center;gap:4px}
+ .calendar-cell-compact{display:flex;align-items:center;justify-content:center;gap:3px;min-height:12px;font-size:.7rem;line-height:1;color:var(--muted);font-variant-numeric:tabular-nums}
+ .calendar-dot{display:block;width:7px;height:7px;border-radius:50%;flex:none}
+ .calendar-dot.is-holiday{background:var(--warn-bar)}
+ .calendar-dot.is-academic-due{background:var(--accent)}
+ .calendar-dot.is-general{background:var(--class-bar)}
+}
+/* Study page answers "what can I do now" first; totals sit below and stay compact. */
+.study-demo:not([hidden]){margin:0 0 18px;padding:14px 16px;border:1px dashed var(--line-strong);border-radius:12px;background:var(--surface)}
+.study-demo>p{margin:0}
+.study-demo .dialog-actions{margin:10px 0 0;gap:10px}
+.study-statistics:not([hidden]){margin-top:22px}
+.study-statistics>h2{font-size:1.05rem;margin:0 0 10px}
+.study-statistics .statistics-grid{gap:12px;margin-bottom:12px}
+.study-statistics .statistics-panel{padding:14px}
+.study-statistics .statistics-panel h3{margin-top:0}

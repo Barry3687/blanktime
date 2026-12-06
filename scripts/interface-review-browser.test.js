@@ -9,7 +9,7 @@
   await until(()=>frame.contentDocument.readyState==='complete'&&w.BlanktimePlanner,'主站尚未載入');
   const d=w.document,$=id=>d.getElementById(id),A=w.BlanktimePlanner,D=w.BlanktimeData,U=w.BlanktimeLearningUI,S=w.BlanktimeStore,P=w.BlanktimePlannerCore;
   const id='qa-interface-review',schedule='blanktime:planner:v1';
-  const keys=[schedule,'blanktime:library:v1','blanktime:active-course:v1','blanktime:view:v1','blanktime:study-meta:'+id,'blanktime:learning:progress:'+id+':last'];
+  const keys=[schedule,'blanktime:library:v1','blanktime:active-course:v1','blanktime:view:v1','blanktime:study-meta:'+id,'blanktime:learning:progress:'+id+':last','blanktime:learning:progress:'+id,'blanktime:mastery:'+id,'blanktime:recent-courses:v1'];
   const saved=keys.map(key=>[key,S.getItem(key)]),theme=d.documentElement.dataset.theme;
   const page=name=>d.querySelector('[data-page="'+name+'"]').click(),tool=$('calendar-tools-toggle'),menu=$('calendar-tools-menu');
   const openTools=()=>{if(menu.hidden)tool.click();};
@@ -87,11 +87,15 @@
      A.editEvent(saved);assert(!more.open&&inBasic('event-deadline-field'),'既有作業編輯時誤展開更多設定');$('event-dialog').close();
      A.editEvent({...saved,id:'qa-slot',start:'10:00',end:'11:00'});assert(more.open,'作業帶入執行時段時未展開更多設定');$('event-dialog').close();}
     page('study');assert(!$('study-demo').querySelector('ul')&&$('study-demo').textContent.includes('尚未建立'),'仍有範例假章節');
+    assert($('study-statistics').hidden&&!$('study-demo').hidden&&[...$('study-demo').querySelectorAll('button')].map(b=>b.textContent).join('|')==='＋ 新增課程|＋ 加入教材','讀書計畫空狀態仍顯示 0 值統計或缺行動鈕');
+    $('study-demo-course').click();assert($('study-course-dialog').open,'空狀態新增課程未開啟視窗');$('study-course-dialog').close();
+    $('study-demo-material').click();assert(!d.querySelector('[data-panel=materials]').hidden&&$('material-import-dialog').open,'空狀態加入教材未開啟匯入');$('material-import-dialog').close();
     page('materials');assert($('learning-add').textContent==='＋ 加入教材'&&$('hub-add').textContent==='＋ 加入教材'&&!$('learning-new-course')&&$('learning-new-course-head'),'側欄按鈕失去用途或仍重複');
     const pkg=await(await fetch('../skills/blanktime-study-coach/examples/chalkboard-package.json')).json();
     pkg.courseId=id;pkg.title='複習測試課程';
     D.importPackage(pkg);
     const chapter=pkg.lessons[0],concept=chapter.concepts[0];
+    page('study');{const before=(a,b)=>!!(a.compareDocumentPosition(b)&w.Node.DOCUMENT_POSITION_FOLLOWING);assert(!$('study-statistics').hidden&&$('study-demo').hidden&&before($('study-live'),d.querySelector('[data-panel=study] .planner-details'))&&before(d.querySelector('[data-panel=study] .planner-details'),$('study-statistics')),'讀書計畫未先顯示健康卡與排程再顯示統計');}page('materials');
     D.updateStudyMeta(id,meta=>({...meta,folders:{exam:{name:'期中資料夾',order:0,updatedAt:1}},chapterFolders:{[chapter.id]:{folderId:'exam',updatedAt:1}}}));
     U.openHub(id);
     btn($('hub-chapters'),'🎯 整章題目複習').click();
@@ -106,6 +110,21 @@
     await until(()=>$('chapter-review-copy-dialog').open,'剪貼簿受限時未開啟手動複製');
     assert($('chapter-review-copy-text').value.includes(concept.title),'手動複製框無內容');
     $('chapter-review-copy-dialog').close();copyFails=false;
+    {S.setItem('blanktime:learning:progress:'+id,JSON.stringify([concept.id]));const exam=$('mock-exam-dialog'),body=$('mock-exam-body'),prompt=()=>d.querySelector('dialog.bt-confirm[open]');
+     const answerWrong=async()=>{w.BlanktimeStudySession.openExam(id,'neighbors');[...body.querySelectorAll('button')].find(b=>b.textContent==='開始模擬考').click();
+      assert(body.querySelector('.mock-review-reason')===null||body.querySelector('.mock-review-reason').textContent,'作答頁提前複習原因格式錯誤');
+      [...body.querySelectorAll('input[type="radio"]')].find(r=>!r.closest('label').textContent.includes(concept.quiz.options[concept.quiz.answer])).click();
+      [...body.querySelectorAll('button')].find(b=>b.textContent==='提交考卷').click();await until(()=>prompt(),'答錯後未跳出回看觀念詢問視窗');};
+     await answerWrong();const ask=prompt();assert(ask.querySelector('h2').textContent==='有 1 題答錯，要先回看對應觀念嗎？'&&ask.textContent.includes(concept.title)&&[...ask.querySelectorAll('.planner-inline button')].map(b=>b.textContent).join('|')==='先不要|立即回看觀念','詢問視窗文案或按鈕不符');
+     assert(!d.querySelector('dialog:not(.bt-confirm)[open]:not(#mock-exam-dialog)'),'詢問時開啟了其他視窗');
+     btn(ask,'先不要').click();await wait();assert(!prompt()&&exam.open&&body.textContent.includes('正確答案')&&btn(body,'前往原觀念複習 →'),'先不要未留在檢討頁');
+     $('mock-exam-close').click();
+     await answerWrong();exam.close();await wait();assert(!prompt(),'關閉模擬考後詢問視窗殘留');
+     await answerWrong();const score=body.querySelector('h3').textContent;exam.scrollTop=60;const kept=exam.scrollTop;btn(prompt(),'立即回看觀念').click();await wait();
+     const bar=$('mock-return-bar');assert(!exam.open&&!$('learning-reader').hidden&&!bar.hidden&&bar.getAttribute('role')==='region'&&$('mock-return-text').textContent==='正在複習檢討中（得分 0 / 1）'&&$('lesson-content').querySelector('h1'),'立即回看觀念未顯示觀念與返回條');
+     for(const width of [1200,390]){frame.style.width=width+'px';await wait();assert(d.documentElement.scrollWidth<=w.innerWidth&&$('mock-return-resume').getBoundingClientRect().height>=44,'返回條溢出或按鈕過小 '+width);}
+     $('mock-return-resume').click();await wait();await wait();assert(exam.open&&bar.hidden&&body.querySelector('h3').textContent===score&&body.textContent.includes('正確答案')&&Math.abs(exam.scrollTop-kept)<=1&&!prompt(),'回到這輪複習未還原檢討頁');
+     btn(body,'前往原觀念複習 →').click();await wait();assert(!exam.open&&!bar.hidden,'檢討卡前往觀念未顯示返回條');$('mock-return-end').click();assert(bar.hidden,'結束返回未隱藏返回條');}
     U.openConcept(id,concept.id);
     const lesson=$('lesson-content'),actions=lesson.querySelector('.quiz-copy-actions'),mode=actions.querySelector('select');
     assert(actions.querySelectorAll('button').length===1&&mode.options.length===3&&!actions.textContent.includes('考前精簡複習'),'逐課求助仍重複');
@@ -124,7 +143,7 @@
         page('materials');
       }
     }
-    result.textContent='PASS：手機首屏月曆、選單關閉與各項操作、進階事項展開與欄高、右下提示、真實空狀態、問 AI 與整章／資料夾複習、剪貼簿備援、七套佈景桌面與 390px。';
+    result.textContent='PASS：讀書計畫空狀態與區塊順序、答錯回看觀念詢問與回到這輪複習、手機首屏月曆、選單關閉與各項操作、進階事項展開與欄高、右下提示、真實空狀態、問 AI 與整章／資料夾複習、剪貼簿備援、七套佈景桌面與 390px。';
   }finally{
     w.HTMLAnchorElement.prototype.click=originalClick;
     if(originalClipboard)Object.defineProperty(w.navigator,'clipboard',originalClipboard);else delete w.navigator.clipboard;

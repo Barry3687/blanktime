@@ -46,6 +46,7 @@
     assert($('mock-exam-body').querySelector('select').value==='due','待複習按鈕沒有開啟到期題目');
     [...$('mock-exam-body').querySelectorAll('button')].find(b=>b.textContent==='開始模擬考').click();
     assert(!$('mock-exam-body').textContent.includes('正確答案'),'交卷前劇透答案');
+    assert($('mock-exam-body').querySelector('.mock-review-reason')?.textContent==='距考試剩 4 天，這題提前到今天複習','作答頁缺少提前複習原因');
     const answer=[...$('mock-exam-body').querySelectorAll('input[type="radio"]')].find(r=>r.closest('label').textContent.includes(c.quiz.options[c.quiz.answer]));
     assert(answer,'找不到模擬考正確選項');answer.click();
     [...$('mock-exam-body').querySelectorAll('button')].find(b=>b.textContent==='提交考卷').click();
@@ -53,6 +54,7 @@
     const review=D.studyMeta(id).reviews[c.id];
     assert(review.intervalDays===36&&review.easeFactor===2.6,'SM-2 間隔與 EF 計算不符');
     assert($('mock-exam-body').querySelector('.mock-next-review')?.textContent==='下次複習：2 天後（SM-2 係數 EF 2.60）','結算未顯示考前間隔或 EF');
+    assert($('mock-exam-body').querySelector('.study-tool-card .mock-review-reason')?.textContent==='距考試剩 4 天，這題提前到今天複習'&&!d.querySelector('dialog.bt-confirm[open]'),'檢討卡缺少提前複習原因或答對仍跳詢問');
     $('mock-exam-close').click();
     $('hub-cheat-sheet').click();
     for(let i=0;i<100&&!$('cheat-sheet-body').querySelector('mjx-math');i++)await wait();

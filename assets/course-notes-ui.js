@@ -372,7 +372,7 @@
   }
   window.addEventListener('pagehide',flush);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)flush();});
-  window.BlanktimeCourseNotes={refresh,leave,exitFocus,show(entering){
+  window.BlanktimeCourseNotes={refresh,leave,exitFocus,open:openNote,show(entering){
     if(entering&&mobile.matches)setSurface('list');
     setMode(mode);
   },flush};

@@ -89,6 +89,12 @@ assert.equal(C.dueReviews(sample,[id],{},reviewMeta,now).length,0);
 assert.equal(C.dueReviews(sample,[id],{},reviewMeta,now,{examDaysLeft:4})[0].dueAt,now);
 assert.equal(C.dueReviews(sample,[id],{},reviewMeta,now,{examDaysLeft:8}).length,0);
 assert.equal(C.buildMockExam(sample,{scope:'due',completed:[id],meta:reviewMeta,now,examDaysLeft:4}).questions[0].conceptId,id);
+assert.equal(C.dueReviews(sample,[id],{},reviewMeta,now,{examDaysLeft:4})[0].reviewReason,'距考試剩 4 天，這題提前到今天複習');
+assert.equal(C.buildMockExam(sample,{scope:'due',completed:[id],meta:reviewMeta,now,examDaysLeft:4}).questions[0].reviewReason,'距考試剩 4 天，這題提前到今天複習');
+assert.equal(C.reviewReason(reviewMeta,id,0,true),'今日考試，這題提前複習');
+{const lateMeta={reviews:{[id]:{...reviewMeta.reviews[id],lastReviewedAt:now-90*day}}};assert.equal(C.dueReviews(sample,[id],{},lateMeta,now)[0].reviewReason,'SM-2 記憶間隔到期複習');
+ const wrongMeta={...reviewMeta,mistakes:{[id]:{active:true,recoveryStreak:0,updatedAt:now}}};assert.equal(C.buildMockExam(sample,{scope:'mistakes',completed:[id],meta:wrongMeta,now}).questions[0].reviewReason,'錯題本加強複習（連對 2 次移出）');
+ assert.equal(C.reviewReason({},id,null,false),'');assert.deepEqual(Object.keys(C.dueReviews(sample,[id],{},lateMeta,now)[0]).slice(-3),['dueAt','mastery','reviewReason']);}
 assert.equal(C.buildDailyStudyGuide({catalogRows:[{courseId:sample.courseId,title:'考試科'}],packages:{[sample.courseId]:sample},getProgress:()=>[id],getMastery:()=>({}),getMeta:()=>reviewMeta,schedule:examSchedule,now}).review[0].due,1);
 const self={...sample,courseId:'self-study'};
 const guide=C.buildDailyStudyGuide({catalogRows:[{courseId:self.courseId,title:'自學'},{courseId:sample.courseId,title:'考試科'}],packages:{[sample.courseId]:sample,[self.courseId]:self},getProgress:()=>[],getMastery:()=>({}),getMeta:()=>({}),schedule,now});
