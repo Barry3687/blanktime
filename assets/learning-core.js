@@ -144,12 +144,26 @@
   function position(x,y,width,height,vw,vh){return {left:Math.max(8,Math.min(x,vw-width-8)),top:Math.max(8,Math.min(y,vh-height-8))};}
   function moved(start,point){return Math.hypot(point.x-start.x,point.y-start.y)>10;}
   function recent(ids,courses){if(!Array.isArray(ids))ids=[];return [...new Set([...ids,...Object.keys(courses)])].filter(id=>Object.hasOwn(courses,id));}
-  function courseTasks(pkg,completed,mastery,schedule){
-    const tasks=[],deadline=P.courseDeadline(schedule,pkg.courseId).at;
-    for(const chapter of pkg.study){const lesson=pkg.lessons.find(l=>l.id===chapter.chapterId),grade=mastery[lesson.id]||chapter.mastery,chapterIndex=pkg.lessons.indexOf(lesson)+1;
-      for(const task of chapter.tasks){if(completed.includes(task.conceptId))continue;const index=lesson.concepts.findIndex(c=>c.id===task.conceptId),concept=lesson.concepts[index];
-        tasks.push({id:pkg.courseId+':'+task.conceptId,title:formalTitle(pkg,schedule)+'・第'+chapterIndex+'章・第'+(index+1)+'課 '+concept.title,courseId:pkg.courseId,conceptId:concept.id,chapterId:lesson.id,mastery:grade||null,minutes:['F','C'].includes(grade)?60:task.minutes,deadline,importance:({F:85,C:75,B:60,A:40,'A+':25})[grade]||65,prerequisites:task.prerequisiteIds.filter(id=>!completed.includes(id)).map(id=>pkg.courseId+':'+id)});
-      }}return tasks;
+  // Whole-hour study tasks that never jump ahead of an unfinished lesson or chapter.
+  // order 'chapter' chains every lesson of a course; 'weak' visits F/C chapters first but still chains lessons inside a chapter.
+  const WEAK_RANK={F:0,C:1,'':2,B:3,A:4,'A+':5};
+  function courseTasks(pkg,completed,mastery,schedule,options={}){
+    const order=options.order==='weak'?'weak':'chapter',only=options.chapterIds?new Set(options.chapterIds):null,now=options.now??Date.now();
+    const done=new Set(completed),deadline=P.courseDeadline(schedule,pkg.courseId).at,days=deadline?Math.ceil((Date.parse(deadline)-now)/DAY):null;
+    const rows=[];
+    for(const chapter of pkg.study||[]){const lesson=pkg.lessons.find(l=>l.id===chapter.chapterId);if(!lesson||only&&!only.has(lesson.id))continue;
+      const grade=mastery[lesson.id]||chapter.mastery||'',chapterIndex=pkg.lessons.indexOf(lesson);
+      for(const task of chapter.tasks||[]){if(done.has(task.conceptId))continue;const lessonIndex=lesson.concepts.findIndex(c=>c.id===task.conceptId);if(lessonIndex<0)continue;rows.push({task,lesson,concept:lesson.concepts[lessonIndex],grade,chapterIndex,lessonIndex});}}
+    const rank=r=>WEAK_RANK[r.grade]??2;
+    rows.sort((a,b)=>(order==='weak'?rank(a)-rank(b):0)||a.chapterIndex-b.chapterIndex||a.lessonIndex-b.lessonIndex);
+    const tasks=[];
+    for(const [sequence,row] of rows.entries()){
+      const id=pkg.courseId+':'+row.task.conceptId,prev=rows[sequence-1],chained=prev&&(order==='chapter'||prev.lesson.id===row.lesson.id)?[pkg.courseId+':'+prev.task.conceptId]:[];
+      const base=['F','C'].includes(row.grade)?60:row.task.minutes,label=row.grade||'未評估';
+      const reason=(order==='weak'?'弱章優先（'+label+'）· 照課次推進':(days===null?'平穩自學 · 照章節順序':'照章節順序 · 熟悉度 '+label))+(days!==null?' · 距考試 '+Math.max(0,days)+' 天':'');
+      tasks.push({id,title:formalTitle(pkg,schedule)+'・第'+(row.chapterIndex+1)+'章・第'+(row.lessonIndex+1)+'課 '+row.concept.title,courseId:pkg.courseId,conceptId:row.concept.id,chapterId:row.lesson.id,chapterIndex:row.chapterIndex,lessonIndex:row.lessonIndex,sequence,mastery:row.grade||null,minutes:Math.max(60,Math.ceil((base||60)/60)*60),deadline,importance:({F:85,C:75,B:60,A:40,'A+':25})[row.grade]||65,reason,prerequisites:[...new Set([...(row.task.prerequisiteIds||[]).filter(x=>!done.has(x)).map(x=>pkg.courseId+':'+x),...chained])]});
+    }
+    return tasks;
   }
   function catalog(schedule={},packages={}){
     const groups=new Map(),hash=value=>{let n=14695981039346656037n;for(const ch of value)n=BigInt.asUintN(64,(n^BigInt(ch.codePointAt(0)))*1099511628211n);return n.toString(16);};

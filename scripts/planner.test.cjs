@@ -9,13 +9,13 @@ const deadline=new Date(core.day(core.addDays(from,2)).getTime()+20*3600000).toI
 const tasks=[{id:'intro',title:'基礎觀念',minutes:60,deadline,prerequisites:[]},{id:'practice',title:'應用練習',minutes:30,deadline,prerequisites:['intro']}];
 const result=core.createPlan(state,tasks,from,7,now),work=result.events.filter(e=>e.type==='study');
 assert.equal(result.pending.length,0);assert.equal(work.length,2);assert.equal(work[0].taskId,'intro');assert.equal(work[1].taskId,'practice');
-for(const w of work){const length=core.minutes(w.end)-core.minutes(w.start);assert.ok([30,60].includes(length));assert.ok(new Date(w.date+'T'+w.end).getTime()<=Date.parse(deadline));const rest=result.events.find(e=>e.date===w.date&&e.type==='rest'&&core.minutes(e.start)<=core.minutes(w.end)&&core.minutes(e.end)>=core.minutes(w.end)+30);assert.ok(rest,'each work session has at least 30 minutes of rest');}
+for(const w of work){const length=core.minutes(w.end)-core.minutes(w.start);assert.ok(length>=60&&length%60===0&&w.start.endsWith(':00'),'study blocks are whole hours on the hour');assert.ok(new Date(w.date+'T'+w.end).getTime()<=Date.parse(deadline));const chained=work.some(x=>x!==w&&x.date===w.date&&x.start===w.end);const rest=result.events.find(e=>e.date===w.date&&e.type==='rest'&&core.minutes(e.start)<=core.minutes(w.end)&&core.minutes(e.end)>=core.minutes(w.end)+30);assert.ok(chained||rest,'each study run ends with at least 30 minutes of rest');}
 for(let i=0;i<7;i++){const date=core.addDays(from,i),flex=result.events.filter(e=>e.date===date&&e.type==='flex');assert.equal(flex.length,1);assert.ok(core.minutes(flex[0].end)-core.minutes(flex[0].start)>=30);}
 for(const w of work)for(const fixed of core.forDay(state,w.date).filter(e=>e.start))assert.ok(core.minutes(w.end)<=core.minutes(fixed.start)||core.minutes(w.start)>=core.minutes(fixed.end),'work must not overlap classes');
 const noTime=core.createPlan(state,[{id:'deadline',title:'已無可用時段',minutes:60,deadline:new Date(now+12*3600000).toISOString(),prerequisites:[]}],from,1,now);assert.equal(noTime.pending.length,1);
 const packed=core.blank();packed.courses=[{...state.courses[0],end:'21:45'}];const blocked=core.createPlan(packed,tasks,from,1,now);assert.equal(blocked.events.filter(e=>e.type==='study').length,0);assert.ok(blocked.warnings.length>0);
 const late=core.createPlan(core.blank(),tasks,from,1,now+15*3600000+17*60000);assert.ok(late.events.filter(e=>e.type==='study').every(e=>core.minutes(e.start)>=930));
-const small=core.blank();small.prefs.maxStudyMinutes=30;assert.ok(core.createPlan(small,tasks,from,1,now).events.filter(e=>e.type==='study').every(e=>core.minutes(e.end)-core.minutes(e.start)===30));
+const small=core.blank();small.prefs.maxStudyMinutes=30;const smallPlan=core.createPlan(small,tasks,from,1,now);assert.equal(smallPlan.events.filter(e=>e.type==='study').length,0,'never schedule 30-minute study');assert.ok(smallPlan.warnings.some(w=>w.includes('至少 60 分鐘')));
 const invalid=core.blank();invalid.events=[{id:'short-rest',title:'短休',date:from,type:'rest',source:'user',start:'10:00',end:'10:15',importance:0}];assert.throws(()=>core.validate(invalid),/至少 30/);
 assert.throws(()=>core.day('2026-02-30'),/不存在/);
 assert.ok(core.priority({deadline:new Date(now+3600000).toISOString(),importance:95},now).urgency>90);
@@ -39,7 +39,7 @@ assert.equal(core.merge(a,reordered).events.length,1,'JSONB key ordering must no
 const done=core.blank();done.events=[{id:'done-block',title:'已完成的排程',date:from,start:'09:00',end:'10:00',source:'plan',type:'study',importance:0,completed:true}];
 const replanned=core.createPlan(done,tasks,from,1,now);
 assert.ok(replanned.events.filter(e=>e.type==='study').every(e=>core.minutes(e.start)>=600),'completed blocks retained in the calendar must not be double-booked');
-console.log('PASS: recurring classes, holiday exceptions, matrix filtering, dependencies, 30/60-minute units, 30-minute rests/flex, deadlines, no past scheduling and explicit unallocated tasks.');
+console.log('PASS: recurring classes, holiday exceptions, matrix filtering, dependencies, whole-hour study units, 30-minute rests/flex, deadlines, no past scheduling and explicit unallocated tasks.');
 
 // Date fallback, continuous seven-day boundary, and non-saturating importance.
 const dated={type:'exam',date:'2026-12-01',importance:95};
@@ -57,3 +57,41 @@ let counter=0;const applied=core.applyCoursePlan(scoped,scopedPlan,'mine',now,()
 assert.ok(applied.events.some(e=>e.id==='other-plan'));assert.ok(applied.events.some(e=>e.id==='mine-manual'));assert.ok(!applied.events.some(e=>e.id==='mine-old'));assert.ok(applied.tombstones.includes('mine-old'));assert.ok(!applied.tombstones.includes('other-plan'));
 assert.ok(core.retainPlan({...scoped.events[1],start:'09:00',end:'11:00'},now+10*3600000));
 console.log('PASS: event-date priority fallback, continuous urgency/importance, exact-time groups, scoped plans retain other courses and manual/ongoing records.');
+
+// Whole-hour runs, strict chapter order, weak-first order and single-slot rescheduling.
+{const L=require('../assets/learning-core.js'),day0='2030-01-07',t0=core.day(day0).getTime(),blankState=()=>{const s=core.blank();s.prefs={dayStart:540,dayEnd:1320,maxStudyMinutes:360};return s;};
+ const concept=id=>({id,title:'觀念 '+id,sections:[]}),pkg={courseId:'qa-plan',title:'排程課',lessons:[{id:'ch03',title:'第3章',concepts:[concept('c31'),concept('c32')]},{id:'ch04',title:'第4章',concepts:[concept('c41'),concept('c42')]}],study:[{chapterId:'ch03',tasks:[{conceptId:'c31',minutes:30,prerequisiteIds:[]},{conceptId:'c32',minutes:30,prerequisiteIds:[]}]},{chapterId:'ch04',tasks:[{conceptId:'c41',minutes:90,prerequisiteIds:[]},{conceptId:'c42',minutes:30,prerequisiteIds:[]}]}]};
+ const ordered=plan=>plan.events.filter(e=>e.type==='study').sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start));
+ const chapterTasks=L.courseTasks(pkg,[],{ch03:'B'},blankState(),{now:t0});
+ assert.deepEqual(chapterTasks.map(t=>t.minutes),[60,60,120,60],'study minutes round up to whole hours');
+ assert.deepEqual(chapterTasks[2].prerequisites,['qa-plan:c32'],'chapter 4 lesson 1 waits for the last lesson of chapter 3');
+ assert.ok(chapterTasks.every(t=>typeof t.reason==='string'&&t.reason.includes('照章節順序')&&Number.isInteger(t.chapterIndex)&&Number.isInteger(t.lessonIndex)));
+ const chapterPlan=core.createPlan(blankState(),chapterTasks,day0,3,t0),studies=ordered(chapterPlan);
+ assert.deepEqual([...new Set(studies.map(e=>e.conceptId))],['c31','c32','c41','c42'],'chapter 4 never jumps ahead of chapter 3');
+ const lastCh3=studies.filter(e=>e.conceptId==='c32').at(-1),firstCh4=studies.find(e=>e.conceptId==='c41');assert.ok(firstCh4.date+firstCh4.start>=lastCh3.date+lastCh3.end);
+ for(const e of studies){const n=core.minutes(e.end)-core.minutes(e.start);assert.ok(n>=60&&n%60===0&&e.start.endsWith(':00')&&e.note,'whole-hour study with a reason note');}
+ assert.ok(studies.some(e=>core.minutes(e.end)-core.minutes(e.start)===120),'a two-hour task is read in one continuous block');
+ // Runs never exceed two hours and each run ends with a formal rest of at least 30 minutes.
+ for(const date of [...new Set(studies.map(e=>e.date))]){const list=studies.filter(e=>e.date===date);let runStart=list[0].start,prevEnd=null;
+  for(const e of list){if(prevEnd!==e.start)runStart=e.start;assert.ok(core.minutes(e.end)-core.minutes(runStart)<=120,'continuous study capped at two hours');prevEnd=e.end;
+   if(!list.some(x=>x.start===e.end))assert.ok(chapterPlan.events.some(r=>r.date===date&&r.type==='rest'&&core.minutes(r.start)<=core.minutes(e.end)&&core.minutes(r.end)>=core.minutes(e.end)+30),'rest after a study run');}}
+ const three=core.createPlan(blankState(),['a','b','c'].map(id=>({id,title:id,minutes:60,prerequisites:[]})),day0,1,t0),first=ordered(three);
+ assert.deepEqual(first.map(e=>e.start+'-'+e.end),['09:00-10:00','10:00-11:00','13:00-14:00'],'two one-hour blocks chain, then rest, then the next whole hour');
+ assert.ok(three.events.some(e=>e.type==='rest'&&e.start==='11:00'&&e.end==='11:30'));
+ const weak=L.courseTasks(pkg,[],{ch03:'A',ch04:'F'},blankState(),{order:'weak',now:t0});
+ assert.deepEqual(weak.map(t=>t.conceptId),['c41','c42','c31','c32']);assert.deepEqual(weak[1].prerequisites,['qa-plan:c41']);assert.deepEqual(weak[2].prerequisites,[],'weak order only chains lessons inside one chapter');assert.ok(weak[0].reason.startsWith('弱章優先（F）'));
+ assert.deepEqual([...new Set(ordered(core.createPlan(blankState(),weak,day0,3,t0)).map(e=>e.conceptId))],['c41','c42','c31','c32'],'weak chapter first, lessons in order');
+ assert.deepEqual(L.courseTasks(pkg,['c31'],{},blankState(),{chapterIds:['ch03'],now:t0}).map(t=>t.conceptId),['c32'],'chapter selection limits tasks');
+ // Reschedule one study slot.
+ const moving=blankState();moving.events=[{id:'s1',title:'讀書 A',type:'study',source:'plan',date:day0,start:'09:00',end:'10:00',importance:0,includeMatrix:false,completed:false,updatedAt:1},{id:'r1',title:'讀書後休息',type:'rest',source:'plan',date:day0,start:'10:00',end:'10:30',importance:0,includeMatrix:false,completed:false,updatedAt:1},{id:'lunch',title:'午餐與休息',type:'rest',source:'plan',date:day0,start:'12:00',end:'13:00',importance:0,includeMatrix:false,completed:false,updatedAt:1},{id:'meet',title:'會議',type:'meeting',source:'user',date:day0,start:'10:00',end:'11:00',importance:50,updatedAt:1}];
+ const moved=core.rescheduleStudySlot(moving,'s1',t0);
+ assert.ok(moved.ok);assert.deepEqual(moved.newSlot,{date:day0,start:'11:00',end:'12:00'},'moves to the next whole-hour gap and reuses lunch as the rest');assert.equal(moved.addedRest,null);
+ assert.ok(!moved.nextState.events.some(e=>e.id==='r1')&&moved.nextState.tombstones.includes('r1'),'orphan after-study rest removed');assert.ok(moved.nextState.events.some(e=>e.id==='lunch')&&moved.nextState.events.some(e=>e.id==='meet'));
+ assert.deepEqual(moving.events.find(e=>e.id==='s1').start,'09:00','input state untouched');
+ const later=core.rescheduleStudySlot(moved.nextState,'s1',t0);assert.ok(later.ok&&later.newSlot.start==='13:00'&&later.addedRest?.start==='14:00'&&later.addedRest.end==='14:30','adds a 30-minute rest after the moved slot');
+ assert.equal(core.rescheduleStudySlot(moving,'meet',t0).ok,false);
+ const done=blankState();done.events=[{...moving.events[0],completed:true}];assert.equal(core.rescheduleStudySlot(done,'s1',t0).ok,false);
+ const full=blankState();full.prefs.maxStudyMinutes=60;full.events=[{...moving.events[0]},...Array.from({length:7},(_,i)=>({id:'busy'+i,title:'滿檔',type:'meeting',source:'user',date:core.addDays(day0,i+1),start:'09:00',end:'21:00',importance:50,updatedAt:1}))];
+ const none=core.rescheduleStudySlot(full,'s1',core.day(day0).getTime()+21*3600000);assert.equal(none.ok,false);assert.ok(none.reason.includes('找不到'));
+ const half=blankState();half.events=[{...moving.events[0],start:'09:00',end:'09:30'}];const grown=core.rescheduleStudySlot(half,'s1',t0);assert.ok(grown.ok&&core.minutes(grown.newSlot.end)-core.minutes(grown.newSlot.start)===60,'moved slot keeps whole hours');
+ console.log('PASS: whole-hour study runs up to two hours with rests, strict chapter order, weak chapters first with in-chapter lesson order, chapter selection and single-slot rescheduling.');}

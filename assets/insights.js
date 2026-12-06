@@ -82,6 +82,16 @@
     const wrong=Object.values(meta.mistakes||{}).filter(m=>m.active).length;
     const due=BlanktimeLearningCore.dueReviews(pkg,D.progress(id),grades,meta,now,{examDaysLeft:BlanktimeLearningCore.examDaysRemaining(schedule,id,now)}).length;
     card.append(node('p','已理解 '+row.done+' / '+row.total+'・'+summary+'%'),bar(row.done,row.total,row.title+'理解進度'),node('p','弱項或未評估 '+weak+' 章・錯題 '+wrong+' 題・今日待複習 '+due+' 題'));
+    // Every chapter with its progress and an editable familiarity grade.
+    const list=node('ol',undefined,'study-chapter-list'),done=new Set(D.progress(id)),tone=g=>'grade-tone-'+({'A+':'aplus',A:'a',B:'b',C:'c',F:'f'}[g]||'none');
+    for(const chapter of row.chapters){
+     const lesson=pkg.lessons.find(l=>l.id===chapter.id),grade=chapter.mastery==='未評估'?'':chapter.mastery,item=node('li',undefined,'study-chapter-row');
+     const open=action(chapter.title,()=>{const target=lesson&&(lesson.concepts.find(c=>!done.has(c.id))||lesson.concepts[0]);if(!target)return;go('materials');BlanktimeLearningUI.openConcept(id,target.id);});open.className='study-chapter-open';open.setAttribute('aria-label','前往'+chapter.title);
+     const select=node('select',undefined,'study-chapter-grade '+tone(grade));select.setAttribute('aria-label',chapter.title+'熟悉度');for(const value of ['A+','A','B','C','F','']){const o=node('option',value||'未評估');o.value=value;select.append(o);}select.value=grade;
+     select.onchange=()=>{try{const current=json('blanktime:mastery:'+id,{});S.setItem('blanktime:mastery:'+id,JSON.stringify({...current,[chapter.id]:select.value}));select.className='study-chapter-grade '+tone(select.value);window.dispatchEvent(new Event('blanktime:study'));}catch(e){BlanktimeLearningUI.toast(e.message);}};
+     item.append(open,node('span',chapter.done+'/'+chapter.total,'study-chapter-progress'),select);list.append(item);
+    }
+    if(row.chapters.length)card.append(list);
    }else card.append(node('p','尚未放入教材'));
    card.append(node('p',row.at?row.deadlineTitle+'・'+row.countdown:'平穩自學'),node('p','專注累積 '+focus.all+' 次・近 7 天 '+focus.week+' 次'));
    const buttons=node('div',undefined,'dialog-actions');
