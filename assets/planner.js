@@ -17,12 +17,12 @@
   function paintPlanUndo(){if(planUndo&&planUndo.owner!==store.owner)planUndo=null;const b=$('plan-undo-added');if(b)b.hidden=!planUndo;}
   async function clearPlan(options,{title='清除本週自動排程？',accept='確認清除'}={}){
     const say=text=>{$('planner-status').textContent=text;window.BlanktimeLearningUI?.toast?.(text);};
-    let result;try{result=core.clearPlanEvents(state,options);}catch(e){say('無法清除：'+e.message);return null;}
-    if(!result.removedCount){say('沒有可清除的未完成自動排程；固定課表、手動事項與已完成紀錄都保留。');return 0;}
+    const now=Date.now();let result;try{result=core.clearPlanEvents(state,{...options,now});}catch(e){say('無法清除：'+e.message);return null;}
+    if(!result.removedCount){say('沒有尚未開始的自動排程可清除；固定課表、手動事項、已完成與已開始／已過期未完成紀錄都保留。');return 0;}
     const owner=store.owner;
-    if(!await window.BlanktimeDialogs.ask('將移除共 '+result.removedCount+' 筆未完成自動排程（讀書 '+result.studyCount+' 筆、休息／彈性 '+result.restFlexCount+' 筆）；固定課表、手動事項與已完成紀錄皆會保留。',{title,accept,danger:true}))return null;
+    if(!await window.BlanktimeDialogs.ask('將移除共 '+result.removedCount+' 筆尚未開始的自動排程（讀書 '+result.studyCount+' 筆、休息／彈性 '+result.restFlexCount+' 筆）；固定課表、手動事項、已完成與已開始／已過期未完成紀錄皆會保留。',{title,accept,danger:true}))return null;
     if(owner!==store.owner){say('帳號已切換，未清除任何排程。');return null;}
-    try{const fresh=core.clearPlanEvents(state,options);if(!fresh.removedCount){say('沒有可清除的未完成自動排程。');return 0;}save(fresh.state);say('已移除 '+fresh.removedCount+' 筆未完成自動排程（讀書 '+fresh.studyCount+' 筆、休息／彈性 '+fresh.restFlexCount+' 筆）。');return fresh.removedCount;}catch(e){say('未清除：'+e.message);return null;}
+    try{const fresh=core.clearPlanEvents(state,{...options,now:Date.now()});if(!fresh.removedCount){say('沒有尚未開始的自動排程可清除。');return 0;}save(fresh.state);say('已移除 '+fresh.removedCount+' 筆尚未開始的自動排程（讀書 '+fresh.studyCount+' 筆、休息／彈性 '+fresh.restFlexCount+' 筆）。');return fresh.removedCount;}catch(e){say('未清除：'+e.message);return null;}
   }
   function clearPreview(){preview=null;$('plan-confirm').hidden=true;$('plan-cancel').hidden=true;$('plan-preview').replaceChildren();$('plan-preview').hidden=true;}
   $('plan-cancel').onclick=clearPreview;

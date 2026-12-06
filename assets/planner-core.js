@@ -339,7 +339,7 @@
   function dayEnd(start,end){const n=minutes(end);return n<=start&&n<=360?n+1440:n;}
   function weeklyLayout(items,startMin=480,endMin=1320){
     const timed=[],outside=[];
-    for(const item of items){if(!item.start||!item.end||item.deadlineOnly){outside.push(item);continue;}const a=minutes(item.start),b=minutes(item.end);if(a<startMin||b>endMin)outside.push(item);const start=Math.max(startMin,a),end=Math.min(endMin,b);if(end<=start)continue;timed.push({item,id:item.id,date:item.date,top:(start-startMin)*TIMETABLE_HOUR/60,height:(end-start)*TIMETABLE_HOUR/60,lane:0,lanes:1});}
+    for(const item of items){if(!item.start||!item.end||item.deadlineOnly){outside.push(item);continue;}const a=minutes(item.start),b=minutes(item.end),start=Math.max(startMin,a),end=Math.min(endMin,b);if(end<=start){outside.push(item);continue;}timed.push({item,id:item.id,date:item.date,top:(start-startMin)*TIMETABLE_HOUR/60,height:(end-start)*TIMETABLE_HOUR/60,lane:0,lanes:1,clippedBefore:a<startMin,clippedAfter:b>endMin});}
     for(const date of new Set(timed.map(r=>r.date))){const rows=timed.filter(r=>r.date===date).sort((a,b)=>a.top-b.top||b.height-a.height||a.id.localeCompare(b.id));let group=[],end=-1;const finish=()=>{const lanes=Math.max(1,...group.map(r=>r.lane+1));for(const row of group)row.lanes=lanes;};for(const row of rows){if(row.top>=end){finish();group=[];end=-1;}let lane=0;while(group.some(r=>r.lane===lane&&r.top+r.height>row.top))lane++;row.lane=lane;group.push(row);end=Math.max(end,row.top+row.height);}finish();}
     return {timed,outside};
   }
@@ -352,11 +352,11 @@
       const slots=gaps.map(g=>({date:addDays(date,Math.floor(g.start/1440)),start:time(g.start%1440),end:time(g.end%1440),minutes:g.end-g.start}));out.push({date,slots,minutes:slots.reduce((n,x)=>n+x.minutes,0)});
     }return out;
   }
-  // Undo or clear automatic plan rows only: unfinished source==='plan' study/rest/flex, never courses, user items or kept records.
+  // Undo or clear automatic plan rows that have not started yet; retainPlan keeps completed, manualIncomplete and started/past rows.
   function clearPlanEvents(state,options={}){
-    const out=JSON.parse(JSON.stringify(state)),ids=options.ids?new Set(options.ids):null;
+    const out=JSON.parse(JSON.stringify(state)),ids=options.ids?new Set(options.ids):null,now=Number.isFinite(options.now)?options.now:Date.now();
     const scoped=ids||options.from||options.to;
-    const hit=e=>scoped&&e.source==='plan'&&e.completed!==true&&e.manualIncomplete!==true&&!['exam','assignment','report','class','holiday','meeting'].includes(e.type)&&(ids?ids.has(e.id):(!options.from||e.date>=options.from)&&(!options.to||e.date<=options.to)&&(!options.endAt||!e.start||stamp(e.date,minutes(e.start))<options.endAt));
+    const hit=e=>scoped&&e.source==='plan'&&!retainPlan(e,now)&&!['exam','assignment','report','class','holiday','meeting'].includes(e.type)&&(ids?ids.has(e.id):(!options.from||e.date>=options.from)&&(!options.to||e.date<=options.to)&&(!options.endAt||!e.start||stamp(e.date,minutes(e.start))<options.endAt));
     const removed=(out.events||[]).filter(hit);
     out.events=(out.events||[]).filter(e=>!removed.includes(e));
     out.tombstones=[...new Set([...(out.tombstones||[]),...removed.map(e=>e.id)])];
