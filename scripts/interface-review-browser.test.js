@@ -74,6 +74,18 @@
     A.editEvent({id:'qa-default',title:'預設期限',type:'exam',date:'2026-12-10',start:'09:05',deadline:new Date('2026-12-10T09:05').toISOString()});
     assert(!more.open,'預設截止時間誤判為自訂');
     $('event-dialog').close();
+    {const basic=$('event-basic-fields'),inBasic=id=>basic.contains($(id)),inMore=id=>more.contains($(id)),setType=type=>{form.elements.type.value=type;form.elements.type.dispatchEvent(new w.Event('change',{bubbles:true}));};
+     $('new-event').click();
+     for(const type of ['assignment','report']){setType(type);assert(inBasic('event-deadline-field')&&inBasic('event-course-field')&&inMore('event-date-field')&&inMore('event-start-field')&&inMore('event-end-field')&&$('event-deadline-label').textContent==='截止時間','作業／報告欄位位置錯誤 '+type);}
+     assert(/T23:59$/.test(form.elements.deadline.value),'新作業未預填 23:59 截止時間');
+     setType('exam');assert(['event-course-field','event-date-field','event-start-field','event-end-field'].every(inBasic)&&inMore('event-deadline-field')&&$('event-date-label').textContent==='考試日期'&&!form.elements.deadline.value,'考試欄位位置錯誤或殘留自動截止時間');
+     setType('task');assert(inMore('event-course-field')&&inBasic('event-date-field')&&inMore('event-deadline-field'),'待辦欄位位置錯誤');
+     setType('assignment');form.elements.title.value='截止同步作業';form.elements.deadline.value='2031-03-05T18:30';form.elements.deadline.dispatchEvent(new w.Event('input',{bubbles:true}));
+     assert(form.elements.date.value==='2031-03-05'&&!more.open,'截止時間未同步日期或誤展開');
+     form.requestSubmit();const saved=w.BlanktimePlanner.read().events.find(e=>e.title==='截止同步作業');
+     assert(!$('event-dialog').open&&saved?.date==='2031-03-05'&&saved.type==='assignment'&&new Date(saved.deadline).getHours()===18,'作業截止時間未成功儲存');
+     A.editEvent(saved);assert(!more.open&&inBasic('event-deadline-field'),'既有作業編輯時誤展開更多設定');$('event-dialog').close();
+     A.editEvent({...saved,id:'qa-slot',start:'10:00',end:'11:00'});assert(more.open,'作業帶入執行時段時未展開更多設定');$('event-dialog').close();}
     page('study');assert(!$('study-demo').querySelector('ul')&&$('study-demo').textContent.includes('尚未建立'),'仍有範例假章節');
     page('materials');assert($('learning-add').textContent==='＋ 加入教材'&&$('hub-add').textContent==='＋ 加入教材'&&!$('learning-new-course')&&$('learning-new-course-head'),'側欄按鈕失去用途或仍重複');
     const pkg=await(await fetch('../skills/blanktime-study-coach/examples/chalkboard-package.json')).json();
