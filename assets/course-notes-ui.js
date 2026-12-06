@@ -16,9 +16,18 @@
     hub.dataset.noteFocus=String(on);
     focusButton.setAttribute('aria-pressed',String(on));
     focusButton.textContent=on?'退出專注寫作':'⛶ 專注寫作';
+    syncNoteHeight();
   }
   function exitFocus(){if(hub.dataset.noteFocus==='true')setFocus(false);}
-  function setSurface(surface){layout.dataset.noteView=surface;}
+  function setSurface(surface){layout.dataset.noteView=surface;syncNoteHeight();}
+  // The editor grows with its text so the page, not an inner box, scrolls.
+  function syncNoteHeight(){
+    const minPx=Math.max(520,Math.round(innerHeight*.62));
+    if(!content.getClientRects().length){content.style.height='';return;}
+    content.style.height='auto';
+    content.style.height=Math.max(minPx,content.scrollHeight)+'px';
+  }
+  addEventListener('resize',syncNoteHeight);
   focusButton.onclick=()=>setFocus(hub.dataset.noteFocus!=='true');
   backButton.onclick=()=>{
     flush();exitFocus();setSurface('list');
@@ -77,6 +86,7 @@
     $('course-note-workspace').dataset.mode=visibleMode;
     $('course-note-tools').hidden=visibleMode==='preview';
     for(const b of $('course-note-modes').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.noteMode===visibleMode));
+    syncNoteHeight();
     if(visibleMode!=='edit')requestPreview();
   }
   for(const b of $('course-note-modes').querySelectorAll('button'))b.onclick=()=>setMode(b.dataset.noteMode);
@@ -132,7 +142,7 @@
     draft={...draft,...draftValues()};
     dirty=true;status.textContent='儲存中…';
     clearTimeout(saveTimer);saveTimer=setTimeout(flush,400);
-    requestPreview();
+    syncNoteHeight();requestPreview();
   }
   for(const input of [content,title,tags]){
     input.addEventListener('input',edited);
@@ -144,7 +154,7 @@
     $('course-note-delete').disabled=!draft||!selected;
     if(!draft){window.MathJax?.typesetClear?.([preview]);preview.replaceChildren();return;}
     title.value=draft.title;content.value=draft.content;tags.value=(draft.tags||[]).join(', ');
-    status.textContent=dirty?'保留未儲存草稿':'已自動儲存';requestPreview();
+    status.textContent=dirty?'保留未儲存草稿':'已自動儲存';syncNoteHeight();requestPreview();
   }
   function openNote(id){
     if(dirty&&!flush()){unsaved.set(draftKey(),draft);}

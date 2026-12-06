@@ -86,6 +86,13 @@
     assert(Math.abs(areaRect.width-previewRect.width)<2&&Math.abs(areaRect.height-previewRect.height)<2,'桌面編輯與預覽未等寬等高');
     assert(toolRect.bottom<=workspaceRect.top&&Math.abs(toolRect.width-workspaceRect.width)<2,'工具列未橫跨工作區上方');
     assert(workspaceRect.height>=360&&workspaceRect.bottom>=w.innerHeight-100,'筆記工作區未延伸至頁面底部');
+    assert([...$('course-note-modes').querySelectorAll('button')].map(b=>b.textContent).join('/')==='編輯/預覽/分欄','筆記模式按鈕順序不是 編輯／預覽／分欄');
+    for(const id of ['course-note-new','course-note-focus']){const r=$(id).getBoundingClientRect(),clip=$(id).closest('.hub-chapters-panel').getBoundingClientRect();assert(r.height>0&&r.top>=clip.top-1&&getComputedStyle($(id).closest('.hub-chapters-panel')).overflowY==='visible','頂部按鈕被內層捲軸裁切：'+id);}
+    {const area=$('course-note-content'),before=area.getBoundingClientRect().height;type('course-note-content',Array.from({length:30},(_,i)=>'第 '+(i+1)+' 行長文筆記內容，確認編輯框跟著內文自然長高。').join('\n\n'));
+     assert(area.scrollHeight<=area.clientHeight+2&&area.getBoundingClientRect().height>before,'長文後編輯框未自動長高或仍有內層捲軸');
+     assert(getComputedStyle($('course-note-preview')).overflowY==='visible','預覽區仍使用內層捲軸');
+     const list=hub.querySelector('.course-notes-list');assert(getComputedStyle(list).position==='sticky','桌面筆記清單未固定於畫面');
+     type('course-note-content','');}
     const sidebar=hub.querySelector('.learning-home-sidebar'),noteList=hub.querySelector('.course-notes-list');
     $('course-note-focus').click();
     assert(!shown(sidebar)&&!shown(noteList)&&workspace.getBoundingClientRect().width>workspaceRect.width,'專注寫作未全寬或左欄仍在');
