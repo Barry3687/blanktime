@@ -20,7 +20,7 @@ dialog{color:var(--ink);background:var(--surface);border:1px solid var(--line-st
 /* Learning takes the entire area below the shared workspace header. */
 .bt-learning-panel{margin:-24px -28px;}
 
-.bt-toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:50;max-width:min(560px,calc(100vw - 32px));padding:12px 18px;background:var(--surface-3);color:var(--ink);border:1px solid var(--line-strong);border-radius:12px;box-shadow:0 8px 30px #0003;pointer-events:none;}
+.bt-toast{position:fixed;right:20px;bottom:20px;left:auto;transform:none;z-index:50;max-width:min(420px,calc(100vw - 32px));overflow-wrap:anywhere;padding:12px 18px;background:var(--surface-3);color:var(--ink);border:1px solid var(--line-strong);border-radius:12px;box-shadow:0 8px 30px #0003;pointer-events:none;}
 #material-import-dialog,#material-course-dialog{width:min(760px,calc(100vw - 24px));}#material-import-dialog label{display:grid;gap:8px;margin:18px 0 8px;}#material-import-dialog textarea{width:100%;}#material-import-dialog details{margin:20px 0;padding:14px 0;border-top:1px solid var(--line);}#material-import-dialog p{line-height:1.6;}#material-course-body{display:grid;gap:16px;}#material-course-body h3,#material-course-body p{margin:0;}#material-course-body progress{width:100%;accent-color:var(--accent);}.material-chapter{padding:16px;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;display:grid;gap:8px;}.material-deadline{display:grid;gap:8px;}.material-warning{color:var(--warn-ink);overflow-wrap:anywhere;}
 @media(max-width:900px){.bt-learning-panel{margin:-20px -15px;}}
 
@@ -137,3 +137,37 @@ dialog{color:var(--ink);background:var(--surface);border:1px solid var(--line-st
 .schedule-import-preview-list{max-height:15rem;overflow:auto;overflow-wrap:anywhere;padding-inline-start:24px}
 #ics-import-dialog>label,#ics-import-preview{margin:16px 0}
 @media(max-width:560px){.schedule-import-fields{grid-template-columns:minmax(0,1fr)}.schedule-import-step{padding:12px}}
+
+.calendar-toolbar{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px 18px;margin-bottom:12px}
+.calendar-heading,#calendar-month{margin:0;white-space:nowrap}
+.calendar-actions-row{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+.calendar-tools{position:relative}
+#calendar-tools-menu{position:absolute;inset-inline-end:0;top:calc(100% + 7px);z-index:20;width:min(290px,calc(100vw - 32px));padding:10px;display:grid;gap:6px;border:1px solid var(--line-strong);border-radius:12px;background:var(--surface);box-shadow:0 8px 25px #0005}
+#calendar-tools-menu[hidden]{display:none}
+#calendar-tools-menu label{display:grid;gap:5px;padding:4px 2px}
+#calendar-tools-menu button{text-align:start}
+#calendar-tools-menu hr{width:100%;margin:3px 0;border:0;border-top:1px solid var(--line)}
+#event-form .planner-fields{align-items:start;grid-template-columns:repeat(2,minmax(0,1fr))}
+#event-form .planner-fields label{min-width:0;line-height:1.4}
+#event-form .planner-fields :is(input:not([type=range]),select){width:100%;min-width:0;height:44px;min-height:44px;box-sizing:border-box}
+#event-more-settings{margin:0 0 16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px}
+#event-more-settings summary{cursor:pointer;color:var(--accent);overflow-wrap:anywhere}
+#event-more-settings:not([open])>summary{margin:0}
+#chapter-review-copy-text{display:block;width:100%;max-width:100%;margin-top:8px}
+@media(max-width:560px){
+ #event-form .planner-fields{grid-template-columns:minmax(0,1fr)}
+ .calendar-toolbar{grid-template-columns:minmax(0,1fr);gap:6px}
+ .calendar-heading{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ .calendar-actions-row{position:relative;display:grid;grid-template-columns:minmax(0,.93fr) minmax(0,1.07fr);gap:6px}
+ .calendar-actions-row>.bt-views,.calendar-toolbar #calendar-main-actions{display:grid;grid-template-columns:auto minmax(0,1fr);min-width:0}
+ .calendar-toolbar #calendar-main-actions[hidden]{display:none}
+ .calendar-actions-row button{min-width:0;white-space:normal;line-height:1.2}
+ #calendar-tools-toggle{width:100%}
+ .calendar-tools{position:static}
+ #calendar-tools-menu{width:min(290px,100%)}
+ .calendar-toolbar :is(.planner-inline,.bt-views){gap:5px}
+ .calendar-toolbar button{font-size:.75rem;padding:6px;min-height:44px}
+ .calendar-toolbar [data-view=week]{max-inline-size:104px;white-space:normal;line-height:1.2}
+ .calendar-toolbar #calendar-tools-menu button{font-size:.875rem;padding:8px 10px}
+ #calendar-month{font-size:.95rem}
+}

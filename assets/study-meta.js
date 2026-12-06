@@ -13,7 +13,8 @@
     mistakes:r=>typeof r.active==='boolean'&&counter(r.wrongCount)&&counter(r.recoveryStreak),
     bookmarks:r=>typeof r.starred==='boolean',
     mock:r=>counter(r.correctCount)&&counter(r.wrongCount)&&counter(r.streak)&&[null,'correct','wrong'].includes(r.lastResult),
-    reviews:r=>counter(r.lastReviewedAt)&&counter(r.streak)&&Number.isInteger(r.intervalDays)&&r.intervalDays>=1&&r.intervalDays<=30,
+    reviews:r=>counter(r.lastReviewedAt)&&counter(r.streak)&&Number.isInteger(r.intervalDays)&&r.intervalDays>=1&&r.intervalDays<=60&&
+      (r.easeFactor===undefined||Number.isFinite(r.easeFactor)&&r.easeFactor>=1.3&&r.easeFactor<=3),
     notes:r=>typeof r.text==='string'&&r.text.length<=4000,
     folders:r=>typeof r.name==='string'&&r.name.trim().length>0&&r.name.trim().length<=40&&counter(r.order)&&r.order<=10000&&deleted(r),
     chapterFolders:r=>r.folderId===null||validId(r.folderId),

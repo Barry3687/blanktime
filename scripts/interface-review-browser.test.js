@@ -1,0 +1,109 @@
+(async()=>{
+  'use strict';
+  const result=document.getElementById('result'),frame=document.getElementById('app');
+  if(!['127.0.0.1','localhost'].includes(location.hostname)){result.textContent='只允許本機測試。';return;}
+  const wait=()=>new Promise(r=>setTimeout(r,30));
+  const assert=(v,m)=>{if(!v)throw Error(m);};
+  async function until(fn,message){for(let i=0;i<140;i++){if(fn())return;await wait();}throw Error(message);}
+  const w=frame.contentWindow;
+  await until(()=>frame.contentDocument.readyState==='complete'&&w.BlanktimePlanner,'主站尚未載入');
+  const d=w.document,$=id=>d.getElementById(id),A=w.BlanktimePlanner,D=w.BlanktimeData,U=w.BlanktimeLearningUI,S=w.BlanktimeStore,P=w.BlanktimePlannerCore;
+  const id='qa-interface-review',schedule='blanktime:planner:v1';
+  const keys=[schedule,'blanktime:library:v1','blanktime:active-course:v1','blanktime:view:v1','blanktime:study-meta:'+id,'blanktime:learning:progress:'+id+':last'];
+  const saved=keys.map(key=>[key,S.getItem(key)]),theme=d.documentElement.dataset.theme;
+  const page=name=>d.querySelector('[data-page="'+name+'"]').click(),tool=$('calendar-tools-toggle'),menu=$('calendar-tools-menu');
+  const openTools=()=>{if(menu.hidden)tool.click();};
+  const btn=(host,label)=>[...host.querySelectorAll('button')].find(b=>b.textContent===label);
+  let copied='',copyFails=false;
+  const originalClipboard=Object.getOwnPropertyDescriptor(w.navigator,'clipboard');
+  Object.defineProperty(w.navigator,'clipboard',{configurable:true,value:{writeText:async text=>{if(copyFails)throw Error('clipboard off');copied=text;}}});
+  const originalClick=w.HTMLAnchorElement.prototype.click,downloads=[];
+  try{
+    page('calendar');d.querySelector('[data-view=month]').click();
+    frame.style.width='390px';frame.style.height='760px';await wait();
+    assert(d.querySelector('.calendar-actions-row').getBoundingClientRect().height<=50,'手機月曆操作換成了第三列');
+    const month=$('month-grid').getBoundingClientRect();
+    assert(month.top>0&&month.top+42<w.innerHeight,'手機首屏看不到月曆格子');
+    assert(menu.hidden&&tool.getAttribute('aria-expanded')==='false','工具選單未預設收合');
+    openTools();let box=menu.getBoundingClientRect();
+    assert(!menu.hidden&&box.left>=0&&box.right<=w.innerWidth,'手機工具選單超出視窗');
+    $('calendar-ics-scope').value='important';$('calendar-ics-scope').dispatchEvent(new w.Event('change',{bubbles:true}));
+    assert(!menu.hidden,'更改匯出範圍關閉了選單');
+    $('calendar-month').click();assert(menu.hidden,'點外部未關閉');
+    openTools();tool.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+    assert(menu.hidden&&d.activeElement===tool,'Esc 未關閉或未還原焦點');
+    for(const [button,dialog] of [['new-course','course-dialog'],['planner-import','planner-import-dialog'],['calendar-ics-import','ics-import-dialog'],['calendar-settings-open','calendar-settings-dialog']]){
+      openTools();$(button).click();assert($(dialog).open&&menu.hidden,'工具未觸發 '+button);$(dialog).close();
+    }
+    w.HTMLAnchorElement.prototype.click=function(){downloads.push(this.download);};
+    for(const button of ['calendar-ics','calendar-todos']){openTools();$(button).click();assert(menu.hidden,'下載未關閉選單');}
+    w.HTMLAnchorElement.prototype.click=originalClick;
+    assert(downloads.length===2&&downloads.every(name=>name.endsWith('.ics')),'匯出控制未觸發下載');
+    openTools();d.querySelector('[data-view=week]').click();
+    assert($('month-controls').hidden&&$('calendar-main-actions').hidden&&menu.hidden&&!d.querySelector('[data-calendar=week]').hidden,'週檢視工具列失效');
+    d.querySelector('[data-view=month]').click();
+    const form=$('event-form'),more=$('event-more-settings');
+    $('new-event').click();assert(!more.open,'新增事項預設展開更多');
+    const courseField=$('event-course-field');
+    assert(more.contains(courseField),'一般待辦的課程欄仍外露');
+    for(const category of ['exam','assignment','report','task']){
+      form.elements.type.value=category;form.elements.type.dispatchEvent(new w.Event('change',{bubbles:true}));
+      assert((category==='task'?more:$('event-basic-fields')).contains(courseField),'類別切換未更新課程欄 '+category);
+    }
+    const heights=['start','end'].map(key=>form.elements[key].getBoundingClientRect().height);
+    assert(heights[0]>=44&&Math.abs(heights[0]-heights[1])<2,'起訖時間欄位高度不一致');
+    form.elements.title.value='進階欄位驗收';
+    form.elements.estimate.value='9999';form.requestSubmit();
+    assert(more.open,'進階欄位無效時未自動展開');
+    $('event-dialog').close();
+    A.editEvent({id:'qa-advanced',title:'已有備註',type:'task',date:P.dateKey(new Date()),note:'需核對範圍'});
+    assert(more.open,'有備註的事項沒有自動展開');
+    $('event-dialog').close();
+    A.editEvent({id:'qa-default',title:'預設期限',type:'exam',date:'2026-12-10',start:'09:05',deadline:new Date('2026-12-10T09:05').toISOString()});
+    assert(!more.open,'預設截止時間誤判為自訂');
+    $('event-dialog').close();
+    page('study');assert(!$('study-demo').querySelector('ul')&&$('study-demo').textContent.includes('尚未建立'),'仍有範例假章節');
+    page('materials');assert($('learning-add').textContent==='＋ 加入教材'&&$('hub-add').textContent==='＋ 加入教材'&&!$('learning-new-course')&&$('learning-new-course-head'),'側欄按鈕失去用途或仍重複');
+    const pkg=await(await fetch('../skills/blanktime-study-coach/examples/chalkboard-package.json')).json();
+    pkg.courseId=id;pkg.title='複習測試課程';
+    D.importPackage(pkg);
+    const chapter=pkg.lessons[0],concept=chapter.concepts[0];
+    D.updateStudyMeta(id,meta=>({...meta,folders:{exam:{name:'期中資料夾',order:0,updatedAt:1}},chapterFolders:{[chapter.id]:{folderId:'exam',updatedAt:1}}}));
+    U.openHub(id);
+    btn($('hub-chapters'),'🎯 整章題目複習').click();
+    await until(()=>copied.includes('複習測試課程'),'沒有複製整章複習指令');
+    assert(copied.includes(chapter.title)&&copied.includes(concept.title)&&copied.includes('先不要公布答案')&&!copied.includes('<svg'),'整章複習指令缺少資料或包含 SVG');
+    await until(()=>!$('library-status').hidden,'未顯示複製提示');
+    const toast=$('library-status').getBoundingClientRect(),style=w.getComputedStyle($('library-status'));
+    assert(Math.abs(d.documentElement.clientWidth-toast.right-20)<1&&style.transform==='none'&&style.bottom==='20px','Toast 未貼齊右下角');
+    btn($('hub-chapters'),'🎯 整資料夾題目複習').click();
+    await until(()=>copied.includes('期中資料夾'),'沒有複製資料夾複習指令');
+    copyFails=true;btn($('hub-chapters'),'🎯 整章題目複習').click();
+    await until(()=>$('chapter-review-copy-dialog').open,'剪貼簿受限時未開啟手動複製');
+    assert($('chapter-review-copy-text').value.includes(concept.title),'手動複製框無內容');
+    $('chapter-review-copy-dialog').close();copyFails=false;
+    U.openConcept(id,concept.id);
+    const lesson=$('lesson-content'),actions=lesson.querySelector('.quiz-copy-actions'),mode=actions.querySelector('select');
+    assert(actions.querySelectorAll('button').length===1&&mode.options.length===3&&!actions.textContent.includes('考前精簡複習'),'逐課求助仍重複');
+    mode.value='help';actions.querySelector('button').click();
+    await until(()=>copied.includes('中間觀念'),'下拉選單未套用求助模式');
+    const filter=$('concept-filter');
+    assert(!filter.classList.contains('action-button')&&w.getComputedStyle(filter).borderTopLeftRadius==='999px','未使用輕量開關樣式');
+    filter.click();assert(filter.getAttribute('aria-pressed')==='true','開關狀態未更新');
+    for(const width of [1200,390]){
+      frame.style.width=width+'px';await wait();
+      for(const {id:palette} of w.BlanktimeThemes.themes){
+        w.BlanktimeThemes.apply(d,palette);assert(d.documentElement.scrollWidth<=w.innerWidth,'閱讀頁溢出 '+palette+' '+width);
+        page('calendar');openTools();
+        box=menu.getBoundingClientRect();
+        assert(box.left>=0&&box.right<=w.innerWidth&&d.documentElement.scrollWidth<=w.innerWidth,'行事曆溢出 '+palette+' '+width);
+        page('materials');
+      }
+    }
+    result.textContent='PASS：手機首屏月曆、選單關閉與各項操作、進階事項展開與欄高、右下提示、真實空狀態、問 AI 與整章／資料夾複習、剪貼簿備援、七套佈景桌面與 390px。';
+  }finally{
+    w.HTMLAnchorElement.prototype.click=originalClick;
+    if(originalClipboard)Object.defineProperty(w.navigator,'clipboard',originalClipboard);else delete w.navigator.clipboard;
+    U.home();S.batch(saved);w.BlanktimeThemes.apply(d,theme);
+  }
+})().catch(error=>{document.getElementById('result').textContent='FAIL：'+error.message;console.error(error);});

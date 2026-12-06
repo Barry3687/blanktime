@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),C=require('../assets/learning-core.js');
 const source=fs.readFileSync('assets/learning-ui.js','utf8'),lesson=fs.readFileSync('modules/learning/assets/js/lesson.js','utf8');
 const historyKey='blanktime:recent-courses:v1',values=new Map([[historyKey,'["course-a","course-b"]']]),nodes=new Map();
-class El{constructor(){this.children=[];this.dataset={};this.attrs={};this.classList={remove(){}};}append(...xs){this.children.push(...xs);}replaceChildren(...xs){this.children=xs;}setAttribute(k,v){this.attrs[k]=v;}querySelector(){return this;}}
+class El{constructor(){this.children=[];this.dataset={};this.attrs={};this.classList={remove(){}};}addEventListener(){}append(...xs){this.children.push(...xs);}replaceChildren(...xs){this.children=xs;}setAttribute(k,v){this.attrs[k]=v;}querySelector(){return this;}}
 const $=id=>{if(!nodes.has(id))nodes.set(id,new El());return nodes.get(id);};
 const packages=Object.fromEntries(['course-a','course-b'].map(id=>[id,{courseId:id,title:id,lessons:[{title:'第一章',concepts:[{id:'ch01-c01'}]}]}]));
 const context={$,S:{getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,v)},D:{library:()=>({courses:packages}),select(){},progress:()=>[]},C,node:()=>new El(),button:(text,onclick)=>{const b=new El();b.textContent=text;b.onclick=onclick;return b;},catalog:()=>Object.values(packages).map(p=>({...p,material:p})),catalogMap:()=>packages,toast(){},renderOverview(){context.renderRecent();context.overviewUpdates++;},renderHub(){},overviewUpdates:0,view:'overview',hubId:null,hubPreview:null,hubSignature:null,lastPackage:null,reader:{open(){},invalidate(){},courseId:'course-b'},window:{scrollTo(){}},document:{querySelectorAll:()=>[]},JSON};

@@ -113,8 +113,8 @@
           }
           if(embed){host.append(create('span',value,'md-literal'));continue;}
           const resolved=options.resolveWiki?.(target);
-          const el=button(label,()=>options.onWiki?.(target,resolved),'md-wiki'+(resolved?'':' is-missing'));
-          if(!resolved)el.title='建立筆記：'+target;
+          const el=button(resolved?label:'＋ '+label,()=>options.onWiki?.(target,resolved),'md-wiki md-wikilink'+(resolved?'':' is-missing'));
+          if(!resolved)el.title='點擊新建筆記：'+target;
           host.append(el);continue;
         }
         if(kind==='link'){
@@ -174,6 +174,7 @@
           function add(match,line){
             const li=create('li'),task=!ordered&&/^\[([ xX])\]\s*(.*)$/.exec(match[2]);
             if(task){
+              li.className='md-task-item';
               const label=create('label'),check=create('input');check.type='checkbox';check.checked=task[1]!==' ';check.disabled=!options.onTodo;
               check.onchange=()=>options.onTodo?.(line,check.checked);label.append(check,inline(create('span'),task[2]));li.append(label);
             }else inline(li,match[2]);

@@ -9,7 +9,27 @@
   const normalized=text=>String(text||'').trim().toLocaleLowerCase();
   const active=meta=>Object.entries(meta.courseNotes||{}).filter(([,note])=>!note.deleted).sort((a,b)=>b[1].updatedAt-a[1].updatedAt||a[0].localeCompare(b[0]));
   const noteId=()=>crypto.randomUUID();
-  const mobile=matchMedia('(max-width: 680px)');
+  const mobile=matchMedia('(max-width: 760px)'),hub=$('learning-course-hub');
+  const layout=$('hub-note-panel').querySelector('.course-notes-layout');
+  const focusButton=$('course-note-focus'),backButton=$('course-note-back');
+  function setFocus(on){
+    hub.dataset.noteFocus=String(on);
+    focusButton.setAttribute('aria-pressed',String(on));
+    focusButton.textContent=on?'退出專注寫作':'⛶ 專注寫作';
+  }
+  function exitFocus(){if(hub.dataset.noteFocus==='true')setFocus(false);}
+  function setSurface(surface){layout.dataset.noteView=surface;}
+  focusButton.onclick=()=>setFocus(hub.dataset.noteFocus!=='true');
+  backButton.onclick=()=>{
+    flush();exitFocus();setSurface('list');
+    const activeNote=$('course-note-list').querySelector('[aria-current=true]');
+    (activeNote||$('course-note-new')).focus();
+  };
+  document.addEventListener('keydown',event=>{
+    if(event.key==='Escape'&&!hub.hidden&&hub.dataset.hubTab==='notes'&&hub.dataset.noteFocus==='true'&&!document.querySelector('dialog[open]')){
+      event.preventDefault();exitFocus();focusButton.focus();
+    }
+  });
   let context=null,selected=null,draft=null,dirty=false,saveTimer,activeTag='',listSignature='',previewToken=0,previewTimer,mathQueue=Promise.resolve(),mode='split';
   let importToken=0,imported=[],importOwner=null,sourceRef=null;
   const previous=new Map(),unsaved=new Map();
@@ -43,6 +63,7 @@
     }catch(error){dirty=true;status.textContent=error.message;return false;}
   }
   function leave(){
+    exitFocus();setSurface('list');
     if(dirty&&!flush()&&current())unsaved.set(draftKey(),draft);
     clearTimeout(saveTimer);clearTimeout(previewTimer);previewToken++;dirty=false;
     if(context&&selected)previous.set(context.id,selected);
@@ -54,11 +75,12 @@
     mode=next;
     const visibleMode=mobile.matches&&mode==='split'?'edit':mode;
     $('course-note-workspace').dataset.mode=visibleMode;
+    $('course-note-tools').hidden=visibleMode==='preview';
     for(const b of $('course-note-modes').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.noteMode===visibleMode));
     if(visibleMode!=='edit')requestPreview();
   }
   for(const b of $('course-note-modes').querySelectorAll('button'))b.onclick=()=>setMode(b.dataset.noteMode);
-  mobile.addEventListener('change',()=>setMode(mode));
+  mobile.addEventListener('change',()=>{setMode(mode);if(mobile.matches&&!draft)setSurface('list');});
   function resolveWiki(target){
     const key=normalized(target);
     const note=active(D.studyMeta(context.id)).find(([,row])=>normalized(row.title)===key);
@@ -91,7 +113,7 @@
             else if(resolved?.kind==='concept'){
               if(dirty&&!flush())return;
               D.openConcept(course,resolved.id,{exact:true});
-            }else addNote(target);
+            }else addNote(target,{fromLink:true});
           },
           onTodo(line,checked){
             if(context?.id!==course||selected!==id||draft.content!==text){requestPreview();return;}
@@ -119,6 +141,7 @@
   function paintEditor(){
     editor.hidden=!draft;$('course-note-empty').hidden=!!draft;
     $('course-note-source').disabled=!context?.pkg;
+    $('course-note-delete').disabled=!draft||!selected;
     if(!draft){window.MathJax?.typesetClear?.([preview]);preview.replaceChildren();return;}
     title.value=draft.title;content.value=draft.content;tags.value=(draft.tags||[]).join(', ');
     status.textContent=dirty?'保留未儲存草稿':'已自動儲存';requestPreview();
@@ -129,7 +152,7 @@
     selected=id;previous.set(context.id,id);
     const row=D.studyMeta(context.id).courseNotes?.[id],local=unsaved.get(draftKey());
     draft=local||row||null;dirty=!!local;
-    paintEditor();paintList();
+    setSurface('editor');paintEditor();paintList();
   }
   function noteTags(row){return window.BlanktimeStudyMeta.normalizeTags([...(row.tags||[]),...M.extractTags(row.content)]);}
   function filterTag(tag){
@@ -158,23 +181,33 @@
       const time=node('time',new Date(row.updatedAt).toLocaleString('zh-TW',{dateStyle:'short',timeStyle:'short'}));
       const actions=node('div',undefined,'course-note-tags');
       for(const tag of values)actions.append(button('#'+tag,()=>filterTag(tag)));
-      const del=button('刪除',()=>remove(id,row));del.setAttribute('aria-label','刪除筆記：'+row.title);
-      card.append(open,time,actions,del);host.append(card);
+      card.append(open,time,actions);host.append(card);
     }
     if(!host.children.length)host.append(node('p',rows.length?'沒有符合條件的筆記。':'尚無筆記。','bt-muted'));
   }
   search.oninput=paintList;
+  $('course-note-delete').onclick=()=>{
+    if(!current()||!selected)return;
+    const record=D.studyMeta(context.id).courseNotes?.[selected];
+    if(record&&!record.deleted)void remove(selected,record);
+  };
   async function remove(id,row){
     const course=context.id,owner=S.owner;
     if(!await BlanktimeDialogs.ask('刪除「'+row.title+'」筆記？',{accept:'刪除筆記',danger:true}))return;
     if(context?.id!==course||owner!==S.owner)return;
-    if(selected===id){clearTimeout(saveTimer);dirty=false;unsaved.delete(draftKey());selected=null;draft=null;}
     try{
-      D.updateStudyMeta(course,meta=>{
+      const result=D.updateStudyMeta(course,meta=>{
         const note=meta.courseNotes?.[id];if(!note||note.deleted)return meta;
         return {...meta,courseNotes:{...meta.courseNotes,[id]:{...note,content:'',tags:[],deleted:true,updatedAt:Math.max(Date.now(),note.updatedAt+1)}}};
       });
-      refresh(course,context.pkg,D.studyMeta(course));window.BlanktimeLearningUI.toast('已刪除筆記。');
+      if(!result?.courseNotes?.[id]?.deleted)throw Error('目前無法刪除這篇筆記。');
+      unsaved.delete(course+'#'+id);
+      if(selected===id){
+        clearTimeout(saveTimer);dirty=false;
+        const next=active(result)[0];selected=next?.[0]||null;draft=next?.[1]||null;paintEditor();
+      }
+      if(mobile.matches){exitFocus();setSurface('list');$('course-note-new').focus();}
+      refresh(course,context.pkg,result);window.BlanktimeLearningUI.toast('已刪除筆記。');
     }catch(error){window.BlanktimeLearningUI.toast(error.message);}
   }
   function writeImports(rows,mode='new'){
@@ -188,9 +221,12 @@
     if(!ids.length)throw Error('沒有可寫入的筆記。');
     activeTag='';search.value='';openNote(ids[0]);
   }
-  function addNote(name='未命名筆記',body=''){
-    try{writeImports([{title:name.trim().slice(0,120)||'未命名筆記',content:body,tags:[]}]);title.focus();title.select();}
-    catch(error){window.BlanktimeLearningUI.toast(error.message);}
+  function addNote(name='未命名筆記',{fromLink=false}={}){
+    try{
+      writeImports([{title:name.trim().slice(0,120)||'未命名筆記',content:'',tags:[]}]);
+      setMode(mobile.matches||mode==='edit'?'edit':'split');
+      if(fromLink)content.focus();else{title.focus();title.select();}
+    }catch(error){window.BlanktimeLearningUI.toast(error.message);}
   }
   $('course-note-new').onclick=()=>addNote();
   $('course-note-export').onclick=()=>{
@@ -248,7 +284,7 @@
   drop.ondrop=e=>{e.preventDefault();drop.classList.remove('is-dragging');void loadMarkdown(e.dataTransfer?.files||[]);};
   $('md-import-confirm').onclick=()=>{
     if(!canImport()||!imported.length)return;
-    try{writeImports(imported,$('md-import-mode').value);importDialog.close();}
+    try{writeImports(imported,$('md-import-mode').value);importDialog.close();if(mobile.matches){setMode('edit');content.focus();}}
     catch(error){$('md-import-preview').append(node('p',error.message));}
   };
 
@@ -326,5 +362,8 @@
   }
   window.addEventListener('pagehide',flush);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)flush();});
-  window.BlanktimeCourseNotes={refresh,leave,show(){setMode(mode);},flush};
+  window.BlanktimeCourseNotes={refresh,leave,exitFocus,show(entering){
+    if(entering&&mobile.matches)setSurface('list');
+    setMode(mode);
+  },flush};
 })();
