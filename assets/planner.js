@@ -351,12 +351,40 @@
     if(!rows.length)host.append(el('p','尚未放入教材；放入後可在這裡勾選要排入的章節。','bt-muted'));
     $('plan-scope-summary').textContent='選擇要排入的課程與章節（已選 '+picked+' 章）';
   }
+  // AI 排程與行程匯入匯出：same menu behaviour as the calendar tools menu.
+  const aiToggle=$('plan-ai-tools-toggle'),aiMenu=$('plan-ai-tools-menu');
+  function showAiTools(open,restore=false){aiMenu.hidden=!open;aiToggle.setAttribute('aria-expanded',String(open));if(restore)aiToggle.focus();}
+  aiToggle.onclick=()=>showAiTools(aiMenu.hidden);
+  aiMenu.addEventListener('click',event=>{if(event.target.closest('button'))showAiTools(false,!document.querySelector('dialog[open]'));});
+  document.addEventListener('click',event=>{if(!aiMenu.hidden&&!aiMenu.contains(event.target)&&!aiToggle.contains(event.target))showAiTools(false);});
+  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!aiMenu.hidden&&!document.querySelector('dialog[open]')){event.preventDefault();showAiTools(false,true);}});
+  window.addEventListener('blanktime:page',()=>showAiTools(false));
+  function aiPayload(from=$('plan-from').value||core.dateKey(new Date())){
+    const lib=window.BlanktimeData.library().courses;
+    return window.BlanktimeLearningCore.buildAiSchedulePayload({schedule:state,packages:lib,progress:id=>window.BlanktimeData.progress(id),mastery:id=>JSON.parse(store.getItem('blanktime:mastery:'+id)||'{}'),from,order:$('plan-order').value});
+  }
+  const weeklySkillUrl=()=>new URL('skills/blanktime-weekly-planner/SKILL.md',location.href).href;
+  $('plan-ai-copy').onclick=async()=>{
+    const status=$('plan-ai-status');let text;
+    try{text=window.BlanktimeLearningCore.buildAiSchedulePrompt(aiPayload(),weeklySkillUrl());}catch(error){status.textContent='無法產生指令：'+error.message;return;}
+    $('plan-ai-copy-text').value=text;
+    try{await navigator.clipboard.writeText(text);$('plan-ai-copy-area').hidden=true;status.textContent='已複製 AI 考前排程指令，貼到 ChatGPT／Gemini／Claude 即可先評估能否在考前完成。';}
+    catch{$('plan-ai-copy-area').hidden=false;status.textContent='剪貼簿受限，請從下方文字區手動複製。';$('plan-ai-copy-text').select();}
+  };
+  $('plan-ai-export').onclick=()=>{
+    const status=$('plan-ai-status');
+    try{const payload=aiPayload(),date=core.dateKey(new Date()),body={_usage:'把這份檔案上傳給 ChatGPT／Gemini／Claude，請它依 blanktime-weekly-planner Skill 評估目前進度能否在考試前完成，再排出本週整數小時讀書行程並輸出 blanktime.schedule/v1 JSON。Skill：'+weeklySkillUrl(),...payload};
+      const url=URL.createObjectURL(new Blob([JSON.stringify(body,null,2)],{type:'application/json;charset=utf-8'})),link=document.createElement('a');link.href=url;link.download='blanktime-schedule-progress-'+date+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+      status.textContent='已匯出 '+link.download+'，可直接上傳給 AI 評估進度。';}
+    catch(error){status.textContent='無法匯出：'+error.message;}
+  };
+  $('plan-ai-import').onclick=()=>$('planner-import').click();
   $('plan-scope-all').onclick=()=>{planExcluded.clear();clearPreview();renderPlanScope();};
   $('plan-scope-weak').onclick=()=>{planExcluded.clear();for(const row of planChapters())for(const c of row.chapters)if(!['F','C',''].includes(c.grade))planExcluded.add(planKey(row.pkg.courseId,c.id));clearPreview();renderPlanScope();};
   $('plan-order').onchange=()=>clearPreview();
   window.addEventListener('blanktime:store-change',e=>{if(/^blanktime:(mastery:|learning:progress:|library:)/.test(e.detail?.key||'')){clearPreview();renderPlanScope();}});
   function paintPlanPreview(host,plan,taskCount){
-    host.replaceChildren(el('p',`預覽 ${plan.from} 至 ${plan.to}。每次讀書以整數小時規劃（可連讀 2 小時），每段連讀後休息至少 30 分鐘，每日另留至少 30 分鐘彈性時間。確認後會更新範圍內尚未開始的排程；已過時段與完成紀錄保留。`));
+    host.replaceChildren(el('p',`預覽 ${plan.from} 至 ${plan.to}。每次讀書為整數小時，同科每次最多連續 2 小時、每日最多 3 小時，全天依個人讀書上限安排；每段連讀後休息至少 30 分鐘，每日另留至少 30 分鐘彈性時間。確認後會更新範圍內尚未開始的排程；已過時段與完成紀錄保留。`));
     if(!taskCount)host.append(el('p','目前沒有未完成的讀書／待辦任務，預覽只包含休息與彈性時間。'));
     for(const date of [...new Set(plan.events.map(e=>e.date))]){
       const day=el('section',undefined,'plan-day');day.append(el('h4',date));

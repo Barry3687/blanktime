@@ -165,6 +165,43 @@
     }
     return tasks;
   }
+  // Everything an outside AI needs to judge "can I finish before the exam" and plan the week. No names, IDs of people or credentials.
+  const AI_RULES={studyUnitMinutes:60,maxSameCourseRunMinutes:120,maxSameCourseDailyMinutes:180,minRestMinutes:30,minFlexMinutes:30};
+  function buildAiSchedulePayload({schedule,packages={},progress=()=>[],mastery=()=>({}),from,order='chapter',now=Date.now()}={}){
+    const today=P.dateKey(new Date(now)),start=from||today,to=P.addDays(start,6),future=e=>Date.parse(P.eventDeadline(e))>now;
+    const open=(schedule.events||[]).filter(e=>!e.completed&&['exam','assignment','report'].includes(e.type)&&future(e));
+    const examsAndDeadlines=[...open.map(e=>({courseId:e.courseId||null,title:e.title,type:e.type,date:e.date,start:e.start||null,end:e.end||null,deadline:P.eventDeadline(e),note:e.note||''})),
+      ...Object.entries(schedule.deadlines||{}).filter(([,d])=>d?.at&&Date.parse(d.at)>now).map(([courseId,d])=>({courseId,title:'各科期限',type:'courseDeadline',date:P.dateKey(new Date(d.at)),start:null,end:null,deadline:d.at,note:''}))].sort((x,y)=>Date.parse(x.deadline)-Date.parse(y.deadline));
+    const exams=examsAndDeadlines.filter(e=>e.type==='exam'||e.type==='courseDeadline'),latest=exams.length?exams.at(-1):null,latestDate=latest?P.dateKey(new Date(latest.deadline)):null;
+    const freeSlots=P.weeklyFreeSlots(schedule,start),laterWeeks=[];
+    if(latestDate&&latestDate>to)for(let week=P.addDays(start,7),n=0;week<=latestDate&&n<12;week=P.addDays(week,7),n++){
+      const minutes=P.weeklyFreeSlots(schedule,week).flatMap(d=>d.slots).filter(slot=>slot.date<=latestDate).reduce((sum,slot)=>sum+slot.minutes,0);
+      laterWeeks.push({from:week,to:P.addDays(week,6),freeMinutes:minutes});
+    }
+    const existingSchedule=[];for(let i=0;i<7;i++){const date=P.addDays(start,i);for(const e of P.forDay(schedule,date)){if(!e.start&&e.type!=='holiday')continue;existingSchedule.push({date,title:e.title,type:e.type,start:e.start||null,end:e.end||null,courseId:e.courseId||e.linkedCourseId||null,code:P.normalizeCourseCode(e.code||'')||undefined,completed:!!e.completed});}}
+    const courses=Object.values(packages).map(pkg=>{
+      const done=new Set(progress(pkg.courseId)),grades=mastery(pkg.courseId),total=pkg.lessons.reduce((n,l)=>n+l.concepts.length,0);
+      const chapters=pkg.lessons.map((lesson,chapterIndex)=>{const plan=(pkg.study||[]).find(s=>s.chapterId===lesson.id),grade=grades[lesson.id]||plan?.mastery||'';
+        const remaining=lesson.concepts.map((c,lessonIndex)=>({c,lessonIndex})).filter(x=>!done.has(x.c.id)).map(({c,lessonIndex})=>{const task=plan?.tasks?.find(t=>t.conceptId===c.id);return {conceptId:c.id,lessonIndex,title:c.title,minutes:Math.max(60,Math.ceil((task?.minutes||60)/60)*60),prerequisiteIds:(task?.prerequisiteIds||[]).filter(id=>!done.has(id))};});
+        return {chapterId:lesson.id,chapterIndex,title:lesson.title,mastery:grade||'未評估',totalConcepts:lesson.concepts.length,completedConcepts:lesson.concepts.length-remaining.length,remainingConcepts:remaining.length,remainingConceptList:remaining};});
+      const remainingMinutes=chapters.flatMap(c=>c.remainingConceptList).reduce((n,c)=>n+c.minutes,0),exam=examsAndDeadlines.find(e=>e.courseId===pkg.courseId&&(e.type==='exam'||e.type==='courseDeadline'));
+      return {courseId:pkg.courseId,title:formalTitle(pkg,schedule),totalChapters:pkg.lessons.length,totalConcepts:total,completedConcepts:total-chapters.reduce((n,c)=>n+c.remainingConcepts,0),remainingConcepts:chapters.reduce((n,c)=>n+c.remainingConcepts,0),estimatedRemainingHours:remainingMinutes/60,nearestExam:exam?{title:exam.title,date:exam.date,start:exam.start,deadline:exam.deadline,daysLeft:Math.max(0,Math.ceil((Date.parse(exam.deadline)-now)/DAY))}:null,chapters};
+    });
+    const thisWeek=freeSlots.flatMap(d=>d.slots).reduce((n,s)=>n+s.minutes,0);
+    return {format:'blanktime.ai-schedule-input/v1',generatedAt:new Date(now).toLocaleString('sv-SE',{timeZone:'Asia/Taipei'})+' (Asia/Taipei)',
+      planWindow:{from:start,to,today,latestExamDate:latestDate,daysUntilLatestExam:latest?Math.max(0,Math.ceil((Date.parse(latest.deadline)-now)/DAY)):null,freeMinutesThisWeek:thisWeek,freeMinutesBeforeLatestExam:thisWeek+laterWeeks.reduce((n,w)=>n+w.freeMinutes,0)},
+      rules:{prefs:{dayStart:schedule.prefs.dayStart,dayEnd:schedule.prefs.dayEnd,maxStudyMinutes:schedule.prefs.maxStudyMinutes},...AI_RULES,order:order==='weak'?'weak':'chapter'},
+      freeSlots,laterWeeks,existingSchedule,examsAndDeadlines,courses};
+  }
+  function buildAiSchedulePrompt(payload,skillUrl){
+    const r=payload.rules;
+    return ['請使用留白日程每週排程 Skill：'+skillUrl,
+      '以繁體中文規劃 '+payload.planWindow.from+' 至 '+payload.planWindow.to+'，目前台北時間為 '+payload.generatedAt+'。過去時段不可安排。',
+      '第一步：先做「考前完成可行性評估」。逐科核對總課數、剩餘課數（每課以整數小時計）、考試時間與考前可用空檔（freeSlots、laterWeeks），明確回答：考試前能不能把全部章節完成？共需幾小時、考前可用幾小時？若來不及，具體建議如何調整每日讀書上限或取捨（例如先聚焦弱章），不可壓縮休息或默默漏排。',
+      '第二步：依下列規則排出本週時間表：讀書一律整數小時（'+r.studyUnitMinutes+' 分鐘的倍數，不排 30 分鐘或 1.5 小時），優先從整點開始；同一科每次連續最多 '+r.maxSameCourseRunMinutes/60+' 小時、每日最多 '+r.maxSameCourseDailyMinutes/60+' 小時；全天讀書不超過使用者上限 '+r.prefs.maxStudyMinutes+' 分鐘；同科'+(r.order==='weak'?'弱章（F／C）優先，但同章內照課次推進':'照章節與課次順序推進，前章未排完不得先排後章')+'；每段連讀結束後至少休息 '+r.minRestMinutes+' 分鐘（可銜接午餐或晚餐），每日另留至少一段獨立連續 '+r.minFlexMinutes+' 分鐘彈性時間；只用 freeSlots 的空檔，不覆蓋 existingSchedule，跨凌晨依實際日期分開存並避開 23:55–00:00。',
+      '第三步：輸出可貼回「匯入 AI 排好的行程表」逐筆預覽的 events-only JSON：{"format":"blanktime.schedule/v1","courses":[],"events":[{"id":"本次唯一新ID","title":"課名・觀念","type":"study","date":"YYYY-MM-DD","start":"HH:MM","end":"HH:MM","courseId":"沿用提供的ID","conceptId":"沿用提供的ID","note":"安排理由","includeCalendar":false,"includeMatrix":false}]}。休息 type=rest、彈性 type=flex。沿用提供的 courseId／conceptId，不得偽造；不要輸出既有行程。',
+      '以下是排程資料包（JSON）：',JSON.stringify(payload,null,2)].join('\n');
+  }
   function catalog(schedule={},packages={}){
     const groups=new Map(),hash=value=>{let n=14695981039346656037n;for(const ch of value)n=BigInt.asUintN(64,(n^BigInt(ch.codePointAt(0)))*1099511628211n);return n.toString(16);};
     const key=c=>c.linkedCourseId?'linked:'+c.linkedCourseId:P.normalizeCourseCode(c.code||'')?'code:'+P.normalizeCourseCode(c.code):'title:'+c.title.trim();
@@ -455,5 +492,5 @@
       return [{chapterId,chapterTitle,conceptId,title:concept.title,mastery:grade,mistake,starred,takeaway:concept.takeaway||'',formulas:[...new Set(blocks.filter(b=>['formula','box'].includes(b.type)).map(b=>b.formula||(b.type==='formula'?b.text:'')).filter(Boolean))],keys:boxes('key'),shortcuts,alerts:boxes('note'),diagrams:includeDiagrams?copy('diagram'):[],tables:includeTables?copy('table'):[],personalNote}];
     });
   }
-  const api={activeFolders,chapterFolderId,folderChapterIds,groupChaptersByFolder,chapterFilename,useChapterFilename,conceptDiagrams,noteFromConcepts,formalTitle,sm2Review,examDaysRemaining,reviewIntervalDays,recordLessonQuiz,recordConceptUnderstood,applyMockExamResults,computeChapterMastery,buildMockExam,dueReviews,reviewReason,buildDailyStudyGuide,buildCheatSheet,nextChapterPrefix,buildStudyPrompt,extractPackageJson,buildFixPrompt,searchCourseConcepts,searchCourseWorkspace,normalizePackage,sameContent,automaticRevision,mergeChapters,removeConceptPlans,nextAvailableCourseId,prepareMaterialImport,removeChapter,catalog,catalogSummary,bindMaterial,summary,next,position,moved,recent,courseTasks};if(typeof module!=='undefined')module.exports=api;else scope.BlanktimeLearningCore=api;
+  const api={buildAiSchedulePayload,buildAiSchedulePrompt,activeFolders,chapterFolderId,folderChapterIds,groupChaptersByFolder,chapterFilename,useChapterFilename,conceptDiagrams,noteFromConcepts,formalTitle,sm2Review,examDaysRemaining,reviewIntervalDays,recordLessonQuiz,recordConceptUnderstood,applyMockExamResults,computeChapterMastery,buildMockExam,dueReviews,reviewReason,buildDailyStudyGuide,buildCheatSheet,nextChapterPrefix,buildStudyPrompt,extractPackageJson,buildFixPrompt,searchCourseConcepts,searchCourseWorkspace,normalizePackage,sameContent,automaticRevision,mergeChapters,removeConceptPlans,nextAvailableCourseId,prepareMaterialImport,removeChapter,catalog,catalogSummary,bindMaterial,summary,next,position,moved,recent,courseTasks};if(typeof module!=='undefined')module.exports=api;else scope.BlanktimeLearningCore=api;
 })(typeof window==='undefined'?globalThis:window);

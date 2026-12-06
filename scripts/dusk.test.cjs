@@ -13,7 +13,7 @@ const state=P.blank();state.deadlines={'course-a':{at:'2026-11-27T10:00:00+08:00
 state.events=[{id:'done',title:'done',date:'2026-11-25',start:'09:00',end:'10:00',type:'study',source:'plan',importance:0,completed:true,taskId:'work'}];
 assert.equal(P.remainingMinutes(state,'work',90),30);
 const plan=P.createPlan(state,[{id:'work',title:'剩餘工作',minutes:90,prerequisites:[]},{id:'soon',title:'先到期',minutes:30,deadline:state.deadlines['course-a'].at,prerequisites:[]}],'2026-11-26',7,now);
-assert.equal(plan.events.filter(e=>e.taskId==='work').reduce((n,e)=>n+P.minutes(e.end)-P.minutes(e.start),0),30);assert.equal(plan.events.find(e=>e.type==='study').taskId,'soon');
+assert.equal(plan.events.filter(e=>e.taskId==='work').reduce((n,e)=>n+P.minutes(e.end)-P.minutes(e.start),0),60,'remaining 30 minutes rounds up to one whole hour');assert.equal(plan.events.find(e=>e.type==='study').taskId,'soon');
 state.courses=[{id:'fixed',title:'課程',weekday:4,start:'09:00',end:'12:00',from:'2026-11-01',to:'2026-12-31',exceptions:[],skipHolidays:true,updatedAt:1}];
 const moved=P.reschedule(state,'fixed','2026-11-26','2026-11-27','10:05','12:05',now,'make-up');assert.ok(moved.courses[0].exceptions.includes('2026-11-26'));assert.equal(P.forDay(moved,'2026-11-26').filter(e=>e.type==='class').length,0);assert.equal(P.forDay(moved,'2026-11-27')[0].start,'10:05');
 assert.ok(P.createPlan(moved,[{id:'task',title:'工作',minutes:240,prerequisites:[]}],'2026-11-27',1,now).events.filter(e=>e.type==='study').every(e=>P.minutes(e.end)<=605||P.minutes(e.start)>=725));

@@ -51,6 +51,22 @@
     for(const button of ['calendar-ics','calendar-todos']){openTools();$(button).click();assert(menu.hidden,'下載未關閉選單');}
     w.HTMLAnchorElement.prototype.click=originalClick;
     assert(downloads.length===2&&downloads.every(name=>name.endsWith('.ics')),'匯出控制未觸發下載');
+    assert(tool.textContent==='⋯ 行程表匯入與匯出'&&menu.getAttribute('aria-label')==='行程表匯入與匯出','行事曆選單未改名');
+    {page('study');const panel=d.querySelector('[data-panel=study]'),first=[...panel.children].find(x=>x.matches('details,section,div:not(.bt-intro)'));
+     assert(first?.matches('.planner-details')&&first.querySelector('summary').textContent==='安排接下來一週的讀書時間','讀書計畫最上方不是排程區');
+     const aiTool=$('plan-ai-tools-toggle'),aiMenu=$('plan-ai-tools-menu');assert(aiMenu.hidden&&aiTool.getAttribute('aria-expanded')==='false'&&aiTool.getAttribute('aria-controls')==='plan-ai-tools-menu'&&aiTool.getBoundingClientRect().height>=44&&aiMenu.getAttribute('role')==='group','AI 選單預設狀態錯誤');
+     aiTool.click();assert(!aiMenu.hidden&&aiTool.getAttribute('aria-expanded')==='true'&&[...aiMenu.querySelectorAll('button')].map(b=>b.id).join()==='plan-ai-copy,plan-ai-export,plan-ai-import','AI 選單未展開');
+     aiTool.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));assert(aiMenu.hidden&&d.activeElement===aiTool,'AI 選單 Esc 未收合');
+     aiTool.click();panel.querySelector('h2').click();assert(aiMenu.hidden,'AI 選單點外部未收合');
+     aiTool.click();$('plan-ai-copy').click();await until(()=>copied.includes('考前完成可行性評估'),'未複製 AI 考前排程指令');assert(aiMenu.hidden&&copied.includes('blanktime-weekly-planner/SKILL.md')&&copied.includes('"maxSameCourseDailyMinutes": 180'),'AI 指令內容不完整');
+     copyFails=true;aiTool.click();$('plan-ai-copy').click();await until(()=>!$('plan-ai-copy-area').hidden,'剪貼簿受限時未顯示手動複製');assert($('plan-ai-copy-text').value.includes('考前完成可行性評估'),'手動複製框無內容');copyFails=false;
+     const blobs=[],originalUrl=w.URL.createObjectURL;w.URL.createObjectURL=blob=>{blobs.push(blob);return originalUrl.call(w.URL,blob);};w.HTMLAnchorElement.prototype.click=function(){downloads.push(this.download);};
+     aiTool.click();$('plan-ai-export').click();w.HTMLAnchorElement.prototype.click=originalClick;w.URL.createObjectURL=originalUrl;
+     assert(/^blanktime-schedule-progress-\d{4}-\d{2}-\d{2}\.json$/.test(downloads.at(-1))&&blobs.length===1,'未匯出進度 JSON');const exported=JSON.parse(await blobs[0].text());
+     assert(exported.format==='blanktime.ai-schedule-input/v1'&&exported._usage&&Array.isArray(exported.courses)&&Array.isArray(exported.freeSlots)&&exported.freeSlots.length===7&&exported.rules.maxSameCourseRunMinutes===120,'匯出 JSON 內容不完整');
+     aiTool.click();$('plan-ai-import').click();assert($('planner-import-dialog').open&&aiMenu.hidden,'未開啟行程表匯入精靈');$('planner-import-dialog').close();
+     for(const width of [1200,390]){frame.style.width=width+'px';await wait();aiTool.click();const r=aiMenu.getBoundingClientRect();assert(r.left>=0&&r.right<=w.innerWidth+1&&d.documentElement.scrollWidth<=w.innerWidth,'AI 選單溢出 '+width);aiTool.click();}
+     frame.style.width='390px';await wait();page('calendar');}
     openTools();d.querySelector('[data-view=week]').click();
     assert($('month-controls').hidden&&$('calendar-main-actions').hidden&&menu.hidden&&!d.querySelector('[data-calendar=week]').hidden,'週檢視工具列失效');
     d.querySelector('[data-view=month]').click();
@@ -95,7 +111,10 @@
     pkg.courseId=id;pkg.title='複習測試課程';
     D.importPackage(pkg);
     const chapter=pkg.lessons[0],concept=chapter.concepts[0];
-    page('study');{const before=(a,b)=>!!(a.compareDocumentPosition(b)&w.Node.DOCUMENT_POSITION_FOLLOWING);assert(!$('study-statistics').hidden&&$('study-demo').hidden&&before($('study-live'),d.querySelector('[data-panel=study] .planner-details'))&&before(d.querySelector('[data-panel=study] .planner-details'),$('study-statistics')),'讀書計畫未先顯示健康卡與排程再顯示統計');}page('materials');
+    page('study');{const before=(a,b)=>!!(a.compareDocumentPosition(b)&w.Node.DOCUMENT_POSITION_FOLLOWING);assert(!$('study-statistics').hidden&&$('study-demo').hidden&&before(d.querySelector('[data-panel=study] .planner-details'),$('study-live'))&&before($('study-live'),$('study-statistics')),'讀書計畫順序應為排程、健康卡、統計');
+     const grade=d.querySelector('.study-health-card[data-course-id="'+id+'"] .study-chapter-grade');assert(grade&&d.querySelector('.study-health-card[data-course-id="'+id+'"] .study-chapter-open'),'健康卡缺少逐章熟悉度');grade.value='B';grade.dispatchEvent(new w.Event('change',{bubbles:true}));
+     assert(JSON.parse(S.getItem('blanktime:mastery:'+id))[chapter.id]==='B','逐章熟悉度未寫入');assert(d.querySelector('.study-health-card[data-course-id="'+id+'"] .study-chapter-grade').value==='B','健康卡熟悉度未同步');
+     U.openHub(id);assert(d.querySelector('#hub-chapters select[aria-label$="熟悉度"]').value==='B','課程頁熟悉度未同步');}page('materials');
     D.updateStudyMeta(id,meta=>({...meta,folders:{exam:{name:'期中資料夾',order:0,updatedAt:1}},chapterFolders:{[chapter.id]:{folderId:'exam',updatedAt:1}}}));
     U.openHub(id);
     btn($('hub-chapters'),'🎯 整章題目複習').click();

@@ -281,3 +281,13 @@ dialog{color:var(--ink);background:var(--surface);border:1px solid var(--line-st
 .plan-row-body{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}
 .plan-row-reason{color:var(--muted);font-size:.8125rem}
 @media(max-width:560px){.plan-row{grid-template-columns:minmax(0,1fr)}.plan-scope-chapter{grid-template-columns:auto minmax(0,1fr) auto}.plan-scope-left{grid-column:2/-1}}
+/* Study plan AI menu mirrors the calendar tools menu. */
+.plan-ai-tools{position:relative}
+#plan-ai-tools-toggle{min-height:44px}
+#plan-ai-tools-menu{position:absolute;inset-inline-start:0;top:calc(100% + 7px);z-index:20;width:min(340px,calc(100vw - 32px));padding:10px;display:grid;gap:6px;border:1px solid var(--line-strong);border-radius:12px;background:var(--surface);box-shadow:0 8px 25px #0005}
+#plan-ai-tools-menu[hidden]{display:none}
+#plan-ai-tools-menu button{text-align:start;min-height:44px;white-space:normal}
+#plan-ai-status:empty{display:none}
+#plan-ai-copy-area:not([hidden]){display:grid;gap:6px;margin:8px 0}
+#plan-ai-copy-text{width:100%;box-sizing:border-box;font-family:inherit}
+@media(max-width:560px){.plan-ai-tools,#plan-ai-tools-toggle{width:100%}#plan-ai-tools-menu{width:100%}}

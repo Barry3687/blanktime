@@ -70,7 +70,7 @@ console.log('PASS: event-date priority fallback, continuous urgency/importance, 
  assert.deepEqual([...new Set(studies.map(e=>e.conceptId))],['c31','c32','c41','c42'],'chapter 4 never jumps ahead of chapter 3');
  const lastCh3=studies.filter(e=>e.conceptId==='c32').at(-1),firstCh4=studies.find(e=>e.conceptId==='c41');assert.ok(firstCh4.date+firstCh4.start>=lastCh3.date+lastCh3.end);
  for(const e of studies){const n=core.minutes(e.end)-core.minutes(e.start);assert.ok(n>=60&&n%60===0&&e.start.endsWith(':00')&&e.note,'whole-hour study with a reason note');}
- assert.ok(studies.some(e=>core.minutes(e.end)-core.minutes(e.start)===120),'a two-hour task is read in one continuous block');
+ assert.ok(ordered(core.createPlan(blankState(),L.courseTasks(pkg,['c31','c32'],{ch03:'B'},blankState(),{now:t0}),day0,1,t0)).some(e=>e.conceptId==='c41'&&core.minutes(e.end)-core.minutes(e.start)===120),'a two-hour task is read in one continuous block');
  // Runs never exceed two hours and each run ends with a formal rest of at least 30 minutes.
  for(const date of [...new Set(studies.map(e=>e.date))]){const list=studies.filter(e=>e.date===date);let runStart=list[0].start,prevEnd=null;
   for(const e of list){if(prevEnd!==e.start)runStart=e.start;assert.ok(core.minutes(e.end)-core.minutes(runStart)<=120,'continuous study capped at two hours');prevEnd=e.end;
@@ -95,3 +95,18 @@ console.log('PASS: event-date priority fallback, continuous urgency/importance, 
  const none=core.rescheduleStudySlot(full,'s1',core.day(day0).getTime()+21*3600000);assert.equal(none.ok,false);assert.ok(none.reason.includes('找不到'));
  const half=blankState();half.events=[{...moving.events[0],start:'09:00',end:'09:30'}];const grown=core.rescheduleStudySlot(half,'s1',t0);assert.ok(grown.ok&&core.minutes(grown.newSlot.end)-core.minutes(grown.newSlot.start)===60,'moved slot keeps whole hours');
  console.log('PASS: whole-hour study runs up to two hours with rests, strict chapter order, weak chapters first with in-chapter lesson order, chapter selection and single-slot rescheduling.');}
+
+// Same-course caps: at most 2 hours in a row and 3 hours a day; the day total follows the personal limit.
+{const day0='2030-01-07',t0=core.day(day0).getTime(),blankState=()=>{const s=core.blank();s.prefs={dayStart:540,dayEnd:1320,maxStudyMinutes:300};return s;};
+ const chain=(course,n,importance)=>Array.from({length:n},(_,i)=>({id:course+':'+i,title:course+' 第'+(i+1)+'課',minutes:60,courseId:course,conceptId:course+'-'+i,importance,prerequisites:i?[course+':'+(i-1)]:[]}));
+ const sumBy=(plan,date)=>{const out={};for(const e of plan.events.filter(x=>x.type==='study'&&x.date===date))out[e.courseId]=(out[e.courseId]||0)+core.minutes(e.end)-core.minutes(e.start);return out;};
+ const runs=(plan,date)=>{const list=plan.events.filter(x=>x.type==='study'&&x.date===date).sort((a,b)=>a.start.localeCompare(b.start));let best=0,course=null,len=0,end=null;for(const e of list){const n=core.minutes(e.end)-core.minutes(e.start);if(e.courseId===course&&e.start===end)len+=n;else{course=e.courseId;len=n;}end=e.end;best=Math.max(best,len);}return best;};
+ const single=core.createPlan(blankState(),chain('A',5,80),day0,2,t0);
+ assert.deepEqual(sumBy(single,day0),{A:180},'one course gets at most 3 hours a day');assert.ok(runs(single,day0)<=120,'one course runs at most 2 hours in a row');assert.equal(sumBy(single,core.addDays(day0,1)).A,120,'the rest moves to the next day');
+ const two=core.createPlan(blankState(),[...chain('A',4,80),...chain('B',3,60)],day0,1,t0);
+ assert.deepEqual(sumBy(two,day0),{A:180,B:120},'A 3 hours plus B 2 hours fills the 5-hour personal limit');assert.ok(runs(two,day0)<=120);
+ const study=(id,start,end)=>({id,title:'A 讀書',type:'study',source:'plan',date:day0,start,end,courseId:'A',conceptId:id,importance:0,includeMatrix:false,completed:false,updatedAt:1});
+ const capped=blankState();capped.events=[study('a1','09:00','11:00'),study('a2','13:00','14:00'),study('move','16:00','17:00')];
+ const moved=core.rescheduleStudySlot(capped,'move',t0+16*3600000);assert.ok(moved.ok&&moved.newSlot.date>day0,'moving never pushes one course past 3 hours that day');
+ const joined=blankState();joined.events=[study('a1','09:00','11:00'),study('move','14:00','15:00')];const next=core.rescheduleStudySlot(joined,'move',t0+8*3600000);assert.ok(next.ok&&!(next.newSlot.start==='11:00'),'moving never joins a same-course run past 2 hours');
+ console.log('PASS: same-course caps of 2 hours in a row and 3 hours a day, personal daily total, and rescheduling within the caps.');}

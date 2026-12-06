@@ -163,11 +163,13 @@
     const scheduled=new Set([...remaining.values()].filter(t=>t.left===0).map(t=>t.id)),events=[],warnings=[];
     // Study runs are whole hours on the hour; a run may chain up to maxRun minutes before one formal rest of at least 30 minutes.
     const maxRun=Math.max(60,Math.floor((options.maxRunMinutes||120)/60)*60);
+    // One course: at most courseRunMax in a row and courseDayMax per day; the whole day still follows prefs.maxStudyMinutes.
+    const courseRunMax=Math.max(60,Math.floor((options.maxCourseRunMinutes||120)/60)*60),courseDayMax=Math.max(60,Math.floor((options.maxCourseDailyMinutes||180)/60)*60);
     if(state.prefs.maxStudyMinutes<60)warnings.push('每日最多讀書少於 60 分鐘，讀書以整數小時安排，請調整為至少 60 分鐘。');
     for(let index=0;index<days;index++){
       const date=addDays(from,index),p=state.prefs,limit=Math.min(p.dayEnd,1440+p.dayStart);
       const nextDate=addDays(date,1);
-      const existing=[...forDay(state,date).map(e=>({...e,offset:0})),...(p.dayEnd>1440?forDay(state,nextDate).map(e=>({...e,offset:1440})):[])].filter(e=>e.start&&(e.source!=='plan'||options.preservePlans||retainPlan(e,now)||courseId&&e.courseId!==courseId)).map(e=>({start:minutes(e.start)+e.offset,end:minutes(e.end)+e.offset,type:e.type})).filter(e=>e.start<limit&&e.end>p.dayStart).map(e=>({...e,start:Math.max(e.start,p.dayStart),end:Math.min(e.end,limit)}));
+      const existing=[...forDay(state,date).map(e=>({...e,offset:0})),...(p.dayEnd>1440?forDay(state,nextDate).map(e=>({...e,offset:1440})):[])].filter(e=>e.start&&(e.source!=='plan'||options.preservePlans||retainPlan(e,now)||courseId&&e.courseId!==courseId)).map(e=>({start:minutes(e.start)+e.offset,end:minutes(e.end)+e.offset,type:e.type,courseId:e.courseId||null})).filter(e=>e.start<limit&&e.end>p.dayStart).map(e=>({...e,start:Math.max(e.start,p.dayStart),end:Math.min(e.end,limit)}));
       // The legacy event format has no 24:00. Reserve the midnight seam instead of shortening a formal rest.
       const busy=[...existing,...events.filter(e=>e.date===date||p.dayEnd>1440&&e.date===nextDate).map(e=>({start:minutes(e.start)+(e.date===nextDate?1440:0),end:minutes(e.end)+(e.date===nextDate?1440:0),type:e.type})),{start:1435,end:1440,type:'boundary'}];
       const put=(type,start,end,title)=>{const event={id:`plan-${date}-${start}-${type}`,title,date:addDays(date,Math.floor(start/1440)),start:time(start%1440),end:time(end%1440),type,source:'plan',importance:0,includeMatrix:false,completed:false};if(courseId)event.courseId=courseId;events.push(event);busy.push({start,end,type});return event;};
@@ -179,12 +181,15 @@
       let used=existing.filter(e=>e.type==='study').reduce((sum,e)=>sum+e.end-e.start,0);
       const free=slot=>!busy.some(b=>overlaps(slot,b));
       const restReady=end=>end+30<=limit&&!busy.some(b=>overlaps({start:end,end:end+30},b)&&!(b.type==='rest'&&b.start<=end&&b.end>=end+30));
-      const pick=at=>[...remaining.values()].filter(t=>t.left>0&&(!t.from||date>=t.from)&&t.prerequisites.every(id=>!unique.has(id)||scheduled.has(id)&&(availableAt.get(id)||0)<=stamp(date,at))&&!(t.deadline&&stamp(date,at+60)>Date.parse(t.deadline))).sort((a,b)=>(a.deadline?Date.parse(a.deadline):Infinity)-(b.deadline?Date.parse(b.deadline):Infinity)||(b.importance||0)-(a.importance||0)||(a.sequence??Infinity)-(b.sequence??Infinity))[0];
+      const courseUsed=new Map();for(const e of existing)if(e.type==='study'&&e.courseId)courseUsed.set(e.courseId,(courseUsed.get(e.courseId)||0)+e.end-e.start);
+      const courseOk=(t,runCourse,runMinutes)=>!t.courseId||(courseUsed.get(t.courseId)||0)+60<=courseDayMax&&!(t.courseId===runCourse&&runMinutes+60>courseRunMax);
+      const pick=(at,runCourse=null,runMinutes=0)=>[...remaining.values()].filter(t=>t.left>0&&courseOk(t,runCourse,runMinutes)&&(!t.from||date>=t.from)&&t.prerequisites.every(id=>!unique.has(id)||scheduled.has(id)&&(availableAt.get(id)||0)<=stamp(date,at))&&!(t.deadline&&stamp(date,at+60)>Date.parse(t.deadline))).sort((a,b)=>(a.deadline?Date.parse(a.deadline):Infinity)-(b.deadline?Date.parse(b.deadline):Infinity)||(b.importance||0)-(a.importance||0)||(a.sequence??Infinity)-(b.sequence??Infinity))[0];
       for(let start=Math.ceil(p.dayStart/60)*60;start+60<=limit&&used+60<=p.maxStudyMinutes;){
         if(stamp(date,start)<now){start+=60;continue;}
-        let cursor=start,last=null;
+        let cursor=start,last=null,runCourse=null,runMinutes=0;
         while(cursor-start+60<=maxRun&&used+60<=p.maxStudyMinutes&&free({start:cursor,end:cursor+60})&&restReady(cursor+60)){
-          const task=pick(cursor);if(!task)break;
+          const task=pick(cursor,runCourse,runMinutes);if(!task)break;
+          if(task.courseId&&task.courseId===runCourse)runMinutes+=60;else{runCourse=task.courseId||null;runMinutes=60;}if(task.courseId)courseUsed.set(task.courseId,(courseUsed.get(task.courseId)||0)+60);
           if(last&&last.taskId===task.id&&last.end===time(cursor%1440)&&cursor%1440){last.end=time((cursor+60)%1440);busy.push({start:cursor,end:cursor+60,type:'study'});}
           else{last=put('study',cursor,cursor+60,task.title);last.id=`plan-${date}-${cursor}-${task.id}`;last.taskId=task.id;if(task.courseId)last.courseId=task.courseId;last.conceptId=task.conceptId||null;if(task.reason)last.note=String(task.reason).slice(0,500);}
           task.left-=60;used+=60;cursor+=60;
@@ -205,6 +210,8 @@
     const old=state.events.find(e=>e.id===eventId);
     if(!old||old.type!=='study'||old.completed||!old.start||!old.end)return {ok:false,reason:'只能移動尚未完成且有起訖時間的讀書時段。'};
     const length=Math.max(60,Math.ceil((minutes(old.end)-minutes(old.start))/60)*60),maxRun=Math.max(length,Math.floor((options.maxRunMinutes||120)/60)*60),p=state.prefs;
+    const courseRunMax=Math.max(60,Math.floor((options.maxCourseRunMinutes||120)/60)*60),courseDayMax=Math.max(60,Math.floor((options.maxCourseDailyMinutes||180)/60)*60),course=old.courseId||null;
+    if(course&&length>Math.min(courseRunMax,courseDayMax))return {ok:false,reason:'這段讀書超過同科單次 '+courseRunMax/60+' 小時上限，請先拆成較短的時段。'};
     const draft=JSON.parse(JSON.stringify(state));draft.events=draft.events.filter(e=>e.id!==eventId);
     const isPlanRest=e=>e.source==='plan'&&e.type==='rest'&&e.title==='讀書後休息';
     // The rest that followed the old slot now belongs to the study block before it, or to nobody.
@@ -219,6 +226,8 @@
       const busy=[...rows,{start:1435,end:1440,type:'boundary'}];
       const used=rows.filter(r=>r.type==='study'&&r.start>=p.dayStart&&r.start<limit).reduce((n,r)=>n+r.end-r.start,0);
       if(used+length>p.maxStudyMinutes)continue;
+      const courseDay=course?rows.filter(r=>r.type==='study'&&r.event.courseId===course&&r.start>=p.dayStart&&r.start<limit).reduce((n,r)=>n+r.end-r.start,0):0;
+      if(course&&courseDay+length>courseDayMax)continue;
       for(let start=Math.ceil(p.dayStart/60)*60;start+length<=limit;start+=60){
         const end=start+length;if(stamp(date,start)<from||deadline&&stamp(date,end)>Date.parse(deadline))continue;
         // Join a study run that ends right here by moving its after-study rest behind the new hour.
@@ -228,6 +237,7 @@
         let chain=0;for(let at=start,prev;(prev=rows.find(r=>r.type==='study'&&r.end===at));at=prev.start)chain+=prev.end-prev.start;
         let after=0;for(let at=end,next;(next=rows.find(r=>r.type==='study'&&r.start===at));at=next.end)after+=next.end-next.start;
         if(chain+length+after>maxRun)continue;
+        if(course){let same=length;for(let at=start,prev;(prev=rows.find(r=>r.type==='study'&&r.end===at&&r.event.courseId===course));at=prev.start)same+=prev.end-prev.start;for(let at=end,next;(next=rows.find(r=>r.type==='study'&&r.start===at&&r.event.courseId===course));at=next.end)same+=next.end-next.start;if(same>courseRunMax)continue;}
         let rest=null;
         if(!after){const slot={start:end,end:end+30};if(slot.end>limit)continue;const cover=blockers.find(b=>b.type==='rest'&&b.start<=slot.start&&b.end>=slot.end);if(!cover){if(blockers.some(b=>overlaps(slot,b)))continue;rest=slot;}}
         const taken=[...blockers,{start,end},...(rest?[rest]:[])];
