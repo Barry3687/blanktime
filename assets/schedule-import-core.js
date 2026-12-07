@@ -2,7 +2,7 @@
   'use strict';
   const P=scope.BlanktimePlannerCore||(typeof module!=='undefined'?require('./planner-core.js'):null);
   const courseKeys=['id','code','title','professor','room','linkedCourseId','weekday','start','end','from','to','exceptions','skipHolidays','updatedAt'];
-  const eventKeys=['id','title','code','professor','room','linkedCourseId','type','date','start','end','importance','includeCalendar','includeMatrix','completed','manualIncomplete','source','updatedAt','rescheduledFrom','deadline','deadlineOnly','courseId','conceptId','taskId','estimate','note'];
+  const eventKeys=['id','title','code','professor','room','linkedCourseId','type','date','start','end','importance','includeCalendar','includeMatrix','completed','manualIncomplete','source','updatedAt','rescheduledFrom','deadline','deadlineOnly','courseId','conceptId','conceptIds','taskId','estimate','note'];
   const settings={academicMarks:['winterStart','winterEnd','summerStart','summerEnd','updatedAt'],calendarPrefs:['showTaiwanHolidays','autoSync','updatedAt']};
   const shape='blanktime.schedule/v1';
   const pick=(object,keys)=>Object.fromEntries(keys.filter(key=>Object.hasOwn(object,key)).map(key=>[key,object[key]]));
@@ -130,6 +130,7 @@
     for(const [index,input] of incomingRaw.events.entries()){
       fields(input,eventKeys);
       for(const field of ['includeMatrix','completed','manualIncomplete','deadlineOnly'])if(input[field]!==undefined&&typeof input[field]!=='boolean')throw Error('事項欄位 '+field+' 須為布林值');
+      if(input.conceptIds!==undefined&&(!Array.isArray(input.conceptIds)||input.conceptIds.length<1||input.conceptIds.length>20||input.conceptIds.some(id=>typeof id!=='string'||!id||id.length>200)))throw Error('事項欄位 conceptIds 須為 1–20 個 200 字元以內的非空字串陣列');
       for(const field of ['conceptId','taskId','professor','room','linkedCourseId'])if(input[field]!==undefined&&(typeof input[field]!=='string'||input[field].length>200))throw Error('事項欄位 '+field+' 須為 200 字元以內的字串');
       if(input.source!==undefined&&!['user','plan'].includes(input.source))throw Error('事項來源格式錯誤');
       if(input.rescheduledFrom!==undefined)fields(input.rescheduledFrom,['courseId','date']);

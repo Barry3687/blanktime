@@ -156,17 +156,30 @@
       for(const task of chapter.tasks||[]){if(done.has(task.conceptId))continue;const lessonIndex=lesson.concepts.findIndex(c=>c.id===task.conceptId);if(lessonIndex<0)continue;rows.push({task,lesson,concept:lesson.concepts[lessonIndex],grade,chapterIndex,lessonIndex});}}
     const rank=r=>WEAK_RANK[r.grade]??2;
     rows.sort((a,b)=>(order==='weak'?rank(a)-rank(b):0)||a.chapterIndex-b.chapterIndex||a.lessonIndex-b.lessonIndex);
-    const tasks=[];
-    for(const [sequence,row] of rows.entries()){
-      const id=pkg.courseId+':'+row.task.conceptId,prev=rows[sequence-1],chained=prev&&(order==='chapter'||prev.lesson.id===row.lesson.id)?[pkg.courseId+':'+prev.task.conceptId]:[];
-      const base=['F','C'].includes(row.grade)?60:row.task.minutes,label=row.grade||'未評估';
-      const reason=(order==='weak'?'弱章優先（'+label+'）· 照課次推進':(days===null?'平穩自學 · 照章節順序':'照章節順序 · 熟悉度 '+label))+(days!==null?' · 距考試 '+Math.max(0,days)+' 天':'');
-      tasks.push({id,title:formalTitle(pkg,schedule)+'・第'+(row.chapterIndex+1)+'章・第'+(row.lessonIndex+1)+'課 '+row.concept.title,courseId:pkg.courseId,conceptId:row.concept.id,chapterId:row.lesson.id,chapterIndex:row.chapterIndex,lessonIndex:row.lessonIndex,sequence,mastery:row.grade||null,minutes:Math.max(60,Math.ceil((base||60)/60)*60),deadline,importance:({F:85,C:75,B:60,A:40,'A+':25})[row.grade]||65,reason,prerequisites:[...new Set([...(row.task.prerequisiteIds||[]).filter(x=>!done.has(x)).map(x=>pkg.courseId+':'+x),...chained])]});
+    // Pack lessons into whole hours: two consecutive 30-minute lessons share one hour (also across a chapter end); longer lessons stand alone.
+    const half=r=>(Number(r.task.minutes)||30)<=30,bundles=[];
+    for(let i=0;i<rows.length;i++){const a=rows[i],b=rows[i+1];if(half(a)&&b&&half(b)){bundles.push([a,b]);i++;}else bundles.push([a]);}
+    const bundleId=list=>pkg.courseId+':'+list.map(r=>r.concept.id).join('+'),conceptToBundleId=new Map();
+    for(const list of bundles)for(const r of list)conceptToBundleId.set(r.concept.id,bundleId(list));
+    const formal=formalTitle(pkg,schedule),clip=t=>t.length>180?t.slice(0,180)+'…':t,tasks=[];
+    for(const [sequence,list] of bundles.entries()){
+      const [a,b]=list,id=bundleId(list),prev=bundles[sequence-1];
+      const chained=prev&&(order==='chapter'||prev.some(r=>r.lesson.id===a.lesson.id))?[bundleId(prev)]:[];
+      const label=a.grade||'未評估';
+      const reason=(order==='weak'?'弱章優先（'+label+'）· 照課次推進':(days===null?'平穩自學 · 照章節順序':'照章節順序 · 熟悉度 '+label))+(b?' · 1 小時合排 2 課':'')+(days!==null?' · 距考試 '+Math.max(0,days)+' 天':'');
+      const title=clip(!b?formal+'・第'+(a.chapterIndex+1)+'章・第'+(a.lessonIndex+1)+'課 '+a.concept.title
+        :a.lesson.id===b.lesson.id?formal+'・第'+(a.chapterIndex+1)+'章・第'+(a.lessonIndex+1)+'–'+(b.lessonIndex+1)+'課 '+a.concept.title+'／'+b.concept.title
+        :formal+'・第'+(a.chapterIndex+1)+'章第'+(a.lessonIndex+1)+'課＋第'+(b.chapterIndex+1)+'章第'+(b.lessonIndex+1)+'課 '+a.concept.title+'／'+b.concept.title);
+      const prerequisites=new Set();
+      for(const r of list)for(const x of r.task.prerequisiteIds||[]){if(done.has(x))continue;const target=conceptToBundleId.get(x)||pkg.courseId+':'+x;if(target!==id)prerequisites.add(target);}
+      for(const x of chained)prerequisites.add(x);
+      const grades=list.map(r=>r.grade);
+      tasks.push({id,title,courseId:pkg.courseId,conceptId:a.concept.id,conceptIds:list.map(r=>r.concept.id),chapterId:a.lesson.id,chapterIds:[...new Set(list.map(r=>r.lesson.id))],chapterIndex:a.chapterIndex,lessonIndex:a.lessonIndex,sequence,mastery:a.grade||null,minutes:b?60:Math.max(60,Math.ceil((Number(a.task.minutes)||30)/60)*60),deadline,importance:Math.max(...grades.map(g=>({F:85,C:75,B:60,A:40,'A+':25})[g]||65)),reason,prerequisites:[...prerequisites]});
     }
     return tasks;
   }
   // Everything an outside AI needs to judge "can I finish before the exam" and plan the week. No names, IDs of people or credentials.
-  const AI_RULES={studyUnitMinutes:60,maxSameCourseRunMinutes:120,maxSameCourseDailyMinutes:180,minRestMinutes:30,minFlexMinutes:30};
+  const AI_RULES={studyUnitMinutes:60,lessonsPerHourMax:2,blockHours:[1,2],maxSameCourseRunMinutes:120,maxSameCourseDailyMinutes:180,minFlexMinutes:30,restCards:false,flexCards:false};
   function buildAiSchedulePayload({schedule,packages={},progress=()=>[],mastery=()=>({}),from,order='chapter',now=Date.now(),excludedChapterKeys=[]}={}){
     const excluded=new Set(excludedChapterKeys||[]);
     const today=P.dateKey(new Date(now)),start=from||today,to=P.addDays(start,6),future=e=>Date.parse(P.eventDeadline(e))>now;
@@ -183,10 +196,10 @@
     const courses=Object.values(packages).map(pkg=>{
       const done=new Set(progress(pkg.courseId)),grades=mastery(pkg.courseId),total=pkg.lessons.reduce((n,l)=>n+l.concepts.length,0);
       const chapters=pkg.lessons.map((lesson,chapterIndex)=>{const plan=(pkg.study||[]).find(s=>s.chapterId===lesson.id),grade=grades[lesson.id]||plan?.mastery||'';
-        const remaining=lesson.concepts.map((c,lessonIndex)=>({c,lessonIndex})).filter(x=>!done.has(x.c.id)).map(({c,lessonIndex})=>{const task=plan?.tasks?.find(t=>t.conceptId===c.id);return {conceptId:c.id,lessonIndex,title:c.title,minutes:Math.max(60,Math.ceil((task?.minutes||60)/60)*60),prerequisiteIds:(task?.prerequisiteIds||[]).filter(id=>!done.has(id))};});
+        const remaining=lesson.concepts.map((c,lessonIndex)=>({c,lessonIndex})).filter(x=>!done.has(x.c.id)).map(({c,lessonIndex})=>{const task=plan?.tasks?.find(t=>t.conceptId===c.id);return {conceptId:c.id,lessonIndex,title:c.title,minutes:Math.max(30,Math.ceil((task?.minutes||30)/30)*30),prerequisiteIds:(task?.prerequisiteIds||[]).filter(id=>!done.has(id))};});
         return {chapterId:lesson.id,chapterIndex,title:lesson.title,included:!excluded.has(pkg.courseId+'|'+lesson.id),mastery:grade||'未評估',totalConcepts:lesson.concepts.length,completedConcepts:lesson.concepts.length-remaining.length,remainingConcepts:remaining.length,remainingConceptList:remaining};});
       const picked=chapters.filter(c=>c.included),remainingMinutes=picked.flatMap(c=>c.remainingConceptList).reduce((n,c)=>n+c.minutes,0),exam=examsAndDeadlines.find(e=>e.courseId===pkg.courseId&&(e.type==='exam'||e.type==='courseDeadline'));
-      return {courseId:pkg.courseId,title:formalTitle(pkg,schedule),totalChapters:pkg.lessons.length,totalConcepts:total,completedConcepts:total-chapters.reduce((n,c)=>n+c.remainingConcepts,0),remainingConcepts:chapters.reduce((n,c)=>n+c.remainingConcepts,0),includedRemainingConcepts:picked.reduce((n,c)=>n+c.remainingConcepts,0),estimatedRemainingHours:remainingMinutes/60,nearestExam:exam?{title:exam.title,date:exam.date,start:exam.start,deadline:exam.deadline,daysLeft:Math.max(0,Math.ceil((Date.parse(exam.deadline)-now)/DAY))}:null,chapters};
+      return {courseId:pkg.courseId,title:formalTitle(pkg,schedule),totalChapters:pkg.lessons.length,totalConcepts:total,completedConcepts:total-chapters.reduce((n,c)=>n+c.remainingConcepts,0),remainingConcepts:chapters.reduce((n,c)=>n+c.remainingConcepts,0),includedRemainingConcepts:picked.reduce((n,c)=>n+c.remainingConcepts,0),estimatedRemainingHours:Math.ceil(remainingMinutes/60),nearestExam:exam?{title:exam.title,date:exam.date,start:exam.start,deadline:exam.deadline,daysLeft:Math.max(0,Math.ceil((Date.parse(exam.deadline)-now)/DAY))}:null,chapters};
     });
     const thisWeek=freeSlots.flatMap(d=>d.slots).reduce((n,s)=>n+s.minutes,0);
     return {format:'blanktime.ai-schedule-input/v1',generatedAt:new Date(now).toLocaleString('sv-SE',{timeZone:'Asia/Taipei'})+' (Asia/Taipei)',
@@ -198,9 +211,9 @@
     const r=payload.rules;
     return ['請使用留白日程每週排程 Skill：'+skillUrl,
       '以繁體中文規劃 '+payload.planWindow.from+' 至 '+payload.planWindow.to+'，目前台北時間為 '+payload.generatedAt+'。過去時段不可安排。',
-      '第一步：先做「考前完成可行性評估」。逐科核對總課數、剩餘課數（每課以整數小時計）、考試時間與考前可用空檔（freeSlots、laterWeeks），明確回答：考試前能不能把全部章節完成？共需幾小時、考前可用幾小時？若來不及，具體建議如何調整每日讀書上限或取捨（例如先聚焦弱章），不可壓縮休息或默默漏排。',
-      '第二步：依下列規則排出本週時間表：讀書一律整數小時（'+r.studyUnitMinutes+' 分鐘的倍數，不排 30 分鐘或 1.5 小時），優先從整點開始；同一科每次連續最多 '+r.maxSameCourseRunMinutes/60+' 小時、每日最多 '+r.maxSameCourseDailyMinutes/60+' 小時；全天讀書不超過使用者上限 '+r.prefs.maxStudyMinutes+' 分鐘；同科'+(r.order==='weak'?'弱章（F／C）優先，但同章內照課次推進':'照章節與課次順序推進，前章未排完不得先排後章')+'；每段連讀結束後至少休息 '+r.minRestMinutes+' 分鐘（可銜接午餐或晚餐），每日另留至少一段獨立連續 '+r.minFlexMinutes+' 分鐘彈性時間；只用 freeSlots 的空檔，不覆蓋 existingSchedule，跨凌晨依實際日期分開存並避開 23:55–00:00。',
-      '第三步：輸出可貼回「匯入 AI 排好的行程表」逐筆預覽的 events-only JSON：{"format":"blanktime.schedule/v1","courses":[],"events":[{"id":"本次唯一新ID","title":"課名・觀念","type":"study","date":"YYYY-MM-DD","start":"HH:MM","end":"HH:MM","courseId":"沿用提供的ID","conceptId":"沿用提供的ID","note":"安排理由","includeCalendar":false,"includeMatrix":false}]}。休息 type=rest、彈性 type=flex。沿用提供的 courseId／conceptId，不得偽造；不要輸出既有行程。',
+      '第一步：先做「考前完成可行性評估」。逐科核對總課數、剩餘課數與工時（依 remainingConceptList 的分鐘數加總，兩個 30 分鐘單元可合排 1 小時，estimatedRemainingHours 已進位為整數小時）、考試時間與考前可用空檔（freeSlots、laterWeeks），明確回答：考試前能不能把全部章節完成？共需幾小時、考前可用幾小時？若來不及，具體建議如何調整每日讀書上限或取捨（例如先聚焦弱章），不可壓縮休息或默默漏排。',
+      '第二步：依下列規則排出本週時間表：讀書一律整數小時（'+r.studyUnitMinutes+' 分鐘的倍數，不排 30 分鐘或 1.5 小時），優先從整點開始；1 小時可合排最多 '+r.lessonsPerHourMax+' 個連貫的 30 分鐘單元（同一事件以 conceptIds 陣列依序列出，conceptId 填第一個；跨章時可把前章最後一課與下一章第一課合排），60 分鐘單元獨立佔 1 小時；依課程與章節連貫度排 1–2 小時區塊，並把區塊適度分散在早上／下午／晚上；同一科每次連續最多 '+r.maxSameCourseRunMinutes/60+' 小時、每日最多 '+r.maxSameCourseDailyMinutes/60+' 小時；全天讀書不超過使用者上限 '+r.prefs.maxStudyMinutes+' 分鐘；同科'+(r.order==='weak'?'弱章（F／C）優先，但同章內照課次推進':'照章節與課次順序推進，前章未排完不得先排後章')+'；同科連讀滿 2 小時後若無他科可接，留 1 小時空白再排；不輸出「讀書後休息」或「彈性時間」卡片（番茄鐘每小時已內建休息），每日至少一段連續 '+r.minFlexMinutes+' 分鐘彈性時間直接留空並在文字回覆中明列；僅視需要保留午餐／晚餐休息；只用 freeSlots 的空檔，不覆蓋 existingSchedule，跨凌晨依實際日期分開存並避開 23:55–00:00。',
+      '第三步：輸出可貼回「匯入 AI 排好的行程表」逐筆預覽的 events-only JSON：{"format":"blanktime.schedule/v1","courses":[],"events":[{"id":"本次唯一新ID","title":"課名・觀念","type":"study","date":"YYYY-MM-DD","start":"HH:MM","end":"HH:MM","courseId":"沿用提供的ID","conceptId":"沿用提供的ID","conceptIds":["選填：同一小時合排的觀念ID，依序最多 2 個"],"note":"安排理由","includeCalendar":false,"includeMatrix":false}]}。只輸出讀書（type=study）與必要的午晚餐休息（type=rest），不要輸出 type=flex 彈性卡片或讀書後休息卡片。沿用提供的 courseId／conceptId／conceptIds，不得偽造；不要輸出既有行程。',
       '章節的 included 為 false 代表使用者這次取消勾選，不可排入，也不計入可行性工時；estimatedRemainingHours 只計算已勾選章節。',
       '以下是排程資料包（JSON）：',JSON.stringify(payload,null,2)].join('\n');
   }
@@ -251,7 +264,7 @@
   }
   function removeConceptPlans(schedule,courseId,conceptIds,now=Date.now()){
     if(!Number.isFinite(now))throw Error('排程檢查時間錯誤');const removedIds=new Set(conceptIds),out=JSON.parse(JSON.stringify(schedule));
-    const removed=out.events.filter(e=>e.courseId===courseId&&e.type==='study'&&e.source==='plan'&&(removedIds.has(e.conceptId)||conceptIds.some(id=>e.taskId===courseId+':'+id))&&!P.retainPlan(e,now));
+    const removed=out.events.filter(e=>e.courseId===courseId&&e.type==='study'&&e.source==='plan'&&(removedIds.has(e.conceptId)||Array.isArray(e.conceptIds)&&e.conceptIds.some(id=>removedIds.has(id))||conceptIds.some(id=>e.taskId===courseId+':'+id))&&!P.retainPlan(e,now));
     out.events=out.events.filter(e=>!removed.includes(e));out.tombstones=[...new Set([...(out.tombstones||[]),...removed.map(e=>e.id)])];return {schedule:P.validate(out),removedEventIds:removed.map(e=>e.id)};
   }
   function removeChapter(pkg,chapterId,{completed=[],lastId=null,mastery={},schedule=P.blank(),now=Date.now()}={}){
@@ -262,7 +275,7 @@
     for(const chapter of nextPkg.study)for(const task of chapter.tasks)task.prerequisiteIds=task.prerequisiteIds.filter(id=>!deleted.has(id));
     nextPkg.revision+=1;if(!Number.isSafeInteger(nextPkg.revision))throw Error('教材版本過大，請先備份並重新建立教材');
     const nextMastery={...mastery};delete nextMastery[chapterId];
-    const nextSchedule=JSON.parse(JSON.stringify(schedule));const removed=nextSchedule.events.filter(e=>e.courseId===pkg.courseId&&e.type==='study'&&e.source==='plan'&&(e.chapterId===chapterId||deleted.has(e.conceptId)||conceptIds.some(id=>e.taskId===pkg.courseId+':'+id))&&e.start&&!P.retainPlan(e,now));
+    const nextSchedule=JSON.parse(JSON.stringify(schedule));const removed=nextSchedule.events.filter(e=>e.courseId===pkg.courseId&&e.type==='study'&&e.source==='plan'&&(e.chapterId===chapterId||deleted.has(e.conceptId)||Array.isArray(e.conceptIds)&&e.conceptIds.some(id=>deleted.has(id))||conceptIds.some(id=>e.taskId===pkg.courseId+':'+id))&&e.start&&!P.retainPlan(e,now));
     nextSchedule.events=nextSchedule.events.filter(e=>!removed.includes(e));nextSchedule.tombstones=[...new Set([...(nextSchedule.tombstones||[]),...removed.map(e=>e.id)])];
     return {lastChapter:false,nextPkg,conceptIds,completed:completed.filter(id=>!deleted.has(id)),lastId:deleted.has(lastId)?null:lastId,mastery:nextMastery,schedule:P.validate(nextSchedule)};
   }
@@ -467,14 +480,14 @@
     const today=P.forDay(schedule,date),reserved=type=>today.some(e=>e.type===type&&e.start&&P.minutes(e.end)-P.minutes(e.start)>=30&&P.day(e.date).getTime()+P.minutes(e.end)*60000>now)?0:30;
     const booked=today.filter(e=>e.type==='study'&&e.start).reduce((sum,e)=>sum+P.minutes(e.end)-P.minutes(e.start),0);
     const reviewMinutes=review.reduce((sum,r)=>sum+r.minutes,0);
-    const availableMinutes=Math.max(0,Math.floor(Math.min(available-reserved('rest')-reserved('flex'),schedule.prefs.maxStudyMinutes-booked)-reviewMinutes));
+    const availableMinutes=Math.max(0,Math.floor(Math.min(available-reserved('flex'),schedule.prefs.maxStudyMinutes-booked)-reviewMinutes));
     let left=availableMinutes,pending=0;
     for(const row of learn){
       const suggested=new Set(),blocked=new Set();
       for(const task of row.tasks){
-        const event=today.find(e=>e.type==='study'&&e.courseId===task.courseId&&e.conceptId===task.conceptId&&!e.completed&&e.start);
+        const mine=task.conceptIds||[task.conceptId],event=today.find(e=>e.type==='study'&&e.courseId===task.courseId&&!e.completed&&e.start&&(e.taskId===task.id||P.eventConceptIds(e).some(id=>mine.includes(id))));
         if(!event&&row.recommended.length>=row.quota)continue;
-        const minutes=row.days===null?30:task.minutes;
+        const minutes=task.minutes;
         if(!event&&(left<minutes||task.prerequisites.some(id=>blocked.has(id)||!suggested.has(id)&&row.tasks.some(t=>t.id===id)))){pending++;blocked.add(task.id);continue;}
         row.recommended.push({...task,deadline:row.deadline,minutes,event});suggested.add(task.id);
         if(!event)left-=minutes;

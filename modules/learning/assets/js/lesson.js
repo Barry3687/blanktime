@@ -352,7 +352,7 @@ function renderConcept() {
   },'secondary-button skip-next');
   const continueButton=button(isChapterEnd?'我已理解，完成本章 ✓':'我已理解，下一個觀念 →',()=>{
     if (!canConfirmUnderstanding(concept.id, quizState)) return;
-    savedProgress.complete(concept.id);if(spa){D.updateStudyMeta(currentCourseId,m=>C.recordConceptUnderstood(m,concept.id));window.BlanktimeLearningUI.touchRecentCourse(currentCourseId);}refreshProgress();
+    savedProgress.complete(concept.id);try{window.BlanktimePlanner?.completeConcept?.(currentCourseId||window.BlanktimeData?.activeId?.(),concept.id);}catch{}if(spa){D.updateStudyMeta(currentCourseId,m=>C.recordConceptUnderstood(m,concept.id));window.BlanktimeLearningUI.touchRecentCourse(currentCourseId);}refreshProgress();
     if(!isChapterEnd||nextChapter)advance();
     else continueButton.textContent=lesson.concepts.every(c=>savedProgress.completed.includes(c.id))?'本章已完成 ✓':'本課已理解 ✓';
   },'action-button confirm-understood');

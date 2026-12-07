@@ -37,7 +37,7 @@
    panel.append(node('strong',row.title),node('span',status+' · 今日建議 '+row.recommended.length+' / '+row.quota+' 課'));
    for(const task of row.recommended){
     const time=task.event?' · 已排 '+task.event.start+'–'+task.event.end:'';
-    const pick=action('',()=>D.openConcept(row.id,task.conceptId));window.BlanktimeMathText?window.BlanktimeMathText.text(pick,task.title+time):pick.textContent=task.title+time;panel.append(pick);
+    const pick=action('',()=>{const done=D.progress(row.id),ids=task.conceptIds?.length?task.conceptIds:[task.conceptId];D.openConcept(row.id,ids.find(id=>!done.includes(id))||ids[0],{exact:true});});window.BlanktimeMathText?window.BlanktimeMathText.text(pick,task.title+time):pick.textContent=task.title+time;panel.append(pick);
     if(!task.event)tasks.push(task);
    }
    learn.append(panel);
@@ -51,6 +51,7 @@
   if(preview){
    const plan=preview.plan;
    for(const event of plan.events)learn.append(node('p','預覽 · '+event.date+' '+event.start+'–'+event.end+' '+event.title));
+   for(const f of plan.reservedFlex||[])learn.append(node('p','保留空白彈性時間 · '+f.date+' '+f.start+'–'+f.end+(f.existing?'（沿用既有彈性時段）':'（不建立卡片）')));
    for(const item of plan.pending)learn.append(node('p','待安排 · '+item.title+'（'+item.reason+'）'));
    for(const warning of plan.warnings)learn.append(node('p',warning));
    const row=node('div',undefined,'dialog-actions');
