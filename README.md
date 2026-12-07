@@ -37,7 +37,7 @@
 
 | Skill | 路徑 | 產出 |
 |---|---|---|
-| 教材教練 | `skills/blanktime-study-coach/` | `blanktime.study-package/v1` 逐觀念教材包（驗證器 `scripts/validate-package.cjs`） |
+| 教材教練 | `skills/blanktime-study-coach/` | `blanktime.study-package/v1` 逐觀念教材包（驗證器 `scripts/validate-package.cjs`）；階段一確認後，平台方案有排程功能（多為付費）可每 10 分鐘自動產出一批、上一批未完成則順延；無則每輪「繼續」手動一批，不一次做多批 |
 | 課表查核 | `skills/blanktime-ncu-schedule/` | `blanktime.schedule/v1` 課表（驗證器 `scripts/validate-schedule.cjs`） |
 | 每週空格排程 | `skills/blanktime-weekly-planner/` | 先做考前可行性診斷，再產出 `events`-only `blanktime.schedule/v1` |
 
