@@ -101,5 +101,13 @@ const guide=C.buildDailyStudyGuide({catalogRows:[{courseId:self.courseId,title:'
 assert.equal(guide.learn[0].learningDays,8);assert.equal(guide.learn[1].quota,1);
 const plan=P.createPlan(schedule,guide.learn.flatMap(x=>x.recommended),date,1,now,null,{preservePlans:true});
 assert(plan.events.some(e=>e.type==='rest'&&P.minutes(e.end)-P.minutes(e.start)>=30));
-assert(plan.events.some(e=>e.type==='flex'&&P.minutes(e.end)-P.minutes(e.start)>=30));
+assert(!plan.events.some(e=>e.type==='flex'||e.title==='讀書後休息'),'daily preview writes no flex or after-study rest cards');
+assert(plan.reservedFlex.length===1&&plan.reservedFlex[0].forDate===date&&P.minutes(plan.reservedFlex[0].end)-P.minutes(plan.reservedFlex[0].start)>=30,'daily preview reports the reserved blank flex gap');
+for(const e of plan.events.filter(x=>x.type==='study'))assert(P.minutes(e.end)<=P.minutes(plan.reservedFlex[0].start)||P.minutes(e.start)>=P.minutes(plan.reservedFlex[0].end));
+{const two=JSON.parse(JSON.stringify(sample));two.courseId='bundle-guide';const c0=two.lessons[0].concepts[0];two.lessons[0].concepts.push({...JSON.parse(JSON.stringify(c0)),id:c0.id+'-b',title:c0.title+'（續）'});two.study[0].tasks.push({...two.study[0].tasks[0],conceptId:c0.id+'-b',prerequisiteIds:[]});
+ const args={catalogRows:[{courseId:two.courseId,title:'合排'}],packages:{[two.courseId]:two},getProgress:()=>[],getMastery:()=>({}),getMeta:()=>({}),now};
+ const g=C.buildDailyStudyGuide({...args,schedule:P.blank()}),task=g.learn[0].recommended[0];
+ assert.deepEqual(task.conceptIds,[c0.id,c0.id+'-b'],'two 30-minute lessons are one bundled recommendation');assert.equal(task.minutes,60,'recommended minutes match createPlan whole hours');
+ const booked=P.blank();booked.events=[{id:'b',title:'已排',type:'study',source:'plan',date,start:'15:00',end:'16:00',courseId:two.courseId,conceptIds:[c0.id+'-b'],conceptId:c0.id+'-b',importance:0,updatedAt:1}];
+ assert.equal(C.buildDailyStudyGuide({...args,schedule:booked}).learn[0].recommended[0].event?.id,'b','an existing slot sharing any bundled concept is recognized as already scheduled');}
 console.log('PASS: study state, mock graduation and coverage, mastery, notes LWW and backup, search, cheat sheet, daily scheduling.');

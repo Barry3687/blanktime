@@ -1,4 +1,4 @@
 interface:
   display_name: "留白日程每週排程"
-  short_description: "依每週空格、課表與教材進度安排讀書，保留正式休息與每日彈性時間"
-  default_prompt: "使用 $blanktime-weekly-planner 依我提供的本週空格、期限與教材觀念安排時間，保留休息與彈性，輸出可預覽匯入留白日程的 JSON。"
+  short_description: "依每週空格、課表與教材進度排 1–2 小時讀書區塊（1 小時可合排 2 個 30 分鐘單元），彈性時間直接留空"
+  default_prompt: "使用 $blanktime-weekly-planner 依我提供的本週空格、期限與教材觀念安排時間：1 小時可合排 2 個連貫 30 分鐘單元（conceptIds）、依章節連貫度排 1–2 小時區塊並分散早午晚、同科連讀 ≤ 2 小時且每日 ≤ 3 小時，不輸出讀書後休息或彈性時間卡片（彈性時間留空並在回覆中列出），輸出可預覽匯入留白日程的 JSON。"

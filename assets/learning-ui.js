@@ -150,6 +150,7 @@
       hubPreview={courseId:hubId,plan,base:JSON.stringify(state),owner:S.owner};preview.append(node('p',row.deadlineTitle+' · '+new Date(row.at).toLocaleString('zh-TW')+' · '+row.countdown));
       for(const event of plan.events){const p=node('p',event.date+' '+event.start+'–'+event.end+' '+event.title);if(event.type==='study')p.className='hub-study-suggestion';preview.append(p);}
       for(const pending of plan.pending){const p=node('p','待安排：'+pending.title+'・尚需 '+pending.minutes+' 分鐘。'+pending.reason);p.className='planner-warning';preview.append(p);}for(const warning of plan.warnings)preview.append(node('p',warning));
+      if(plan.reservedFlex?.length)preview.append(node('p','已保留空白彈性時間（不建立卡片）：'+plan.reservedFlex.map(f=>f.date.slice(5)+' '+f.start+'–'+f.end).join('、'),'plan-flex-note'));
       if(deadlineDay>P.addDays(from,13))preview.append(node('p','此預覽只計算未來14天，較晚的課次需分批接續規劃。'));
       if(!tasks.length)preview.append(node('p','全部觀念已理解，目前沒有待安排的學習任務。'));
       $('hub-plan-apply').hidden=!plan.events.some(e=>e.type==='study');

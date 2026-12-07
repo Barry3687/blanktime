@@ -80,4 +80,7 @@ const imported=I.prepareIcsImport({...P.blank(),events:[{...parsed.events[0],id:
 assert.equal(imported.duplicates,2);
 assert(imported.events.every(e=>e.type==='exam'&&e.includeCalendar&&e.includeMatrix));
 assert.equal(I.prepareIcsImport(imported.nextState,input).events.length,0);
+{const ev=extra=>({id:'ci-1',date:'2026-11-29',start:'13:00',end:'14:00',title:'多單元讀書',type:'study',courseId:'physics',...extra});
+ const ok=S.prepareScheduleImport(P.blank(),doc([],[ev({conceptIds:['c1','c2']})]),'append',now);assert.deepEqual(ok.nextState.events[0].conceptIds,['c1','c2']);
+ for(const bad of [[],['c1',''],'c1',[1],Array.from({length:21},(_,i)=>'c'+i),['x'.repeat(201)]])assert.throws(()=>S.prepareScheduleImport(P.blank(),doc([],[ev({conceptIds:bad})]),'append',now),/conceptIds|觀念清單/);}
 console.log('PASS: schedule prompts, tolerant extraction, append/merge/replace and privacy validation, ICS time zones, duplicates, escapes and invalid entries.');
