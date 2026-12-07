@@ -27,7 +27,7 @@
     lines.push('本領域五步教學：'+style.steps+'。'+style.practice,
       '兩階段與品質硬門檻：先總目錄＋批次規劃表，再按確認範圍精寫（明確選直接首批／原地重寫則照本輪範圍）。每批合計最多10課；N≤10的單章完整交付，相鄰小章合計≤10可同批且保留獨立chapterId。N>10用k=ceil(N/10)取最少批數，q=floor(N/k)、r=N%k，前r批各q+1課、其餘各q課。如12→6/6、14→7/7、20→10/10、36→9/9/9/9、11→6/5；各子章用獨立遞增chNN防撞。不得把單課壓成口號、重複模板，takeaway／直覺／key分工；quiz.solution完整詳解不可複製examShortcut。',
       '使用 blanktime.study-package/v1。每批只含本批完整章的lessons／study；tasks用30／60分鐘，prerequisiteIds只填本章存在且較早的觀念，跨章先備寫concept.prerequisites文字；quiz有唯一正解的四選一與四項解析。已有教材在網站選「合併新增／原地更新章節」，不整份取代。',
-      '省Token但不省教學：同對話回覆「繼續」接下一批；支援寫檔時直接寫UTF-8 minified batch-01.json等檔案，每批立即驗證並提供下載，不先印全文草稿再印JSON。全部完成後回覆「合併」，以程式合併已有檔案並驗證，勿由AI重寫整份。純聊天室則輸出單行JSON，網站逐批合併。',
+      '省Token但不省教學：同對話回覆「繼續」接下一批；支援寫檔時直接寫UTF-8 精簡檔案。單章以「第N章、標題.json」命名，例如「第1章、MOSFET基礎.json」，lesson.title 必須與去副檔名的檔名相同。多章用「第4-5章、標題A與標題B.json」，各章仍使用自己的「第N章、標題」。移除或替換檔名內的斜線、反斜線、冒號、星號、問號、雙引號、角括號與直線符號，每批立即驗證並提供下載，不先印全文草稿再印JSON。全部完成後回覆「合併」，以程式合併已有檔案並驗證，勿由AI重寫整份。純聊天室則輸出單行JSON，網站逐批合併。',
       '每批僅挑最必要的1～3課畫圖（可0），其餘比較／步驟用table/list。SVG黑底#0D0E12、白線#F4F4F6、輔助#8C92A4，必填svg/alt/caption、正數viewBox、≤40960 bytes；僅svg-safety.js白名單靜態幾何與文字，禁止script／foreignObject／style／事件／外連，僅同圖defs marker可url(#id)。',
       '自編四選一或無選項短題確實需要電路圖、波形、幾何或空間示意時，可選填 quiz.diagram／practice.diagram，使用同一安全黑底白線 SVG 規格（kind: "svg"，type 可省略或填 "diagram"）。圖、alt 與 caption 只能提供題目已知條件，不可標出答案數值、解法或洩漏正解；不需要圖就省略。',
       '每次交付僅4～6行簡短回報：本批觀念數、真實來源頁次或自學規劃依據、實際驗證結果、warnings、下載與「進度：已完成X/Y章（第b/k批），還剩N個章節（M批）；下一批…，回覆『繼續』」。無確切總目錄必寫「尚未建立整學期總目錄，無法計算剩餘章節數」，不得猜數字。最後一批明示剩0章，可回覆『合併』或網站逐批匯入。',
@@ -102,6 +102,34 @@
       results.push({chapterId:chapter.id,chapterTitle:chapter.title,chapterIndex,conceptId:concept.id,conceptIndex,title:concept.title,completed:done.has(concept.id),snippet});
     }return results;
   }
+  // One course-wide search across concepts, chapters, Markdown notes and linked exams or assignments. Plain text only.
+  function searchCourseWorkspace({pkg=null,query='',completed=[],notes={},courseNotes=[],events=[],chapterFolders={},folders={}}={}){
+    const plain=value=>String(value??'').normalize('NFKC').replace(/\s+/g,' ').trim();
+    const words=plain(query).toLowerCase().split(/\s+/).filter(Boolean);if(!words.length)return [];
+    const snip=(text,fallback='')=>{const source=plain(text)||plain(fallback),lower=source.toLowerCase(),hit=words.map(w=>lower.indexOf(w)).filter(i=>i>=0).sort((a,b)=>a-b)[0]??0,at=Math.max(0,hit-32);return (at?'…':'')+source.slice(at,at+140)+(source.length>at+140?'…':'');};
+    const matches=parts=>{const hay=parts.map(plain).join(' ').toLowerCase();return words.every(w=>hay.includes(w));};
+    const best=parts=>parts.map(plain).filter(Boolean).reduce((top,text)=>{const n=words.filter(w=>text.toLowerCase().includes(w)).length;return n>top.n?{n,text}:top;},{n:-1,text:''}).text;
+    const out=searchCourseConcepts(pkg,query,{completed,notes}).map(r=>({...r,kind:'concept',badge:'觀念',subtitle:r.chapterTitle}));
+    const done=new Set(completed),folderOf=id=>{const f=chapterFolders?.[id]?.folderId;return f&&folders?.[f]&&!folders[f].deleted?folders[f].name:'';};
+    for(const [chapterIndex,chapter] of (pkg?.lessons||[]).entries()){
+      const folder=folderOf(chapter.id);if(!matches([chapter.title,folder]))continue;
+      const list=chapter.concepts||[],target=list.find(c=>!done.has(c.id))||list[0];
+      out.push({kind:'chapter',badge:'章節',chapterId:chapter.id,chapterIndex,conceptId:target?.id||null,title:chapter.title,subtitle:(folder?folder+' · ':'')+list.length+' 課 · 已理解 '+list.filter(c=>done.has(c.id)).length,snippet:snip(best([chapter.title,folder]))});
+    }
+    const noteRows=Array.isArray(courseNotes)?courseNotes:Object.entries(courseNotes||{}).map(([id,row])=>({...row,id}));
+    for(const row of noteRows){
+      if(!row||row.deleted)continue;const tags=(row.tags||[]).map(t=>'#'+String(t).replace(/^#/,''));
+      if(!matches([row.title,row.content,...tags]))continue;
+      out.push({kind:'note',badge:'筆記',noteId:row.id,title:plain(row.title),subtitle:tags.join(' '),snippet:snip(best([row.content,...tags,row.title]),row.content)});
+    }
+    for(const e of events||[]){
+      if(!e||!['exam','assignment','report'].includes(e.type))continue;
+      const label={exam:'考試',assignment:'作業',report:'報告'}[e.type],when=[e.date,e.start].filter(Boolean).join(' ')||String(e.deadline||'').slice(0,10);
+      if(!matches([e.title,e.note,e.date,label,when]))continue;
+      out.push({kind:'event',badge:'考試／作業',eventId:e.id,title:plain(e.title),subtitle:label+(when?' · '+when:'')+(e.completed?' · 已完成':''),snippet:snip(best([e.note,e.title,when]),e.note||e.title)});
+    }
+    return out;
+  }
   function next(pkg,completed=[],last=''){
     const all=pkg.lessons.flatMap(l=>l.concepts.map(c=>({chapterId:l.id,conceptId:c.id})));
     const done=new Set(completed),pending=x=>!done.has(x.conceptId);
@@ -116,12 +144,65 @@
   function position(x,y,width,height,vw,vh){return {left:Math.max(8,Math.min(x,vw-width-8)),top:Math.max(8,Math.min(y,vh-height-8))};}
   function moved(start,point){return Math.hypot(point.x-start.x,point.y-start.y)>10;}
   function recent(ids,courses){if(!Array.isArray(ids))ids=[];return [...new Set([...ids,...Object.keys(courses)])].filter(id=>Object.hasOwn(courses,id));}
-  function courseTasks(pkg,completed,mastery,schedule){
-    const tasks=[],deadline=P.courseDeadline(schedule,pkg.courseId).at;
-    for(const chapter of pkg.study){const lesson=pkg.lessons.find(l=>l.id===chapter.chapterId),grade=mastery[lesson.id]||chapter.mastery,chapterIndex=pkg.lessons.indexOf(lesson)+1;
-      for(const task of chapter.tasks){if(completed.includes(task.conceptId))continue;const index=lesson.concepts.findIndex(c=>c.id===task.conceptId),concept=lesson.concepts[index];
-        tasks.push({id:pkg.courseId+':'+task.conceptId,title:formalTitle(pkg,schedule)+'・第'+chapterIndex+'章・第'+(index+1)+'課 '+concept.title,courseId:pkg.courseId,conceptId:concept.id,chapterId:lesson.id,mastery:grade||null,minutes:['F','C'].includes(grade)?60:task.minutes,deadline,importance:({F:85,C:75,B:60,A:40,'A+':25})[grade]||65,prerequisites:task.prerequisiteIds.filter(id=>!completed.includes(id)).map(id=>pkg.courseId+':'+id)});
-      }}return tasks;
+  // Whole-hour study tasks that never jump ahead of an unfinished lesson or chapter.
+  // order 'chapter' chains every lesson of a course; 'weak' visits F/C chapters first but still chains lessons inside a chapter.
+  const WEAK_RANK={F:0,C:1,'':2,B:3,A:4,'A+':5};
+  function courseTasks(pkg,completed,mastery,schedule,options={}){
+    const order=options.order==='weak'?'weak':'chapter',only=options.chapterIds?new Set(options.chapterIds):null,now=options.now??Date.now();
+    const done=new Set(completed),deadline=P.courseDeadline(schedule,pkg.courseId).at,days=deadline?Math.ceil((Date.parse(deadline)-now)/DAY):null;
+    const rows=[];
+    for(const chapter of pkg.study||[]){const lesson=pkg.lessons.find(l=>l.id===chapter.chapterId);if(!lesson||only&&!only.has(lesson.id))continue;
+      const grade=mastery[lesson.id]||chapter.mastery||'',chapterIndex=pkg.lessons.indexOf(lesson);
+      for(const task of chapter.tasks||[]){if(done.has(task.conceptId))continue;const lessonIndex=lesson.concepts.findIndex(c=>c.id===task.conceptId);if(lessonIndex<0)continue;rows.push({task,lesson,concept:lesson.concepts[lessonIndex],grade,chapterIndex,lessonIndex});}}
+    const rank=r=>WEAK_RANK[r.grade]??2;
+    rows.sort((a,b)=>(order==='weak'?rank(a)-rank(b):0)||a.chapterIndex-b.chapterIndex||a.lessonIndex-b.lessonIndex);
+    const tasks=[];
+    for(const [sequence,row] of rows.entries()){
+      const id=pkg.courseId+':'+row.task.conceptId,prev=rows[sequence-1],chained=prev&&(order==='chapter'||prev.lesson.id===row.lesson.id)?[pkg.courseId+':'+prev.task.conceptId]:[];
+      const base=['F','C'].includes(row.grade)?60:row.task.minutes,label=row.grade||'未評估';
+      const reason=(order==='weak'?'弱章優先（'+label+'）· 照課次推進':(days===null?'平穩自學 · 照章節順序':'照章節順序 · 熟悉度 '+label))+(days!==null?' · 距考試 '+Math.max(0,days)+' 天':'');
+      tasks.push({id,title:formalTitle(pkg,schedule)+'・第'+(row.chapterIndex+1)+'章・第'+(row.lessonIndex+1)+'課 '+row.concept.title,courseId:pkg.courseId,conceptId:row.concept.id,chapterId:row.lesson.id,chapterIndex:row.chapterIndex,lessonIndex:row.lessonIndex,sequence,mastery:row.grade||null,minutes:Math.max(60,Math.ceil((base||60)/60)*60),deadline,importance:({F:85,C:75,B:60,A:40,'A+':25})[row.grade]||65,reason,prerequisites:[...new Set([...(row.task.prerequisiteIds||[]).filter(x=>!done.has(x)).map(x=>pkg.courseId+':'+x),...chained])]});
+    }
+    return tasks;
+  }
+  // Everything an outside AI needs to judge "can I finish before the exam" and plan the week. No names, IDs of people or credentials.
+  const AI_RULES={studyUnitMinutes:60,maxSameCourseRunMinutes:120,maxSameCourseDailyMinutes:180,minRestMinutes:30,minFlexMinutes:30};
+  function buildAiSchedulePayload({schedule,packages={},progress=()=>[],mastery=()=>({}),from,order='chapter',now=Date.now(),excludedChapterKeys=[]}={}){
+    const excluded=new Set(excludedChapterKeys||[]);
+    const today=P.dateKey(new Date(now)),start=from||today,to=P.addDays(start,6),future=e=>Date.parse(P.eventDeadline(e))>now;
+    const open=(schedule.events||[]).filter(e=>!e.completed&&['exam','assignment','report'].includes(e.type)&&future(e));
+    const examsAndDeadlines=[...open.map(e=>({courseId:e.courseId||null,title:e.title,type:e.type,date:e.date,start:e.start||null,end:e.end||null,deadline:P.eventDeadline(e),note:e.note||''})),
+      ...Object.entries(schedule.deadlines||{}).filter(([,d])=>d?.at&&Date.parse(d.at)>now).map(([courseId,d])=>({courseId,title:'各科期限',type:'courseDeadline',date:P.dateKey(new Date(d.at)),start:null,end:null,deadline:d.at,note:''}))].sort((x,y)=>Date.parse(x.deadline)-Date.parse(y.deadline));
+    const exams=examsAndDeadlines.filter(e=>e.type==='exam'||e.type==='courseDeadline'),latest=exams.length?exams.at(-1):null,latestDate=latest?P.dateKey(new Date(latest.deadline)):null;
+    const freeSlots=P.weeklyFreeSlots(schedule,start),laterWeeks=[];
+    if(latestDate&&latestDate>to)for(let week=P.addDays(start,7),n=0;week<=latestDate&&n<12;week=P.addDays(week,7),n++){
+      const minutes=P.weeklyFreeSlots(schedule,week).flatMap(d=>d.slots).filter(slot=>slot.date<=latestDate).reduce((sum,slot)=>sum+slot.minutes,0);
+      laterWeeks.push({from:week,to:P.addDays(week,6),freeMinutes:minutes});
+    }
+    const existingSchedule=[];for(let i=0;i<7;i++){const date=P.addDays(start,i);for(const e of P.forDay(schedule,date)){if(!e.start&&e.type!=='holiday')continue;existingSchedule.push({date,title:e.title,type:e.type,start:e.start||null,end:e.end||null,courseId:e.courseId||e.linkedCourseId||null,code:P.normalizeCourseCode(e.code||'')||undefined,completed:!!e.completed});}}
+    const courses=Object.values(packages).map(pkg=>{
+      const done=new Set(progress(pkg.courseId)),grades=mastery(pkg.courseId),total=pkg.lessons.reduce((n,l)=>n+l.concepts.length,0);
+      const chapters=pkg.lessons.map((lesson,chapterIndex)=>{const plan=(pkg.study||[]).find(s=>s.chapterId===lesson.id),grade=grades[lesson.id]||plan?.mastery||'';
+        const remaining=lesson.concepts.map((c,lessonIndex)=>({c,lessonIndex})).filter(x=>!done.has(x.c.id)).map(({c,lessonIndex})=>{const task=plan?.tasks?.find(t=>t.conceptId===c.id);return {conceptId:c.id,lessonIndex,title:c.title,minutes:Math.max(60,Math.ceil((task?.minutes||60)/60)*60),prerequisiteIds:(task?.prerequisiteIds||[]).filter(id=>!done.has(id))};});
+        return {chapterId:lesson.id,chapterIndex,title:lesson.title,included:!excluded.has(pkg.courseId+'|'+lesson.id),mastery:grade||'未評估',totalConcepts:lesson.concepts.length,completedConcepts:lesson.concepts.length-remaining.length,remainingConcepts:remaining.length,remainingConceptList:remaining};});
+      const picked=chapters.filter(c=>c.included),remainingMinutes=picked.flatMap(c=>c.remainingConceptList).reduce((n,c)=>n+c.minutes,0),exam=examsAndDeadlines.find(e=>e.courseId===pkg.courseId&&(e.type==='exam'||e.type==='courseDeadline'));
+      return {courseId:pkg.courseId,title:formalTitle(pkg,schedule),totalChapters:pkg.lessons.length,totalConcepts:total,completedConcepts:total-chapters.reduce((n,c)=>n+c.remainingConcepts,0),remainingConcepts:chapters.reduce((n,c)=>n+c.remainingConcepts,0),includedRemainingConcepts:picked.reduce((n,c)=>n+c.remainingConcepts,0),estimatedRemainingHours:remainingMinutes/60,nearestExam:exam?{title:exam.title,date:exam.date,start:exam.start,deadline:exam.deadline,daysLeft:Math.max(0,Math.ceil((Date.parse(exam.deadline)-now)/DAY))}:null,chapters};
+    });
+    const thisWeek=freeSlots.flatMap(d=>d.slots).reduce((n,s)=>n+s.minutes,0);
+    return {format:'blanktime.ai-schedule-input/v1',generatedAt:new Date(now).toLocaleString('sv-SE',{timeZone:'Asia/Taipei'})+' (Asia/Taipei)',
+      planWindow:{from:start,to,today,latestExamDate:latestDate,daysUntilLatestExam:latest?Math.max(0,Math.ceil((Date.parse(latest.deadline)-now)/DAY)):null,freeMinutesThisWeek:thisWeek,freeMinutesBeforeLatestExam:thisWeek+laterWeeks.reduce((n,w)=>n+w.freeMinutes,0)},
+      rules:{prefs:{dayStart:schedule.prefs.dayStart,dayEnd:schedule.prefs.dayEnd,maxStudyMinutes:schedule.prefs.maxStudyMinutes},...AI_RULES,order:order==='weak'?'weak':'chapter'},
+      freeSlots,laterWeeks,existingSchedule,examsAndDeadlines,courses};
+  }
+  function buildAiSchedulePrompt(payload,skillUrl){
+    const r=payload.rules;
+    return ['請使用留白日程每週排程 Skill：'+skillUrl,
+      '以繁體中文規劃 '+payload.planWindow.from+' 至 '+payload.planWindow.to+'，目前台北時間為 '+payload.generatedAt+'。過去時段不可安排。',
+      '第一步：先做「考前完成可行性評估」。逐科核對總課數、剩餘課數（每課以整數小時計）、考試時間與考前可用空檔（freeSlots、laterWeeks），明確回答：考試前能不能把全部章節完成？共需幾小時、考前可用幾小時？若來不及，具體建議如何調整每日讀書上限或取捨（例如先聚焦弱章），不可壓縮休息或默默漏排。',
+      '第二步：依下列規則排出本週時間表：讀書一律整數小時（'+r.studyUnitMinutes+' 分鐘的倍數，不排 30 分鐘或 1.5 小時），優先從整點開始；同一科每次連續最多 '+r.maxSameCourseRunMinutes/60+' 小時、每日最多 '+r.maxSameCourseDailyMinutes/60+' 小時；全天讀書不超過使用者上限 '+r.prefs.maxStudyMinutes+' 分鐘；同科'+(r.order==='weak'?'弱章（F／C）優先，但同章內照課次推進':'照章節與課次順序推進，前章未排完不得先排後章')+'；每段連讀結束後至少休息 '+r.minRestMinutes+' 分鐘（可銜接午餐或晚餐），每日另留至少一段獨立連續 '+r.minFlexMinutes+' 分鐘彈性時間；只用 freeSlots 的空檔，不覆蓋 existingSchedule，跨凌晨依實際日期分開存並避開 23:55–00:00。',
+      '第三步：輸出可貼回「匯入 AI 排好的行程表」逐筆預覽的 events-only JSON：{"format":"blanktime.schedule/v1","courses":[],"events":[{"id":"本次唯一新ID","title":"課名・觀念","type":"study","date":"YYYY-MM-DD","start":"HH:MM","end":"HH:MM","courseId":"沿用提供的ID","conceptId":"沿用提供的ID","note":"安排理由","includeCalendar":false,"includeMatrix":false}]}。休息 type=rest、彈性 type=flex。沿用提供的 courseId／conceptId，不得偽造；不要輸出既有行程。',
+      '章節的 included 為 false 代表使用者這次取消勾選，不可排入，也不計入可行性工時；estimatedRemainingHours 只計算已勾選章節。',
+      '以下是排程資料包（JSON）：',JSON.stringify(payload,null,2)].join('\n');
   }
   function catalog(schedule={},packages={}){
     const groups=new Map(),hash=value=>{let n=14695981039346656037n;for(const ch of value)n=BigInt.asUintN(64,(n^BigInt(ch.codePointAt(0)))*1099511628211n);return n.toString(16);};
@@ -141,9 +222,9 @@
     const row=catalog(schedule,packages).find(r=>r.courseId===targetId);if(!row)throw Error('目標課程已改變，請重新選擇');
     if(row.material&&row.courseId!==packageId)throw Error('這門課已有另一份教材，請更新原教材 courseId，或選擇其他課程');
     const out=JSON.parse(JSON.stringify(schedule)),ids=new Set(row.aliases);
-    for(const c of out.courses)if(row.slotIds.includes(c.id)){c.linkedCourseId=packageId;c.updatedAt=now;}
-    for(const c of out.studyCourses||[])if(row.manualIds.includes(c.id)){c.linkedCourseId=packageId;c.updatedAt=now;}
-    for(const e of out.events)if(ids.has(e.courseId)){e.courseId=packageId;e.updatedAt=now;}
+    for(const c of out.courses)if(row.slotIds.includes(c.id)){c.linkedCourseId=packageId;c.updatedAt=Math.max(now,(c.updatedAt||0)+1);}
+    for(const c of out.studyCourses||[])if(row.manualIds.includes(c.id)){c.linkedCourseId=packageId;c.updatedAt=Math.max(now,(c.updatedAt||0)+1);}
+    for(const e of out.events)if(ids.has(e.courseId)){e.courseId=packageId;e.updatedAt=Math.max(now,(e.updatedAt||0)+1);}
     out.deadlines||={};let current=out.deadlines[packageId];
     for(const id of ids)if(id!==packageId&&out.deadlines[id]?.at){const old=out.deadlines[id];if(current?.at&&current.at!==old.at){out.events.push({id:'migrated-deadline:'+id+':'+now,title:row.title+'・複習期限',courseId:packageId,date:P.dateKey(new Date(old.at)),deadline:old.at,type:'exam',source:'user',importance:95,includeCalendar:true,includeMatrix:true,completed:false,updatedAt:now});}else{current={...old,updatedAt:now};out.deadlines[packageId]=current;}out.deadlines[id]={at:null,updatedAt:now};}
     return P.validate(out);
@@ -189,14 +270,31 @@
   const DAY=86400000;
   const concepts=pkg=>(pkg?.lessons||[]).flatMap(chapter=>chapter.concepts.map(concept=>({chapterId:chapter.id,chapterTitle:chapter.title,conceptId:concept.id,concept})));
   const put=(meta,field,id,value)=>({...meta,[field]:{...meta[field],[id]:value}});
+  function sm2Review(prev={}, {correct,quality,chapterGrade='',now=Date.now()}={}){
+    const oldEF=Number.isFinite(prev?.easeFactor)?prev.easeFactor:2.5;
+    const oldStreak=Number.isSafeInteger(prev?.streak)&&prev.streak>=0?prev.streak:0;
+    const oldInterval=Number.isSafeInteger(prev?.intervalDays)&&prev.intervalDays>=1?prev.intervalDays:1;
+    const weak=['C','F'].includes(chapterGrade);
+    const q=Number.isInteger(quality)&&quality>=0&&quality<=5?quality:!correct?1:oldStreak>=1&&!weak?5:4;
+    const penalty=5-q;
+    const rawEF=oldEF+(0.1-penalty*(0.08+penalty*0.02));
+    const easeFactor=Math.max(1.3,Math.min(3,Math.round(rawEF*100)/100));
+    const streak=q<3?0:oldStreak+1;
+    let intervalDays=streak<2?1:streak===2?6:Math.min(60,Math.max(1,Math.round(oldInterval*easeFactor)));
+    if(weak&&intervalDays>3)intervalDays=Math.min(intervalDays,Math.max(2,Math.floor(intervalDays*0.7)));
+    return {lastReviewedAt:now,intervalDays,streak,easeFactor,updatedAt:now};
+  }
+  function recordMistake(meta,id,now){
+    return put(meta,'mistakes',id,{active:true,wrongCount:(meta.mistakes?.[id]?.wrongCount||0)+1,recoveryStreak:0,updatedAt:now});
+  }
   function recordLessonQuiz(meta,id,{correct,now=Date.now()}){
     if(correct)return {...meta};
-    const out=put(meta,'mistakes',id,{active:true,wrongCount:(meta.mistakes?.[id]?.wrongCount||0)+1,recoveryStreak:0,updatedAt:now});
-    return meta.reviews?.[id]?put(out,'reviews',id,{lastReviewedAt:now,intervalDays:1,streak:0,updatedAt:now}):out;
+    const out=recordMistake(meta,id,now),previous=meta.reviews?.[id];
+    return previous?put(out,'reviews',id,sm2Review(previous,{correct:false,now})):out;
   }
   function recordConceptUnderstood(meta,id,{now=Date.now()}={}){
     const out=put(meta,'visited',id,now);
-    return meta.reviews?.[id]?out:put(out,'reviews',id,{lastReviewedAt:now,intervalDays:1,streak:0,updatedAt:now});
+    return meta.reviews?.[id]?out:put(out,'reviews',id,{lastReviewedAt:now,intervalDays:1,streak:0,easeFactor:2.5,updatedAt:now});
   }
   function computeChapterMastery(lesson,meta={}){
     const ids=lesson.concepts.map(c=>c.id),n=ids.length||1;
@@ -217,15 +315,14 @@
       used.add(id);chapters.add(row.chapterId);
       const m=next.mock?.[id]||{},r=next.reviews?.[id]||{},mistake=next.mistakes?.[id];
       next=put(next,'mock',id,{correctCount:(m.correctCount||0)+Number(correct),wrongCount:(m.wrongCount||0)+Number(!correct),streak:correct?(m.streak||0)+1:0,lastResult:correct?'correct':'wrong',updatedAt:now});
-      if(!correct)next=recordLessonQuiz(next,id,{correct,now});
+      if(!correct)next=recordMistake(next,id,now);
       else if(mistake?.active){
         const recoveryStreak=(mistake.recoveryStreak||0)+1,active=recoveryStreak<2;
         if(!active)graduated++;
         next=put(next,'mistakes',id,{...mistake,recoveryStreak,active,updatedAt:now});
       }
-      const streak=correct?(r.streak||0)+1:0,currentGrade=mastery[row.chapterId]??pkg.study?.find(c=>c.chapterId===row.chapterId)?.mastery;
-      const days=[1,3,7,14,30][Math.min(streak,4)];
-      next=put(next,'reviews',id,{lastReviewedAt:now,intervalDays:correct&&['C','F'].includes(currentGrade)?Math.max(1,Math.floor(days/2)):days,streak,updatedAt:now});
+      const chapterGrade=mastery[row.chapterId]??pkg.study?.find(c=>c.chapterId===row.chapterId)?.mastery;
+      next=put(next,'reviews',id,sm2Review(r,{correct,chapterGrade,now}));
     }
     const grades={...mastery},changes=[];
     for(const lesson of pkg.lessons.filter(l=>chapters.has(l.id))){
@@ -235,12 +332,35 @@
     }
     return {meta:next,mastery:grades,graduated,changes};
   }
-  function dueReviews(pkg,completed=[],mastery={},meta={},now=Date.now()){
+  function examDaysRemaining(schedule,courseId,now=Date.now()){
+    let nearest=Infinity;
+    for(const exam of schedule?.events||[]){
+      if(exam.courseId!==courseId||exam.type!=='exam'||exam.completed)continue;
+      const deadline=Date.parse(P.eventDeadline(exam));
+      if(deadline>now)nearest=Math.min(nearest,deadline);
+    }
+    return Number.isFinite(nearest)?Math.ceil((nearest-now)/DAY):null;
+  }
+  function reviewIntervalDays(review,examDaysLeft=null){
+    if(Number.isFinite(examDaysLeft)&&examDaysLeft>=0&&examDaysLeft<=7){
+      return Math.min(review.intervalDays,Math.max(1,Math.floor(examDaysLeft/2)));
+    }
+    return review.intervalDays;
+  }
+  // One short sentence telling the learner why this question shows up today.
+  function reviewReason(meta,conceptId,examDaysLeft=null,due=false){
+    const r=meta?.reviews?.[conceptId];
+    if(due&&r&&Number.isFinite(examDaysLeft)&&reviewIntervalDays(r,examDaysLeft)<r.intervalDays)return examDaysLeft<=0?'今日考試，這題提前複習':'距考試剩 '+examDaysLeft+' 天，這題提前到今天複習';
+    if(meta?.mistakes?.[conceptId]?.active===true)return '錯題本加強複習（連對 2 次移出）';
+    if(due&&r)return 'SM-2 記憶間隔到期複習';
+    return '';
+  }
+  function dueReviews(pkg,completed=[],mastery={},meta={},now=Date.now(),{examDaysLeft=null}={}){
     const done=new Set(completed);
     return concepts(pkg).flatMap(row=>{
       const r=meta.reviews?.[row.conceptId];if(!r||!done.has(row.conceptId))return [];
-      const dueAt=r.lastReviewedAt+r.intervalDays*DAY;
-      return now>=dueAt?[{...row,dueAt,mastery:mastery[row.chapterId]||''}]:[];
+      const dueAt=r.lastReviewedAt+reviewIntervalDays(r,examDaysLeft)*DAY;
+      return now>=dueAt?[{...row,dueAt,mastery:mastery[row.chapterId]||'',reviewReason:reviewReason(meta,row.conceptId,examDaysLeft,true)}]:[];
     }).sort((a,b)=>a.dueAt-b.dueAt);
   }
   function shuffled(rows,rng){
@@ -248,12 +368,61 @@
     for(let i=out.length-1;i>0;i--){const j=Math.min(i,Math.floor(rng()*(i+1)));[out[i],out[j]]=[out[j],out[i]];}
     return out;
   }
-  function buildMockExam(pkg,{scope='neighbors',anchorChapterId=null,completed=[],mastery={},meta={},count=10,now=Date.now(),rng=Math.random}={}){
+  function activeFolders(meta){
+    return Object.entries(meta?.folders||{}).filter(([,row])=>!row.deleted).map(([id,row])=>({...row,id})).sort((a,b)=>a.order-b.order||(a.id<b.id?-1:a.id>b.id?1:0));
+  }
+  function chapterFolderId(meta,chapterId){
+    const id=meta?.chapterFolders?.[chapterId]?.folderId;
+    return id&&Object.hasOwn(meta.folders||{},id)&&!meta.folders[id].deleted?id:null;
+  }
+  function folderChapterIds(pkg,meta,folderId){
+    const target=folderId==='__unassigned__'?null:folderId;
+    return pkg.lessons.filter(lesson=>chapterFolderId(meta,lesson.id)===target).map(lesson=>lesson.id);
+  }
+  function groupChaptersByFolder(pkg,meta){
+    return [...activeFolders(meta),{id:'__unassigned__',name:'未分類'}].map(folder=>({...folder,chapterIds:folderChapterIds(pkg,meta,folder.id)}));
+  }
+  function chapterFilename(filename){
+    const name=String(filename||'').replace(/\.(?:json|txt)$/i,'').trim();
+    return name.length<=200&&!/^(?:batch[-_ ]?\d+|package|minimal-package|chalkboard-package|study[-_ ]?package)$/i.test(name)?name:'';
+  }
+  function useChapterFilename(pkg,filename){
+    const title=chapterFilename(filename);
+    return title&&pkg.lessons?.length===1?{...pkg,lessons:[{...pkg.lessons[0],title}]}:pkg;
+  }
+  function conceptDiagrams(concept){
+    return [...(concept.sections||[]).flatMap(s=>s.blocks||[]).filter(b=>b.type==='diagram'),concept.quiz?.diagram,concept.practice?.diagram].filter(Boolean);
+  }
+  function noteFromConcepts(pkg,meta,{ids=[],diagrams=[],takeaway=true,formulas=true,shortcuts=true,personal=true}={}){
+    const selected=new Set(ids),illustrated=new Set(diagrams),blocks=[];
+    const rows=new Map(buildCheatSheet(pkg,{studyMeta:meta,includeDiagrams:false}).map(row=>[row.conceptId,row]));
+    const wiki=text=>text.replace(/[\[\]|\r\n]/g,' ').trim();
+    for(const lesson of pkg.lessons){
+      const entries=lesson.concepts.filter(c=>selected.has(c.id));
+      if(!entries.length)continue;
+      blocks.push('## '+lesson.title);
+      for(const c of entries){
+        const row=rows.get(c.id);
+        blocks.push('### [['+c.id+'|'+wiki(c.title)+']]');
+        if(takeaway)blocks.push(...[row.takeaway,...row.keys].filter(Boolean).map(x=>'- '+x));
+        if(formulas)blocks.push(...row.formulas.map(x=>'$$\n'+x.replace(/^\s*(?:\$\$?|\\\[|\\\()|\s*(?:\$\$?|\\\]|\\\))\s*$/g,'').trim()+'\n$$'));
+        if(shortcuts&&row.shortcuts.length)blocks.push('> [!tip] 考場速解\n'+row.shortcuts.flatMap(x=>x.split('\n').map(line=>'> '+line)).join('\n'));
+        if(shortcuts&&row.alerts.length)blocks.push('> [!warning] 避雷提醒\n'+row.alerts.flatMap(x=>x.split('\n').map(line=>'> '+line)).join('\n'));
+        if(personal&&row.personalNote)blocks.push('**我的單課筆記**\n\n'+row.personalNote);
+        if(illustrated.has(c.id))conceptDiagrams(c).forEach((diagram,index)=>{
+          if(diagram.kind==='svg')blocks.push('![[diagram:'+c.id+'#'+(index+1)+'|'+wiki(diagram.caption||diagram.alt||'圖解')+']]');
+        });
+      }
+    }
+    return blocks.filter(Boolean).join('\n\n');
+  }
+  function buildMockExam(pkg,{scope='neighbors',anchorChapterId=null,folderId=null,completed=[],mastery={},meta={},count=10,now=Date.now(),examDaysLeft=null,rng=Math.random}={}){
     const seen=new Set([...completed,...Object.keys(meta.visited||{})]);
-    const pool=concepts(pkg).filter(row=>seen.has(row.conceptId)&&row.concept.quiz?.options.length===4);
-    const due=new Set(dueReviews(pkg,completed,mastery,meta,now).map(r=>r.conceptId));
+    const allowed=scope==='folder'?new Set(folderChapterIds(pkg,meta,folderId)):null;
+    const pool=concepts(pkg).filter(row=>(!allowed||allowed.has(row.chapterId))&&seen.has(row.conceptId)&&row.concept.quiz?.options.length===4);
+    const due=new Set(dueReviews(pkg,completed,mastery,meta,now,{examDaysLeft}).map(r=>r.conceptId));
     const active=row=>meta.mistakes?.[row.conceptId]?.active===true;
-    const focused=scope==='due'?pool.filter(r=>due.has(r.conceptId)):scope==='mistakes'?pool.filter(active):pool.filter(r=>meta.bookmarks?.[r.conceptId]?.starred);
+    const focused=scope==='folder'?pool:scope==='due'?pool.filter(r=>due.has(r.conceptId)):scope==='mistakes'?pool.filter(active):pool.filter(r=>meta.bookmarks?.[r.conceptId]?.starred);
     const limit=count==='all'?Infinity:Math.max(0,Number(count)||0);
     let chosen;
     if(scope==='quick5'){
@@ -276,14 +445,15 @@
       const used=new Set(chosen.map(r=>r.conceptId));
       chosen.push(...[...nearby,...extras].filter(r=>!used.has(r.conceptId)).slice(0,total-chosen.length));
     }
-    return {questions:chosen.map(row=>({...row,optionOrder:shuffled([0,1,2,3],rng)})),seenCount:pool.length,message:!pool.length?'先閱讀至少 1 個觀念，即可開啟模擬考':'此範圍沒有可作答的觀念。'};
+    return {questions:chosen.map(row=>({...row,optionOrder:shuffled([0,1,2,3],rng),reviewReason:reviewReason(meta,row.conceptId,examDaysLeft,due.has(row.conceptId))})),seenCount:pool.length,message:scope==='folder'&&!pool.length?(allowed.size?'這個資料夾尚無已讀且可作答的觀念。':'這個資料夾尚無章節。'):!pool.length?'先閱讀至少 1 個觀念，即可開啟模擬考':'此範圍沒有可作答的觀念。'};
   }
   function buildDailyStudyGuide({catalogRows,packages,getProgress,getMastery,getMeta,schedule,now=Date.now()}){
     const date=P.dateKey(new Date(now)),review=[],learn=[];
     for(const row of catalogRows){
       const id=row.courseId,pkg=packages[id];if(!pkg)continue;
       const completed=getProgress(id),mastery=getMastery(id),meta=getMeta(id);
-      const due=dueReviews(pkg,completed,mastery,meta,now),wrong=concepts(pkg).filter(r=>meta.mistakes?.[r.conceptId]?.active);
+      const examDaysLeft=examDaysRemaining(schedule,id,now);
+      const due=dueReviews(pkg,completed,mastery,meta,now,{examDaysLeft}),wrong=concepts(pkg).filter(r=>meta.mistakes?.[r.conceptId]?.active);
       const upcoming=schedule.events.filter(e=>e.courseId===id&&!e.completed&&['exam','assignment','report'].includes(e.type)&&Date.parse(P.eventDeadline(e))>now),legacy=schedule.deadlines?.[id];
       const deadline=P.courseDeadline({...schedule,events:upcoming,deadlines:{[id]:Date.parse(legacy?.at)>now?legacy:null}},id).at;
       const days=deadline?Math.max(1,Math.ceil((Date.parse(deadline)-now)/DAY)):null;
@@ -312,17 +482,17 @@
     }
     return {date,availableMinutes,review,learn,pending};
   }
-  function buildCheatSheet(pkg,{mastery={},studyMeta={},chapterIds=null,weakOnly=false,focusOnly=false,notesOnly=false,includeDiagrams=true,includeTables=false}={}){
-    const selected=chapterIds===null?null:new Set(chapterIds);
+  function buildCheatSheet(pkg,{mastery={},studyMeta={},chapterIds=null,folderId=null,weakOnly=false,focusOnly=false,notesOnly=false,includeDiagrams=true,includeTables=false}={}){
+    const selected=chapterIds===null?null:new Set(chapterIds),folder=folderId===null?null:new Set(folderChapterIds(pkg,studyMeta,folderId));
     return concepts(pkg).flatMap(({chapterId,chapterTitle,conceptId,concept})=>{
       const grade=mastery[chapterId]??pkg.study?.find(c=>c.chapterId===chapterId)?.mastery??'';
       const mistake=studyMeta.mistakes?.[conceptId]?.active===true,starred=studyMeta.bookmarks?.[conceptId]?.starred===true,personalNote=studyMeta.notes?.[conceptId]?.text||'';
-      if(selected&&!selected.has(chapterId)||weakOnly&&!['','C','F'].includes(grade)||focusOnly&&!mistake&&!starred||notesOnly&&!personalNote.trim())return [];
+      if(folder&&!folder.has(chapterId)||selected&&!selected.has(chapterId)||weakOnly&&!['','C','F'].includes(grade)||focusOnly&&!mistake&&!starred||notesOnly&&!personalNote.trim())return [];
       const blocks=(concept.sections||[]).flatMap(section=>section.blocks||[]),boxes=variant=>blocks.filter(b=>b.type==='box'&&b.variant===variant).map(b=>[b.title,b.text,...(b.items||[]),...(b.lines||[])].filter(Boolean).join(' ')).filter(Boolean);
       const shortcuts=[...new Set([...boxes('shortcut'),concept.quiz?.examShortcut].filter(Boolean).map(s=>s.trim()))];
       const copy=type=>JSON.parse(JSON.stringify(blocks.filter(b=>b.type===type)));
-      return [{chapterId,chapterTitle,conceptId,title:concept.title,mastery:grade,mistake,starred,takeaway:concept.takeaway||'',formulas:[...new Set(blocks.filter(b=>['formula','box'].includes(b.type)).map(b=>b.formula).filter(Boolean))],keys:boxes('key'),shortcuts,alerts:boxes('note'),diagrams:includeDiagrams?copy('diagram'):[],tables:includeTables?copy('table'):[],personalNote}];
+      return [{chapterId,chapterTitle,conceptId,title:concept.title,mastery:grade,mistake,starred,takeaway:concept.takeaway||'',formulas:[...new Set(blocks.filter(b=>['formula','box'].includes(b.type)).map(b=>b.formula||(b.type==='formula'?b.text:'')).filter(Boolean))],keys:boxes('key'),shortcuts,alerts:boxes('note'),diagrams:includeDiagrams?copy('diagram'):[],tables:includeTables?copy('table'):[],personalNote}];
     });
   }
-  const api={formalTitle,recordLessonQuiz,recordConceptUnderstood,applyMockExamResults,computeChapterMastery,buildMockExam,dueReviews,buildDailyStudyGuide,buildCheatSheet,nextChapterPrefix,buildStudyPrompt,extractPackageJson,buildFixPrompt,searchCourseConcepts,normalizePackage,sameContent,automaticRevision,mergeChapters,removeConceptPlans,nextAvailableCourseId,prepareMaterialImport,removeChapter,catalog,catalogSummary,bindMaterial,summary,next,position,moved,recent,courseTasks};if(typeof module!=='undefined')module.exports=api;else scope.BlanktimeLearningCore=api;
+  const api={buildAiSchedulePayload,buildAiSchedulePrompt,activeFolders,chapterFolderId,folderChapterIds,groupChaptersByFolder,chapterFilename,useChapterFilename,conceptDiagrams,noteFromConcepts,formalTitle,sm2Review,examDaysRemaining,reviewIntervalDays,recordLessonQuiz,recordConceptUnderstood,applyMockExamResults,computeChapterMastery,buildMockExam,dueReviews,reviewReason,buildDailyStudyGuide,buildCheatSheet,nextChapterPrefix,buildStudyPrompt,extractPackageJson,buildFixPrompt,searchCourseConcepts,searchCourseWorkspace,normalizePackage,sameContent,automaticRevision,mergeChapters,removeConceptPlans,nextAvailableCourseId,prepareMaterialImport,removeChapter,catalog,catalogSummary,bindMaterial,summary,next,position,moved,recent,courseTasks};if(typeof module!=='undefined')module.exports=api;else scope.BlanktimeLearningCore=api;
 })(typeof window==='undefined'?globalThis:window);

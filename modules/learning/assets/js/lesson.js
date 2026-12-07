@@ -97,7 +97,7 @@ function refreshProgress() {
   if (!savedProgress.available && view.querySelector("#storage-note")) view.querySelector("#storage-note").textContent = "瀏覽器無法保存進度，本次仍可閱讀。";
   const nav = view.querySelector("#concept-nav");
   let feedback=view.querySelector('#chapter-feedback');
-  if(!feedback){feedback=element('section',undefined,'chapter-feedback');feedback.id='chapter-feedback';const label=element('p');label.id='chapter-progress-label';label.setAttribute('role','status');const bar=element('progress');bar.id='chapter-mini-progress';bar.setAttribute('aria-label','本章理解進度');const toggle=button('只看未理解',()=>{onlyUnlearned=!onlyUnlearned;refreshProgress();});toggle.id='concept-filter';toggle.setAttribute('aria-pressed','false');feedback.append(label,bar,toggle);nav.before(feedback);}
+  if(!feedback){feedback=element('section',undefined,'chapter-feedback');feedback.id='chapter-feedback';const label=element('p');label.id='chapter-progress-label';label.setAttribute('role','status');const bar=element('progress');bar.id='chapter-mini-progress';bar.setAttribute('aria-label','本章理解進度');const toggle=button('只看未理解',()=>{onlyUnlearned=!onlyUnlearned;refreshProgress();},'concept-filter-toggle');toggle.id='concept-filter';toggle.setAttribute('aria-pressed','false');feedback.append(label,bar,toggle);nav.before(feedback);}
   feedback.querySelector('#chapter-progress-label').textContent=`已理解 ${count} / ${ids.length} 個觀念 · ${ids.length?Math.round(count/ids.length*100):0}%`;
   feedback.querySelector('#chapter-mini-progress').max=ids.length||1;feedback.querySelector('#chapter-mini-progress').value=count;feedback.querySelector('#concept-filter').setAttribute('aria-pressed',String(onlyUnlearned));
   if(window.MathJax?.typesetClear)window.MathJax.typesetClear([nav]);
@@ -143,10 +143,25 @@ function draftInput(concept,practice=false){
 }
 function copyActions(concept,input,host,practice=false){
   const actions=element('div',undefined,'quiz-copy-actions'),status=element('p',undefined,'source-note');status.setAttribute('role','status');
-  for(const [mode,label] of practice?[['review','複製給 AI 批改短題']]:[['review','複製給 AI 批改我的推導'],['help','這步還不懂（請補教）'],['variation','出同觀念變化題／無選項短題'],['exam','考前精簡複習']])actions.append(button(label,async()=>{
-    const text=BlanktimeStudyTools.reviewPrompt(lesson,concept,quizStates.get(concept.id)?.choice,input.value,mode,practice);
-    try{await navigator.clipboard.writeText(text);status.textContent='已複製，貼至 ChatGPT／Gemini 即可；網站不會自動傳送。';}catch{let fallback=host.querySelector('.copy-fallback');if(!fallback){fallback=element('textarea',undefined,'copy-fallback');fallback.readOnly=true;fallback.setAttribute('aria-label','手動複製求助內容');host.append(fallback);}fallback.value=text;status.textContent='請從文字框手動複製。';}
-  },'secondary-button'));host.append(actions,status);
+  let mode;
+  if(!practice){
+    const label=element('label','問 AI ');
+    mode=element('select');mode.setAttribute('aria-label','AI 求助類型');
+    for(const [value,text] of [['review','批改我的推導'],['help','這步還不懂（請補教）'],['variation','出同觀念變化題']]){
+      const option=element('option',text);option.value=value;mode.append(option);
+    }
+    label.append(mode);actions.append(label);
+  }
+  actions.append(button(practice?'📋 複製給 AI 批改短題':'📋 複製給 AI',async()=>{
+    const text=BlanktimeStudyTools.reviewPrompt(lesson,concept,quizStates.get(concept.id)?.choice,input.value,mode?.value||'review',practice);
+    try{await navigator.clipboard.writeText(text);status.textContent='已複製，可貼到 ChatGPT、Gemini 或 Claude 對話。';}
+    catch{
+      let fallback=host.querySelector('.copy-fallback');
+      if(!fallback){fallback=element('textarea',undefined,'copy-fallback');fallback.readOnly=true;fallback.setAttribute('aria-label','手動複製求助內容');host.append(fallback);}
+      fallback.value=text;fallback.select();status.textContent='請從文字框手動複製。';
+    }
+  },'secondary-button'));
+  host.append(actions,status);
 }
 let flushNote=()=>{},syncNote=()=>{};
 function personalNote(concept){
@@ -173,7 +188,24 @@ function personalNote(concept){
     if(document.activeElement===input||input.value!==baseline||owner!==window.BlanktimeStore.owner)return;
     baseline=D.studyMeta(id).notes?.[concept.id]?.text||'';input.value=baseline;
   };
+  panel.append(button('前往課程筆記區 →',()=>{
+    flushNote();
+    window.BlanktimeLearningUI.openCourseNotes(id);
+  },'secondary-button'));
   return panel;
+}
+// Jump pills for the parts this concept actually has: idea, formula, example, quiz and note.
+function addJumpNav(){
+  const sections=[...target.querySelectorAll(':scope>.teaching-section')],heading=s=>s.querySelector(':scope>h2,:scope>summary')?.textContent||'';
+  const formulaRe=/公式|算式|定義|定理/,exampleRe=/例題|範例|練習|實戰|計算|題/,isExample=s=>exampleRe.test(heading(s));
+  const formula=sections.find(s=>s.querySelector('.formula')||formulaRe.test(heading(s)));
+  const idea=sections.find(s=>!isExample(s)&&!formulaRe.test(heading(s)))||sections[0];
+  const items=[['觀念',idea],['公式',formula],['例題',sections.find(isExample)||target.querySelector(':scope>.practice-panel')],['驗證題',target.querySelector(':scope>.quiz-panel:not(.practice-panel)')],['筆記',target.querySelector(':scope>.concept-note-panel')]];
+  const seen=new Set(),valid=items.filter(([,el])=>el&&!seen.has(el)&&seen.add(el));
+  if(valid.length<2)return;
+  const nav=element('nav',undefined,'concept-jump-nav');nav.setAttribute('aria-label','本課段落導覽');
+  for(const [label,el] of valid)nav.append(button(label,()=>{if(el.tagName==='DETAILS')el.open=true;el.scrollIntoView({block:'start',behavior:document.documentElement.classList.contains('reduce-motion')?'auto':'smooth'});},'concept-jump-pill'));
+  const first=valid.map(x=>x[1]).sort((a,b)=>a.compareDocumentPosition(b)&Node.DOCUMENT_POSITION_FOLLOWING?-1:1)[0];target.insertBefore(nav,sections[0]||first);
 }
 function renderConcept() {
   flushNote();flushNote=()=>{};syncNote=()=>{};
@@ -299,6 +331,7 @@ function renderConcept() {
   const nextTitle=concept.nextPreview||lesson.concepts[currentIndex+1]?.title;
   if(nextTitle){const preview=element('aside',undefined,'next-preview');preview.append(element('h3','下一課預告'),rich('p',nextTitle));target.append(preview);}
   if(spa)target.append(personalNote(concept));
+  addJumpNav();
   const controls=element('div',undefined,'lesson-controls');
   const previous=button('← 上一課',()=>navigate(currentIndex-1),'secondary-button');previous.disabled=currentIndex===0;
   const nextIndex=currentIndex+1,isChapterEnd=nextIndex===lesson.concepts.length;

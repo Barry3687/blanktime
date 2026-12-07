@@ -2,7 +2,7 @@
   'use strict';
   const values=scope.BlanktimeValue||(typeof module!=='undefined'?require('./value.js'):null);
   const TYPES=['task','assignment','report','exam','meeting','study','rest','flex','holiday','class'];
-  const TIMETABLE_HOUR=60;
+  const TIMETABLE_HOUR=96;
   const ALWAYS_CALENDAR=Object.freeze(['exam','assignment','report']);
   const IMPORTANT=['task',...ALWAYS_CALENDAR,'meeting'];
   function dateKey(date){return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;}
@@ -51,7 +51,7 @@
     }).map(e=>e.id);
     if(!ids.length)return {state,changed:false,ids};
     const targets=new Set(ids),next=JSON.parse(JSON.stringify(state));
-    for(const e of next.events)if(targets.has(e.id)){e.completed=true;e.updatedAt=now;}
+    for(const e of next.events)if(targets.has(e.id)){e.completed=true;e.updatedAt=Math.max(now,(e.updatedAt||0)+1);}
     return {state:validate(next),changed:true,ids};
   }
   function eventVisibility(event){
@@ -127,6 +127,14 @@
   function retainPlan(event,now=Date.now()){
     return event.completed===true||event.manualIncomplete===true||!!event.start&&stamp(event.date,minutes(event.start))<=now;
   }
+  // Status is shown as a badge so the left bar can keep meaning only the event type.
+  function statusBadge(event,now=Date.now()){
+    if(['rest','flex','holiday','class'].includes(event.type))return null;
+    const s=status(event,now);if(s==='已完成')return {kind:'done',label:'✓ 已完成'};if(s!=='未完成')return null;
+    const due=eventDeadline(event);
+    if(['exam','assignment','report','task'].includes(event.type)&&due&&Date.parse(due)<now)return {kind:'overdue',label:'逾期'};
+    return {kind:'unfinished',label:'未完成'};
+  }
   const DEFAULT_IMPORTANCE={exam:95,report:80,assignment:75,meeting:65,task:50};
   function eventDeadline(event){return event.deadline|| (event.date?event.date+'T'+(event.start||'23:59')+':00':null);}
   function courseDeadline(state,id){
@@ -159,12 +167,17 @@
     validate(state);day(from);if(days<1||days>14)throw Error('請規劃 1–14 天');
     const unique=new Set();for(const t of tasks){if(!t.id||unique.has(t.id)||!Number.isInteger(t.minutes)||t.minutes<=0||!Array.isArray(t.prerequisites))throw Error('讀書任務資料錯誤');unique.add(t.id);}
     const availableAt=new Map();
-    const remaining=new Map(tasks.map(t=>{const allocations=options.preservePlans?state.events.filter(e=>e.type==='study'&&!e.completed&&e.start&&(e.taskId===t.id||t.conceptId&&e.conceptId===t.conceptId&&e.courseId===t.courseId)):[];const allocated=allocations.reduce((n,e)=>n+minutes(e.end)-minutes(e.start),0);if(allocations.length)availableAt.set(t.id,Math.max(...allocations.map(e=>stamp(e.date,minutes(e.end)))));return [t.id,{...t,left:Math.ceil(Math.max(0,remainingMinutes(state,t.id,t.minutes)-allocated)/30)*30}];}));
+    const remaining=new Map(tasks.map(t=>{const allocations=options.preservePlans?state.events.filter(e=>e.type==='study'&&!e.completed&&e.start&&(e.taskId===t.id||t.conceptId&&e.conceptId===t.conceptId&&e.courseId===t.courseId)):[];const allocated=allocations.reduce((n,e)=>n+minutes(e.end)-minutes(e.start),0);if(allocations.length)availableAt.set(t.id,Math.max(...allocations.map(e=>stamp(e.date,minutes(e.end)))));return [t.id,{...t,left:Math.ceil(Math.max(0,remainingMinutes(state,t.id,t.minutes)-allocated)/60)*60}];}));
     const scheduled=new Set([...remaining.values()].filter(t=>t.left===0).map(t=>t.id)),events=[],warnings=[];
+    // Study runs are whole hours on the hour; a run may chain up to maxRun minutes before one formal rest of at least 30 minutes.
+    const maxRun=Math.max(60,Math.floor((options.maxRunMinutes||120)/60)*60);
+    // One course: at most courseRunMax in a row and courseDayMax per day; the whole day still follows prefs.maxStudyMinutes.
+    const courseRunMax=Math.max(60,Math.floor((options.maxCourseRunMinutes||120)/60)*60),courseDayMax=Math.max(60,Math.floor((options.maxCourseDailyMinutes||180)/60)*60);
+    if(state.prefs.maxStudyMinutes<60)warnings.push('每日最多讀書少於 60 分鐘，讀書以整數小時安排，請調整為至少 60 分鐘。');
     for(let index=0;index<days;index++){
       const date=addDays(from,index),p=state.prefs,limit=Math.min(p.dayEnd,1440+p.dayStart);
       const nextDate=addDays(date,1);
-      const existing=[...forDay(state,date).map(e=>({...e,offset:0})),...(p.dayEnd>1440?forDay(state,nextDate).map(e=>({...e,offset:1440})):[])].filter(e=>e.start&&(e.source!=='plan'||options.preservePlans||retainPlan(e,now)||courseId&&e.courseId!==courseId)).map(e=>({start:minutes(e.start)+e.offset,end:minutes(e.end)+e.offset,type:e.type})).filter(e=>e.start<limit&&e.end>p.dayStart).map(e=>({...e,start:Math.max(e.start,p.dayStart),end:Math.min(e.end,limit)}));
+      const existing=[...forDay(state,date).map(e=>({...e,offset:0})),...(p.dayEnd>1440?forDay(state,nextDate).map(e=>({...e,offset:1440})):[])].filter(e=>e.start&&(e.source!=='plan'||options.preservePlans||retainPlan(e,now)||courseId&&e.courseId!==courseId)).map(e=>({start:minutes(e.start)+e.offset,end:minutes(e.end)+e.offset,type:e.type,courseId:e.courseId||null})).filter(e=>e.start<limit&&e.end>p.dayStart).map(e=>({...e,start:Math.max(e.start,p.dayStart),end:Math.min(e.end,limit)}));
       // The legacy event format has no 24:00. Reserve the midnight seam instead of shortening a formal rest.
       const busy=[...existing,...events.filter(e=>e.date===date||p.dayEnd>1440&&e.date===nextDate).map(e=>({start:minutes(e.start)+(e.date===nextDate?1440:0),end:minutes(e.end)+(e.date===nextDate?1440:0),type:e.type})),{start:1435,end:1440,type:'boundary'}];
       const put=(type,start,end,title)=>{const event={id:`plan-${date}-${start}-${type}`,title,date:addDays(date,Math.floor(start/1440)),start:time(start%1440),end:time(end%1440),type,source:'plan',importance:0,includeMatrix:false,completed:false};if(courseId)event.courseId=courseId;events.push(event);busy.push({start,end,type});return event;};
@@ -174,23 +187,84 @@
       for(let end=Math.floor(limit/30)*30;!flex&&end-30>=p.dayStart;end-=30){const slot={start:end-30,end};if(stamp(date,slot.start)>=now&&!busy.some(b=>overlaps(slot,b))){flex=put('flex',slot.start,slot.end,'彈性時間・自由運用');break;}}
       if(!flex){warnings.push(`${date} 沒有連續 30 分鐘彈性時間，當天不新增讀書任務。`);continue;}
       let used=existing.filter(e=>e.type==='study').reduce((sum,e)=>sum+e.end-e.start,0);
-      for(let start=Math.ceil(p.dayStart/30)*30;start+30<=limit&&used<p.maxStudyMinutes;start+=30){
-        if(stamp(date,start)<now)continue;
-        const candidates=[...remaining.values()].filter(t=>t.left>0&&(!t.from||date>=t.from)&&t.prerequisites.every(id=>!unique.has(id)||scheduled.has(id)&&(availableAt.get(id)||0)<=stamp(date,start))).sort((a,b)=>(a.deadline?Date.parse(a.deadline):Infinity)-(b.deadline?Date.parse(b.deadline):Infinity)||(b.importance||0)-(a.importance||0));
-        for(const task of candidates){
-          const length=Math.min(60,task.left,p.maxStudyMinutes-used),end=start+length;
-          if(end+30>limit||task.deadline&&stamp(date,end)>Date.parse(task.deadline))continue;
-          const work={start,end},rest={start:end,end:end+30};
-          if(busy.some(b=>overlaps(work,b))||busy.some(b=>overlaps(rest,b)&&!(b.type==='rest'&&b.start<=rest.start&&b.end>=rest.end)))continue;
-          const e=put('study',start,end,task.title);e.id=`plan-${date}-${start}-${task.id}`;e.taskId=task.id;if(task.courseId)e.courseId=task.courseId;e.conceptId=task.conceptId||null;
-          if(!busy.some(b=>b.type==='rest'&&b.start<=rest.start&&b.end>=rest.end))put('rest',rest.start,rest.end,'讀書後休息');
-          task.left-=length;used+=length;if(task.left===0){scheduled.add(task.id);availableAt.set(task.id,Math.max(availableAt.get(task.id)||0,stamp(date,end)));}start=end+30-30;break;
+      const free=slot=>!busy.some(b=>overlaps(slot,b));
+      const restReady=end=>end+30<=limit&&!busy.some(b=>overlaps({start:end,end:end+30},b)&&!(b.type==='rest'&&b.start<=end&&b.end>=end+30));
+      const courseUsed=new Map();for(const e of existing)if(e.type==='study'&&e.courseId)courseUsed.set(e.courseId,(courseUsed.get(e.courseId)||0)+e.end-e.start);
+      const courseOk=(t,runCourse,runMinutes)=>!t.courseId||(courseUsed.get(t.courseId)||0)+60<=courseDayMax&&!(t.courseId===runCourse&&runMinutes+60>courseRunMax);
+      const pick=(at,runCourse=null,runMinutes=0)=>[...remaining.values()].filter(t=>t.left>0&&courseOk(t,runCourse,runMinutes)&&(!t.from||date>=t.from)&&t.prerequisites.every(id=>!unique.has(id)||scheduled.has(id)&&(availableAt.get(id)||0)<=stamp(date,at))&&!(t.deadline&&stamp(date,at+60)>Date.parse(t.deadline))).sort((a,b)=>(a.deadline?Date.parse(a.deadline):Infinity)-(b.deadline?Date.parse(b.deadline):Infinity)||(b.importance||0)-(a.importance||0)||(a.sequence??Infinity)-(b.sequence??Infinity))[0];
+      for(let start=Math.ceil(p.dayStart/60)*60;start+60<=limit&&used+60<=p.maxStudyMinutes;){
+        if(stamp(date,start)<now){start+=60;continue;}
+        let cursor=start,last=null,runCourse=null,runMinutes=0;
+        while(cursor-start+60<=maxRun&&used+60<=p.maxStudyMinutes&&free({start:cursor,end:cursor+60})&&restReady(cursor+60)){
+          const task=pick(cursor,runCourse,runMinutes);if(!task)break;
+          if(task.courseId&&task.courseId===runCourse)runMinutes+=60;else{runCourse=task.courseId||null;runMinutes=60;}if(task.courseId)courseUsed.set(task.courseId,(courseUsed.get(task.courseId)||0)+60);
+          if(last&&last.taskId===task.id&&last.end===time(cursor%1440)&&cursor%1440){last.end=time((cursor+60)%1440);busy.push({start:cursor,end:cursor+60,type:'study'});}
+          else{last=put('study',cursor,cursor+60,task.title);last.id=`plan-${date}-${cursor}-${task.id}`;last.taskId=task.id;if(task.courseId)last.courseId=task.courseId;last.conceptId=task.conceptId||null;if(task.reason)last.note=String(task.reason).slice(0,500);}
+          task.left-=60;used+=60;cursor+=60;
+          if(task.left<=0){task.left=0;scheduled.add(task.id);availableAt.set(task.id,Math.max(availableAt.get(task.id)||0,stamp(date,cursor)));}
         }
+        if(cursor===start){start+=60;continue;}
+        if(!busy.some(b=>b.type==='rest'&&b.start<=cursor&&b.end>=cursor+30))put('rest',cursor,cursor+30,'讀書後休息');
+        start=Math.ceil((cursor+30)/60)*60;
       }
     }
     const pending=[...remaining.values()].filter(t=>t.left>0).map(t=>({id:t.id,title:t.title,minutes:t.left,reason:t.deadline?'期限前可用時段不足，或先備任務尚未完成':'可用時段不足，或先備任務尚未完成'}));
     events.sort((a,b)=>a.date.localeCompare(b.date)||minutes(a.start)-minutes(b.start));
     return {from,to:addDays(from,days-1+(state.prefs.dayEnd>1440?1:0)),endAt:stamp(addDays(from,days-1),state.prefs.dayEnd),events,pending,warnings};
+  }
+  // Move one unfinished study slot to the next free whole-hour gap, keeping rests, flex time and fixed events intact.
+  function rescheduleStudySlot(state,eventId,now=Date.now(),options={}){
+    validate(state);
+    const old=state.events.find(e=>e.id===eventId);
+    if(!old||old.type!=='study'||old.completed||!old.start||!old.end)return {ok:false,reason:'只能移動尚未完成且有起訖時間的讀書時段。'};
+    const length=Math.max(60,Math.ceil((minutes(old.end)-minutes(old.start))/60)*60),maxRun=Math.max(length,Math.floor((options.maxRunMinutes||120)/60)*60),p=state.prefs;
+    const courseRunMax=Math.max(60,Math.floor((options.maxCourseRunMinutes||120)/60)*60),courseDayMax=Math.max(60,Math.floor((options.maxCourseDailyMinutes||180)/60)*60),course=old.courseId||null;
+    if(course&&length>Math.min(courseRunMax,courseDayMax))return {ok:false,reason:'這段讀書超過同科單次 '+courseRunMax/60+' 小時上限，請先拆成較短的時段。'};
+    const draft=JSON.parse(JSON.stringify(state));draft.events=draft.events.filter(e=>e.id!==eventId);
+    const isPlanRest=e=>e.source==='plan'&&e.type==='rest'&&e.title==='讀書後休息';
+    // The rest that followed the old slot now belongs to the study block before it, or to nobody.
+    const orphan=draft.events.find(e=>isPlanRest(e)&&e.date===old.date&&e.start===old.end),before=draft.events.find(e=>e.type==='study'&&e.date===old.date&&e.end===old.start&&e.start);
+    // A rest must end by 23:55; a late manual slot (e.g. 23:30) drops the orphan instead of writing 24:00.
+    const restFits=minutes(old.start)+30<=1435;
+    if(orphan&&before&&restFits){orphan.start=old.start;orphan.end=time(minutes(old.start)+30);orphan.updatedAt=Math.max(now,(orphan.updatedAt||0)+1);}
+    else if(orphan){draft.events=draft.events.filter(e=>e!==orphan);draft.tombstones=[...new Set([...draft.tombstones,orphan.id])];}
+    else if(before&&restFits&&!draft.events.some(e=>e.date===old.date&&e.type==='rest'&&e.start&&minutes(e.start)<=minutes(old.start)&&minutes(e.end)>=minutes(old.start)+30))draft.events.push({id:old.id+'-rest-kept',title:'讀書後休息',date:old.date,start:old.start,end:time(minutes(old.start)+30),type:'rest',source:'plan',importance:0,includeMatrix:false,completed:false,updatedAt:now,...(old.courseId?{courseId:old.courseId}:{})});
+    const deadline=options.deadline||(old.courseId?courseDeadline(state,old.courseId).at:null),from=Math.max(now,stamp(old.date,minutes(old.end))),days=options.days||7;
+    for(let index=0;index<days;index++){
+      const date=addDays(dateKey(new Date(from)),index),nextDate=addDays(date,1),limit=Math.min(p.dayEnd,1440+p.dayStart);
+      const rows=[...forDay(draft,date).map(e=>({e,offset:0})),...(p.dayEnd>1440?forDay(draft,nextDate).map(e=>({e,offset:1440})):[])].filter(x=>x.e.start).map(x=>({event:x.e,start:minutes(x.e.start)+x.offset,end:minutes(x.e.end)+x.offset,type:x.e.type}));
+      const busy=[...rows,{start:1435,end:1440,type:'boundary'}];
+      const used=rows.filter(r=>r.type==='study'&&r.start>=p.dayStart&&r.start<limit).reduce((n,r)=>n+r.end-r.start,0);
+      if(used+length>p.maxStudyMinutes)continue;
+      const courseDay=course?rows.filter(r=>r.type==='study'&&r.event.courseId===course&&r.start>=p.dayStart&&r.start<limit).reduce((n,r)=>n+r.end-r.start,0):0;
+      if(course&&courseDay+length>courseDayMax)continue;
+      for(let start=Math.ceil(p.dayStart/60)*60;start+length<=limit;start+=60){
+        const end=start+length;if(stamp(date,start)<from||deadline&&stamp(date,end)>Date.parse(deadline))continue;
+        // Join a study run that ends right here by moving its after-study rest behind the new hour.
+        const joinRest=rows.find(r=>isPlanRest(r.event)&&r.start===start&&rows.some(x=>x.type==='study'&&x.end===start));
+        const blockers=busy.filter(b=>b!==joinRest);
+        if(blockers.some(b=>overlaps({start,end},b)))continue;
+        let chain=0;for(let at=start,prev;(prev=rows.find(r=>r.type==='study'&&r.end===at));at=prev.start)chain+=prev.end-prev.start;
+        let after=0;for(let at=end,next;(next=rows.find(r=>r.type==='study'&&r.start===at));at=next.end)after+=next.end-next.start;
+        if(chain+length+after>maxRun)continue;
+        if(course){let same=length;for(let at=start,prev;(prev=rows.find(r=>r.type==='study'&&r.end===at&&r.event.courseId===course));at=prev.start)same+=prev.end-prev.start;for(let at=end,next;(next=rows.find(r=>r.type==='study'&&r.start===at&&r.event.courseId===course));at=next.end)same+=next.end-next.start;if(same>courseRunMax)continue;}
+        let rest=null;
+        if(!after){const slot={start:end,end:end+30};if(slot.end>limit)continue;const cover=blockers.find(b=>b.type==='rest'&&b.start<=slot.start&&b.end>=slot.end);if(!cover){if(blockers.some(b=>overlaps(slot,b)))continue;rest=slot;}}
+        const taken=[...blockers,{start,end},...(rest?[rest]:[])];
+        const hasFlex=rows.some(r=>r.type==='flex'&&r.end-r.start>=30&&stamp(date,r.end)>now);
+        let flexOk=hasFlex;for(let s=Math.ceil(p.dayStart/30)*30;!flexOk&&s+30<=limit;s+=30)if(stamp(date,s)>=now&&!taken.some(b=>overlaps({start:s,end:s+30},b)))flexOk=true;
+        if(!flexOk)continue;
+        const slotDate=addDays(date,Math.floor(start/1440)),moved={...old,date:slotDate,start:time(start%1440),end:time(end%1440),updatedAt:Math.max(now,(old.updatedAt||0)+1)};
+        const nextState=draft;nextState.events.push(moved);
+        if(joinRest){const r=nextState.events.find(e=>e.id===joinRest.event.id);if(after){nextState.events=nextState.events.filter(e=>e!==r);nextState.tombstones=[...new Set([...nextState.tombstones,r.id])];}else{r.date=addDays(date,Math.floor(end/1440));r.start=time(end%1440);r.end=time((end+30)%1440);r.updatedAt=Math.max(now,(r.updatedAt||0)+1);rest=null;}}
+        let addedRest=null;
+        if(rest){addedRest={id:old.id+'-rest-'+slotDate+'-'+time(end%1440).replace(':',''),title:'讀書後休息',date:addDays(date,Math.floor(end/1440)),start:time(end%1440),end:time((end+30)%1440),type:'rest',source:'plan',importance:0,includeMatrix:false,completed:false,updatedAt:now,...(old.courseId?{courseId:old.courseId}:{})};if(!nextState.events.some(e=>e.id===addedRest.id))nextState.events.push(addedRest);}
+        validate(nextState);
+        const reason='臨時有事，改到原時段之後第一個整點空檔；避開課表與既有行程，'+(chain?'接在前一段讀書後連讀，':'')+'並保留休息與每日彈性時間。';
+        return {ok:true,oldSlot:{date:old.date,start:old.start,end:old.end},newSlot:{date:slotDate,start:moved.start,end:moved.end},addedRest,reason,nextState};
+      }
+    }
+    return {ok:false,reason:days+' 天內找不到可放 '+length/60+' 小時讀書的空檔（需避開課表與既有行程、遵守每日讀書上限，並保留休息與彈性時間）'+(deadline?'，或已超過期限':'')+'。'};
   }
   function applyCoursePlan(state,plan,courseId,now,idFactory){
     const out=JSON.parse(JSON.stringify(state));
@@ -225,7 +299,7 @@
   function reschedule(state,id,original,date,start,end,now,newId){
     const out=JSON.parse(JSON.stringify(state)),course=out.courses.find(c=>c.id===id);
     if(!course||!forDay(out,original).some(c=>c.source==='course'&&c.id===id+'@'+original))throw Error('原日期沒有這門課，請確認星期或停課紀錄');
-    day(date);course.exceptions.push(original);course.updatedAt=now;
+    day(date);course.exceptions.push(original);course.updatedAt=Math.max(now,(course.updatedAt||0)+1);
     out.events.push({id:newId,title:course.title+'（調課）',code:normalizeCourseCode(course.code||''),professor:course.professor||'',room:course.room||'',linkedCourseId:course.linkedCourseId||'',type:'class',source:'user',date,start,end,importance:0,includeCalendar:false,includeMatrix:false,completed:false,updatedAt:now,rescheduledFrom:{courseId:id,date:original}});
     return validate(out);
   }
@@ -247,14 +321,14 @@
   function cancelClass(state,id,date,now){
     const out=JSON.parse(JSON.stringify(state)),c=out.courses.find(c=>c.id===id);
     if(!c||!forDay(out,date).some(e=>e.source==='course'&&e.id===id+'@'+date))throw Error('這一天沒有這門固定課程，請核對日期與停課紀錄');
-    c.exceptions.push(date);c.updatedAt=now;return validate(out);
+    c.exceptions.push(date);c.updatedAt=Math.max(now,(c.updatedAt||0)+1);return validate(out);
   }
   function undoClassChange(state,id,date,now){
     const out=JSON.parse(JSON.stringify(state)),c=out.courses.find(c=>c.id===id);if(!c||!c.exceptions.includes(date))throw Error('找不到這筆停課紀錄');
     const removed=out.events.filter(e=>e.rescheduledFrom?.courseId===id&&e.rescheduledFrom.date===date);
-    out.events=out.events.filter(e=>!removed.includes(e));out.tombstones=[...new Set([...out.tombstones,...removed.map(e=>e.id)])];c.exceptions=c.exceptions.filter(x=>x!==date);c.updatedAt=now;return validate(out);
+    out.events=out.events.filter(e=>!removed.includes(e));out.tombstones=[...new Set([...out.tombstones,...removed.map(e=>e.id)])];c.exceptions=c.exceptions.filter(x=>x!==date);c.updatedAt=Math.max(now,(c.updatedAt||0)+1);return validate(out);
   }
-  function markStudy(state,id,completed,now){const out=JSON.parse(JSON.stringify(state)),e=out.events.find(e=>e.id===id);if(!e||e.type!=='study')throw Error('找不到讀書時段');e.completed=completed;e.manualIncomplete=!completed;e.updatedAt=now;return validate(out);}
+  function markStudy(state,id,completed,now){const out=JSON.parse(JSON.stringify(state)),e=out.events.find(e=>e.id===id);if(!e||e.type!=='study')throw Error('找不到讀書時段');e.completed=completed;e.manualIncomplete=!completed;e.updatedAt=Math.max(now,(e.updatedAt||0)+1);return validate(out);}
   function unfinished(state,now=Date.now()){return state.events.filter(e=>['study','task','assignment','report','exam','meeting'].includes(e.type)&&status(e,now)==='未完成');}
   function deadlineEvents(state,courses={}){return Object.entries(state.deadlines||{}).filter(([id,d])=>d.at&&courses[id]&&!courseDeadline(state,id).event).map(([id,d])=>({id:'deadline:'+id,courseId:id,title:courses[id].title+'・考試／複習期限',date:dateKey(new Date(d.at)),type:'exam',source:'deadline',deadline:d.at,deadlineOnly:true,importance:95,includeCalendar:true,completed:false}));}
   function fullForDay(state,date,courses={}){const rows=forDay(state,date),ids=new Set(rows.map(e=>e.id));return [...rows,...calendarForDay(state,date,courses).filter(e=>!ids.has(e.id))];}
@@ -267,7 +341,7 @@
   function dayEnd(start,end){const n=minutes(end);return n<=start&&n<=360?n+1440:n;}
   function weeklyLayout(items,startMin=480,endMin=1320){
     const timed=[],outside=[];
-    for(const item of items){if(!item.start||!item.end||item.deadlineOnly){outside.push(item);continue;}const a=minutes(item.start),b=minutes(item.end);if(a<startMin||b>endMin)outside.push(item);const start=Math.max(startMin,a),end=Math.min(endMin,b);if(end<=start)continue;timed.push({item,id:item.id,date:item.date,top:(start-startMin)*TIMETABLE_HOUR/60,height:(end-start)*TIMETABLE_HOUR/60,lane:0,lanes:1});}
+    for(const item of items){if(!item.start||!item.end||item.deadlineOnly){outside.push(item);continue;}const a=minutes(item.start),b=minutes(item.end),start=Math.max(startMin,a),end=Math.min(endMin,b);if(end<=start){outside.push(item);continue;}timed.push({item,id:item.id,date:item.date,top:(start-startMin)*TIMETABLE_HOUR/60,height:(end-start)*TIMETABLE_HOUR/60,lane:0,lanes:1,clippedBefore:a<startMin,clippedAfter:b>endMin});}
     for(const date of new Set(timed.map(r=>r.date))){const rows=timed.filter(r=>r.date===date).sort((a,b)=>a.top-b.top||b.height-a.height||a.id.localeCompare(b.id));let group=[],end=-1;const finish=()=>{const lanes=Math.max(1,...group.map(r=>r.lane+1));for(const row of group)row.lanes=lanes;};for(const row of rows){if(row.top>=end){finish();group=[];end=-1;}let lane=0;while(group.some(r=>r.lane===lane&&r.top+r.height>row.top))lane++;row.lane=lane;group.push(row);end=Math.max(end,row.top+row.height);}finish();}
     return {timed,outside};
   }
@@ -280,5 +354,31 @@
       const slots=gaps.map(g=>({date:addDays(date,Math.floor(g.start/1440)),start:time(g.start%1440),end:time(g.end%1440),minutes:g.end-g.start}));out.push({date,slots,minutes:slots.reduce((n,x)=>n+x.minutes,0)});
     }return out;
   }
-  const api={ALWAYS_CALENDAR,validTagId,validTagCourse,mergeTimerTags,autoCompletePastExams,eventVisibility,DEFAULT_REMINDERS,reminderPrefs,weeklyLayout,weeklyFreeSlots,dayEnd,normalizeCourseCode,mergeSetting,DEFAULT_IMPORTANCE,eventDeadline,courseDeadline,groupAgenda,applyCoursePlan,TIMETABLE_HOUR,courseSummary,dateKey,day,addDays,minutes,time,blank,validate,forDay,isCalendarEvent,calendarForDay,status,retainPlan,priority,matrix,createPlan,merge,remainingMinutes,mergeDeadlines,reschedule,layoutMatrix,cancelClass,undoClassChange,markStudy,unfinished,deadlineEvents,fullForDay,weekStart,timetable};scope.BlanktimePlannerCore=api;if(typeof module!=='undefined')module.exports=api;
+  // Undo or clear automatic plan rows that have not started yet; retainPlan keeps completed, manualIncomplete and started/past rows.
+  function clearPlanEvents(state,options={}){
+    const out=JSON.parse(JSON.stringify(state)),ids=options.ids?new Set(options.ids):null,now=Number.isFinite(options.now)?options.now:Date.now();
+    const scoped=ids||options.from||options.to;
+    const hit=e=>scoped&&e.source==='plan'&&!retainPlan(e,now)&&!['exam','assignment','report','class','holiday','meeting'].includes(e.type)&&(ids?ids.has(e.id):(!options.from||e.date>=options.from)&&(!options.to||e.date<=options.to)&&(!options.endAt||!e.start||stamp(e.date,minutes(e.start))<options.endAt));
+    const removed=(out.events||[]).filter(hit);
+    out.events=(out.events||[]).filter(e=>!removed.includes(e));
+    out.tombstones=[...new Set([...(out.tombstones||[]),...removed.map(e=>e.id)])];
+    const restFlexCount=removed.filter(e=>['rest','flex'].includes(e.type)).length;
+    return {state:validate(out),removedCount:removed.length,studyCount:removed.length-restFlexCount,restFlexCount};
+  }
+  // Undo as a forward edit so sync keeps it: changed rows come back with a newer updatedAt,
+  // rows added since the snapshot are tombstoned, and deleted rows return under fresh ids.
+  function restoreSnapshot(before,after,now=Date.now(),newId=()=>crypto.randomUUID()){
+    const out=JSON.parse(JSON.stringify(after)),dead=new Set(after.tombstones||[]),remap=new Map();out.tombstones=[...(out.tombstones||[])];
+    for(const kind of ['events','courses'])for(const row of before[kind]||[])if(dead.has(row.id)&&!(after[kind]||[]).some(x=>x.id===row.id))remap.set(row.id,newId());
+    const fix=row=>{const r=JSON.parse(JSON.stringify(row));if(remap.has(r.id))r.id=remap.get(r.id);if(r.taskId&&remap.has(r.taskId))r.taskId=remap.get(r.taskId);if(r.rescheduledFrom?.courseId&&remap.has(r.rescheduledFrom.courseId))r.rescheduledFrom.courseId=remap.get(r.rescheduledFrom.courseId);return r;};
+    for(const kind of ['events','courses']){
+      const current=new Map((after[kind]||[]).map(x=>[x.id,x])),kept=new Set((before[kind]||[]).map(x=>x.id)),rows=[];
+      for(const row of before[kind]||[]){const now_=current.get(row.id),r=fix(row);if(now_&&values.equal(now_,r)){rows.push(now_);continue;}r.updatedAt=Math.max(now,(now_?.updatedAt||0)+1);rows.push(r);}
+      for(const row of current.values())if(!kept.has(row.id))out.tombstones.push(row.id);
+      out[kind]=rows;
+    }
+    out.tombstones=[...new Set(out.tombstones)];
+    return validate(out);
+  }
+  const api={restoreSnapshot,statusBadge,clearPlanEvents,rescheduleStudySlot,ALWAYS_CALENDAR,validTagId,validTagCourse,mergeTimerTags,autoCompletePastExams,eventVisibility,DEFAULT_REMINDERS,reminderPrefs,weeklyLayout,weeklyFreeSlots,dayEnd,normalizeCourseCode,mergeSetting,DEFAULT_IMPORTANCE,eventDeadline,courseDeadline,groupAgenda,applyCoursePlan,TIMETABLE_HOUR,courseSummary,dateKey,day,addDays,minutes,time,blank,validate,forDay,isCalendarEvent,calendarForDay,status,retainPlan,priority,matrix,createPlan,merge,remainingMinutes,mergeDeadlines,reschedule,layoutMatrix,cancelClass,undoClassChange,markStudy,unfinished,deadlineEvents,fullForDay,weekStart,timetable};scope.BlanktimePlannerCore=api;if(typeof module!=='undefined')module.exports=api;
 })(typeof window==='undefined'?globalThis:window);

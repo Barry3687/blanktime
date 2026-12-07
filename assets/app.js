@@ -6,16 +6,18 @@
     const panels = [...root.querySelectorAll("[data-panel]")];
     const views = [...root.querySelectorAll("[data-view]")];
     const calendars = [...root.querySelectorAll("[data-calendar]")];
-    function choosePage(page) {
+    function choosePage(page, toTop) {
+      const prevPage = root.dataset.currentPage;
       for (const button of pages) button.setAttribute("aria-pressed", String(button.dataset.page === page));
       for (const panel of panels) panel.hidden = panel.dataset.panel !== page;
       root.dataset.currentPage = page;
       window.dispatchEvent(new Event('blanktime:page')); 
       if (page === 'focus') requestAnimationFrame(() => document.getElementById('pomodoro-frame')?.contentWindow?.BlanktimePomodoro?.refresh());
       if (page === 'study') window.dispatchEvent(new Event('blanktime:study'));
+      if (toTop && prevPage && page !== prevPage) window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
     }
     function chooseView(view) {
-      document.getElementById('month-controls').hidden=view!=='month';document.getElementById('calendar-main-actions').hidden=view!=='month';
+      document.querySelector('.calendar-month-bar').hidden=view!=='month';document.getElementById('month-controls').hidden=view!=='month';document.getElementById('calendar-main-actions').hidden=view!=='month';
       for (const button of views) button.setAttribute("aria-pressed", String(button.dataset.view === view));
       for (const calendar of calendars) calendar.hidden = calendar.dataset.calendar !== view;
     }
@@ -32,7 +34,7 @@
       if (views.some(button => button.dataset.view === view)) chooseView(view);
     }
     for (const button of pages) button.addEventListener("click", () => {
-      choosePage(button.dataset.page);
+      choosePage(button.dataset.page, true);
       saveSelection();
     });
     for (const button of views) button.addEventListener("click", () => {
@@ -45,9 +47,9 @@
     window.addEventListener('keydown',e=>{
       if(!window.BlanktimeInsightsCore?.shortcutAllowed(e,!!document.querySelector('dialog[open]')))return;
       const key=e.key.toLowerCase(),map={'1':'today','2':'calendar','3':'materials','4':'study','5':'focus'};
-      if(map[key]){e.preventDefault();choosePage(map[key]);saveSelection();}
+      if(map[key]){e.preventDefault();choosePage(map[key],true);saveSelection();}
       else if(key==='n'){e.preventDefault();document.getElementById('today-new-event').click();}
-      else if(key==='t'){e.preventDefault();window.BlanktimePlanner?.goToday();choosePage('today');saveSelection();}
+      else if(key==='t'){e.preventDefault();window.BlanktimePlanner?.goToday();choosePage('today',true);saveSelection();}
       else if(key==='?'){e.preventDefault();document.getElementById('shortcut-help').hidden=!document.getElementById('shortcut-help').hidden;}
     });
     const frame = document.getElementById('pomodoro-frame');

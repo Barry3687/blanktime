@@ -25,7 +25,23 @@
     // One library write commits the validated package; progress has a separate key.
     next.courses = { ...next.courses, [pkg.courseId]: pkg };
     if(next.states[pkg.courseId])next.states[pkg.courseId].package=pkg;
-    if(targetId){const schedule=window.BlanktimePlanner.read(),bound=window.BlanktimeLearningCore.bindMaterial(schedule,library().courses,targetId,pkg.courseId);store.batch([[KEY,JSON.stringify(next)],['blanktime:planner:v1',JSON.stringify(bound)]]);}else store.setItem(KEY, JSON.stringify(next));
+    const entries=[[KEY,JSON.stringify(next)]];
+    if(targetId){
+      const schedule=window.BlanktimePlanner.read();
+      const bound=window.BlanktimeLearningCore.bindMaterial(schedule,library().courses,targetId,pkg.courseId);
+      entries.push(['blanktime:planner:v1',JSON.stringify(bound)]);
+      if(targetId!==pkg.courseId){
+        const notes=studyMeta(targetId).courseNotes;
+        if(notes){
+          const existing=studyMeta(pkg.courseId);
+          if(new Set([...Object.keys(existing.courseNotes||{}),...Object.keys(notes)]).size>100)throw Error('合併後的課程筆記超過 100 篇，請先備份並整理筆記。');
+          const meta=window.BlanktimeStudyMeta.merge(existing,{courseNotes:notes});
+          entries.push(metaEntry(pkg.courseId,pkg,meta),[metaKey(targetId),null]);
+        }
+      }
+    }
+    if(!entries.some(([key])=>key===metaKey(pkg.courseId))&&store.getItem(metaKey(pkg.courseId))!==null)entries.push(metaEntry(pkg.courseId,pkg));
+    if(entries.length>1)store.batch(entries);else store.setItem(KEY,JSON.stringify(next));
     try { store.setItem(ACTIVE, pkg.courseId); } catch {}
     return pkg;
   }
@@ -71,11 +87,56 @@
   }
   const metaKey=id=>'blanktime:study-meta:'+id;
   function studyMeta(id){return JSON.parse(store.getItem(metaKey(id))||'{}');}
-  function metaEntry(id,pkg){const meta=window.BlanktimeStudyMeta.clean(studyMeta(id),new Set(pkg.lessons.flatMap(l=>l.concepts.map(c=>c.id))));return [metaKey(id),Object.keys(meta).length?JSON.stringify(meta):null];}
+  function cleanMeta(meta,pkg){
+    return window.BlanktimeStudyMeta.clean(meta,new Set(pkg?.lessons.flatMap(l=>l.concepts.map(c=>c.id))),new Set(pkg?.lessons.map(l=>l.id)));
+  }
+  function metaEntry(id,pkg,raw=studyMeta(id)){
+    const meta=cleanMeta(raw,pkg);
+    return [metaKey(id),Object.keys(meta).length?JSON.stringify(meta):null];
+  }
   function updateStudyMeta(id,update){
-    const pkg=library().courses[id];if(!pkg)return;
-    const before=studyMeta(id),next=window.BlanktimeStudyMeta.clean(update(before),new Set(pkg.lessons.flatMap(l=>l.concepts.map(c=>c.id))));
+    const lib=library(),pkg=lib.courses[id];
+    if(!pkg&&(lib.removed[id]||lib.trash[id]||!window.BlanktimeLearningCore.catalog(window.BlanktimePlanner?.read(),lib.courses).some(row=>row.courseId===id)))return;
+    const before=studyMeta(id),patch=update(JSON.parse(JSON.stringify(before)));
+    const next=cleanMeta(pkg?patch:{courseNotes:patch.courseNotes},pkg);
     if(JSON.stringify(before)!==JSON.stringify(next))store.setItem(metaKey(id),JSON.stringify(next));
+    return next;
+  }
+  function readName(title){
+    const name=String(title??'').trim();
+    if(!name||name.length>200)throw Error('名稱須為 1 至 200 字元');
+    return name;
+  }
+  function updatePackage(lib,id,patch){
+    const pkg=lib.courses[id],next=window.BlanktimeLearningCore.automaticRevision(pkg,{...pkg,...patch});
+    window.BlanktimeValidate(next);
+    lib.courses[id]=next;
+    if(lib.states[id])lib.states[id].package=next;
+  }
+  function renameChapter(courseId,chapterId,newTitle){
+    const lib=library(),pkg=lib.courses[courseId],title=readName(newTitle);
+    if(!pkg?.lessons.some(l=>l.id===chapterId))throw Error('找不到要重新命名的章節');
+    updatePackage(lib,courseId,{lessons:pkg.lessons.map(l=>l.id===chapterId?{...l,title}:l)});
+    store.setItem(KEY,JSON.stringify(lib));
+    window.dispatchEvent(new Event('blanktime:library-refresh'));
+  }
+  function renameCourse(id,newTitle,now=Date.now()){
+    const title=readName(newTitle),lib=library(),schedule=JSON.parse(JSON.stringify(window.BlanktimePlanner.read()));
+    const row=window.BlanktimeLearningCore.catalog(schedule,lib.courses).find(r=>r.courseId===id);
+    if(!row)throw Error('找不到這門課程');
+    const entries=[];
+    if(row.material){updatePackage(lib,id,{title});entries.push([KEY,JSON.stringify(lib)]);}
+    if(row.slotIds.length||row.manualIds.length){
+      for(const course of [...schedule.courses,...(schedule.studyCourses||[])])if(row.slotIds.includes(course.id)||row.manualIds.includes(course.id)){
+        if(!course.linkedCourseId&&row.slotIds.includes(course.id)&&!window.BlanktimePlannerCore.normalizeCourseCode(course.code||''))course.linkedCourseId=id;
+        course.title=title;
+        course.updatedAt=Math.max(now,(course.updatedAt||0)+1);
+      }
+      window.BlanktimePlannerCore.validate(schedule);
+      entries.push(['blanktime:planner:v1',JSON.stringify(schedule)]);
+    }
+    store.batch(entries);
+    window.dispatchEvent(new Event('blanktime:library-refresh'));
   }
   function resetStudyProgress(id){
     const meta=studyMeta(id);delete meta.reviews;
@@ -105,7 +166,7 @@
     select(courseId);window.dispatchEvent(new Event('blanktime:course-selected'));document.querySelector('[data-page="materials"]').click();
     window.BlanktimeLearningUI.openConcept(courseId,target.id);
   }
-  window.BlanktimeData = {studyMeta,updateStudyMeta,resetStudyProgress,mergePackageChapters,deleteChapter,library, activeId, active, select, importPackage, catalog, json, progress,putDocument,expire,lifecycle,openConcept};
+  window.BlanktimeData = {renameChapter,renameCourse,studyMeta,updateStudyMeta,resetStudyProgress,mergePackageChapters,deleteChapter,library, activeId, active, select, importPackage, catalog, json, progress,putDocument,expire,lifecycle,openConcept};
   const chapter = new URLSearchParams(location.search).get('chapter');
   if (chapter) document.body.dataset.chapter = chapter;
 })();

@@ -6,4 +6,19 @@ for(const keyword of ['辨識電流','截止判斷','偏壓先備','小訊號推
 const result=C.searchCourseConcepts(pkg,'cutoff',{completed:['ch02-c01']});assert.equal(result[1].completed,true);assert.equal(result[0].completed,false);assert.equal(result[1].chapterIndex,1);assert.equal(result[0].conceptIndex,0);assert.equal(typeof result[0].snippet,'string');assert.equal(JSON.stringify(pkg),before);assert.deepEqual(C.searchCourseConcepts(null,'MOS'),[]);
 const hostile={lessons:[{id:'ch01-x',title:'章',concepts:[{id:'ch01-c01',title:'<img src=x onerror=alert(1)>',sections:[]}]}]};assert.ok(C.searchCourseConcepts(hostile,'img')[0].title.includes('<img'));
 const html=fs.readFileSync('index.html','utf8');for(const id of ['hub-concept-search-wrap','hub-concept-search','hub-concept-results'])assert.ok(html.includes('id="'+id+'"'));for(const file of ['assets/learning-ui.js','assets/learning-core.js'])assert.ok(!fs.readFileSync(file,'utf8').includes('innerHTML'));
-console.log('PASS: concept search AND/case/LaTeX/sections/tables/lists/boxes, completion/order, immutable plain text and static safe UI.');
+{const notes={n1:{title:'MOS 期中整理',content:'cutoff 與 ==重點== [[ch01-c01]]',tags:['考前'],updatedAt:1},n2:{title:'刪掉的 MOS',content:'cutoff',deleted:true,updatedAt:2},n3:{title:'實驗心得',content:'量測步驟',tags:['lab'],updatedAt:3}};
+ const events=[{id:'e1',type:'exam',title:'期中考',date:'2026-12-20',start:'10:00',note:'範圍 MOS cutoff 至 BJT'},{id:'e2',type:'assignment',title:'作業三',date:'2026-12-10',note:'gm 推導'},{id:'e3',type:'task',title:'MOS 雜事',date:'2026-12-11'}];
+ const all=C.searchCourseWorkspace({pkg,query:'MOS',completed:['ch01-c01'],courseNotes:notes,events,chapterFolders:{'ch01-mos':{folderId:'f1'}},folders:{f1:{name:'期中範圍'}}});
+ assert.deepEqual([...new Set(all.map(r=>r.kind))],['concept','chapter','note','event']);
+ assert.deepEqual(all.filter(r=>r.kind==='chapter').map(r=>[r.chapterId,r.conceptId,r.badge]),[['ch01-mos','ch01-c02','章節']]);
+ assert.deepEqual(all.filter(r=>r.kind==='note').map(r=>[r.noteId,r.badge]),[['n1','筆記']]);
+ assert.deepEqual(all.filter(r=>r.kind==='event').map(r=>[r.eventId,r.badge]),[['e1','考試／作業']]);
+ assert.ok(all.every(r=>typeof r.title==='string'&&typeof r.snippet==='string'&&typeof r.subtitle==='string'));
+ assert.deepEqual(C.searchCourseWorkspace({query:'#lab',courseNotes:Object.entries(notes).map(([id,r])=>({...r,id}))}).map(r=>r.noteId),['n3']);
+ assert.deepEqual(C.searchCourseWorkspace({pkg,query:'期中範圍',chapterFolders:{'ch01-mos':{folderId:'f1'}},folders:{f1:{name:'期中範圍'}}}).map(r=>r.kind),['chapter']);
+ assert.deepEqual(C.searchCourseWorkspace({pkg,query:'gm 推導',events}).map(r=>r.kind+':'+(r.eventId||r.conceptId)),['concept:ch01-c01','event:e2']);
+ assert.deepEqual(C.searchCourseWorkspace({query:'2026-12-20',events}).map(r=>r.eventId),['e1']);
+ assert.deepEqual(C.searchCourseWorkspace({pkg,query:'  ',courseNotes:notes,events}),[]);
+ assert.deepEqual(C.searchCourseWorkspace({pkg,query:'MOS cutoff'}).map(r=>r.conceptId),C.searchCourseConcepts(pkg,'MOS cutoff').map(r=>r.conceptId));
+ assert.equal(JSON.stringify(pkg),before);}
+console.log('PASS: concept search AND/case/LaTeX/sections/tables/lists/boxes, completion/order, immutable plain text and static safe UI; workspace search across concepts, chapters, notes, exams.');

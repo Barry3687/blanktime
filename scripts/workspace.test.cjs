@@ -15,7 +15,7 @@ const courses={'demo-ratio':{title:'比例換算'}};state.deadlines={'demo-ratio
 assert.ok(P.calendarForDay(state,'2026-11-26',courses).some(e=>e.source==='deadline'));
 assert.ok(P.fullForDay(state,'2026-11-26',courses).some(e=>e.source==='course'));assert.ok(P.fullForDay(state,'2026-11-26',courses).some(e=>e.source==='deadline'));
 assert.equal(P.weekStart('2026-11-29'),'2026-11-29');assert.equal(P.weekStart('2026-11-30'),'2026-11-29');
-const layout=P.timetable([...state.courses,{...state.courses[0],id:'second',start:'10:00',end:'11:00'}]);assert.equal(layout[0].top,60);assert.equal(layout[0].height,180);assert.equal(layout[0].lanes,2);assert.notEqual(layout[0].lane,layout[1].lane);
+const layout=P.timetable([...state.courses,{...state.courses[0],id:'second',start:'10:00',end:'11:00'}]);assert.equal(layout[0].top,96);assert.equal(layout[0].height,288);assert.equal(layout[0].lanes,2);assert.notEqual(layout[0].lane,layout[1].lane);
 // Apply all palettes to independent parent/iframe DOM adapters, with text contrast checks.
 const luminance=hex=>{const rgb=hex.match(/\w\w/g).map(x=>parseInt(x,16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722;};
 const ratio=(a,b)=>{a=luminance(a.slice(1));b=luminance(b.slice(1));return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);};
@@ -39,19 +39,19 @@ const weekdays=P.timetable(Array.from({length:7},(_,weekday)=>({...state.courses
 console.log('PASS: Sunday-first week boundaries across months/years and all seven timetable day mappings.');
 
 // Optional course code is bounded, supports multiple slots and survives makeup/backup.
-assert.equal(P.TIMETABLE_HOUR,60);P.validate(state);
+assert.equal(P.TIMETABLE_HOUR,96);P.validate(state);
 assert.equal(moved.events[0].code,'EC1001');
 const legacy=structuredClone(state);delete legacy.courses[0].code;P.validate(legacy);assert.equal(P.reschedule(legacy,'fixed','2026-11-26','2026-11-27','10:00','11:00',now,'legacy-makeup').events.at(-1).code,'');
 for(const code of [null,42,[],{},'x'.repeat(81)]){const invalid=structuredClone(state);invalid.courses[0].code=code;assert.throws(()=>P.validate(invalid),/課號/);}
 const eighty=structuredClone(state);eighty.courses[0].code='x'.repeat(80);P.validate(eighty);
 const incoming=JSON.parse(JSON.stringify({format:'blanktime.schedule/v1',courses:[{...state.courses[0],code:'CS3012',title:'程式設計',professor:'林教授',room:'理院203',id:'slot-a',weekday:1,start:'09:00',end:'10:00'},{...state.courses[0],code:'CS3012',title:'程式設計',professor:'林教授',room:'理院203',id:'slot-b',weekday:3,start:'13:00',end:'15:00'}],events:[]}));
-const imported=P.blank();imported.courses=incoming.courses;P.validate(imported);assert.equal(imported.courses.length,2);assert.equal(P.timetable(imported.courses)[0].height,60);assert.equal(P.timetable(imported.courses)[1].top,300);
+const imported=P.blank();imported.courses=incoming.courses;P.validate(imported);assert.equal(imported.courses.length,2);assert.equal(P.timetable(imported.courses)[0].height,96);assert.equal(P.timetable(imported.courses)[1].top,480);
 assert.equal(P.courseSummary(imported.courses[0]),'CS3012｜程式設計｜林教授｜理院203｜週一 09:00–10:00');
 const withCode={...backup,schedule:imported};B.validate(withCode);assert.equal(B.merge(backup,withCode).schedule.courses.find(c=>c.id==='slot-a').code,'CS3012');
 const importScript=fs.readFileSync(path.join(__dirname,'../assets/planner.js'),'utf8');assert.match(importScript,/core\.courseSummary\(row\)/);assert.match(importScript,/code:core\.normalizeCourseCode\(v\.code\.value\)/);
 const schedulePrompt=require('../assets/schedule-import-core.js').buildSchedulePrompt();
 assert(schedulePrompt.includes('"code":""')&&schedulePrompt.includes('"professor":""')&&schedulePrompt.includes('"room":""'));
-console.log('PASS: optional 80-character course code, legacy fallback, same-code multiple slots, makeup metadata, five-field import summaries, 60px/hour geometry and v2 backup preservation.');
+console.log('PASS: optional 80-character course code, legacy fallback, same-code multiple slots, makeup metadata, five-field import summaries, 96px/hour geometry and v2 backup preservation.');
 
 // Optional linked event metadata survives both merge and v2 restore; old events remain valid.
 const metadata=P.blank();metadata.events=[{id:'linked-exam',title:'考試範圍',type:'exam',source:'user',date:'2026-12-02',importance:95,courseId:'math',note:'第1至3章',updatedAt:7}];P.validate(metadata);

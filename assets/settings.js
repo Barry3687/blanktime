@@ -32,6 +32,10 @@
     const library=D.library(),progress={},mastery={},lastPositions={},studyMeta={};
     for(const [id,doc] of Object.entries(C.documents(library)))if(C.status(doc)!=='purged'){progress[id]=D.progress(id);mastery[id]=JSON.parse(S.getItem(mk(id))||'{}');lastPositions[id]=S.getItem(pk(id)+':last');const meta=D.studyMeta(id);if(Object.keys(meta).length)studyMeta[id]=meta;}
     const timer=JSON.parse(S.getItem('window-seat-pomodoro-v1')||'null');
+    for(const row of window.BlanktimeLearningUI.catalog()){
+      const notes=!row.material&&D.studyMeta(row.courseId).courseNotes;
+      if(notes&&!library.removed[row.courseId]&&!studyMeta[row.courseId])studyMeta[row.courseId]={courseNotes:notes};
+    }
     return {format:'blanktime.backup/v2',createdAt:Date.now(),library,progress,mastery,lastPositions,...(Object.keys(studyMeta).length?{studyMeta}:{}),schedule:window.BlanktimePlanner.read(),timerRecords:B.records(timer?.records||[]),preferences:preferences()};
   }
   function snapshotKey(){const b=snapshot();delete b.createdAt;return window.BlanktimeValue.canonical(b);}
