@@ -27,7 +27,7 @@
 - **課程整合搜尋**：觀念、章節、筆記（含 `#標籤`）、考試與作業。
 - **類 Obsidian 筆記**：編輯／預覽／分欄、`==高亮==`、待辦、Callout、表格、MathJax、`#tag`、`[[雙向連結]]`、SVG 嵌入、從章節匯入、`.md` 匯入匯出；沒有教材也能先寫。
 - **逐觀念閱讀**：段落跳讀導覽、公式／表格／安全 SVG、驗證題答對即記為理解（同步完成對應讀書時段；答錯不進錯題本，錯題本只收模擬考答錯）、單課 AI 求助指令一鍵複製。
-- **AI 教材匯入**：直接匯入 `.json`/`.txt` 或產生整理指令；每批 ≤ 10 課；已存在課程預設安全合併。
+- **AI 教材匯入**：直接匯入 `.json`/`.txt` 或產生整理指令；每批 ≤ 8 課；已存在課程預設安全合併。
 - **主動回憶**：錯題本（連對 2 次畢業）、收藏、鄰近章節／資料夾／錯題／到期模擬考、3 分鐘 5 題快刷、標準 SM-2、答錯回看觀念後返回、可列印重點速查表。
 - 純本地 MathJax 3.2.2 與白名單 SVG，離線零外部請求。
 
@@ -38,7 +38,7 @@
 
 | Skill | 路徑 | 產出 |
 |---|---|---|
-| 教材教練 | `skills/blanktime-study-coach/` | `blanktime.study-package/v1` 逐觀念教材包（驗證器 `scripts/validate-package.cjs`）；階段一確認後，平台方案有排程功能（多為付費）可每 10 分鐘自動產出一批、上一批未完成則順延；無則每輪「繼續」手動一批，不一次做多批 |
+| 教材教練 | `skills/blanktime-study-coach/` | `blanktime.study-package/v1` 逐觀念教材包（驗證器 `scripts/validate-package.cjs`，`--audit` 印品質提醒、`--strict` 擋明顯縮水敷衍）；階段一確認後，平台方案有排程功能（多為付費）可每 10 分鐘自動產出一批、上一批未完成則順延；無則每輪「繼續」手動一批，不一次做多批 |
 | 課表查核 | `skills/blanktime-course-schedule/` | `blanktime.schedule/v1` 課表（驗證器 `scripts/validate-schedule.cjs`） |
 | 每週空格排程 | `skills/blanktime-weekly-planner/` | 先做考前可行性診斷，再產出 `events`-only `blanktime.schedule/v1` |
 

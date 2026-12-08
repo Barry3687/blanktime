@@ -14,7 +14,7 @@
 
 ## 章節與來源
 
-- 每章含 `id`、`title`、`sources`、`concepts`。章 ID 如 `ch01-mos`，觀念如 `ch01-c01`；多科並存以 courseId＋觀念 ID 為完整關聯鍵。
+- 每章含 `id`、`title`、`sources`、`concepts`。章 ID 必含英文小寫 slug，如 `ch01-vector-analysis`（不可只寫 `ch01`），觀念如 `ch01-c01`；多科並存以 courseId＋觀念 ID 為完整關聯鍵。
 - 來源須有唯一非空 `id` 與非空 `title`；`pages`／`pdfPages` 選填，有填須為非空字串且是真實頁次（照片用檔名與序號、PPT 用投影片編號）。未知就省略並寫 warnings。
 - 無講義自學：`{"id":"plan","title":"自學課綱規劃（無外部 PDF）"}`，省略頁碼；`concept.sources` 仍參照該章來源 ID。
 
@@ -47,6 +47,7 @@
 - 元素只允許 svg、g、title、desc、defs、marker、path、line、polyline、polygon、rect、circle、ellipse、text、tspan；屬性限幾何、靜態色碼、線條樣式、transform、文字對齊與 marker 參數。唯一規則來源為 [svg-safety.js](../scripts/svg-safety.js)。
 - 禁止 script、foreignObject、iframe、object、embed、image、use、style、a、animate*、set，以及 on*、style、href、src 等屬性與 `javascript:`、`data:`、`http(s):`、`url(...)`。例外只有根 xmlns 與指向同圖 defs 內唯一 id marker 的 `marker-start/mid/end: url(#id)`；id 以英文字母開頭。
 - 配色：主線 `#F4F4F6`、輔助 `#8C92A4`、方向藍 `#58A6FF`，可用低飽和語意色塊但須有文字標籤；不加 CSS 或外部字型，標籤不重疊，手機等比縮放。
+- 複雜 3D 幾何（球座標、空間微元）優先改畫雙 2D 正交投影或剖面圖；標籤不重疊，`caption` 說明軸向與符號。
 - 網站與驗證器拒絕不合規圖；渲染端用 DOMParser 解析後以 createElementNS 逐節點重建並改名內部 ID，不用 innerHTML。SVG 隨 course 文件與 v2 備份保存。
 
 ## 更新與進度
@@ -57,7 +58,7 @@
 
 ## 兩階段分批交付與網站合併
 
-分批規則（每批 ≤ 10 課、超大章均分、子章號不撞、同章不拆檔）見 SKILL.md「兩階段」。
+分批規則（每批 ≤ 8 課、超大章均分、子章號不撞、同章不拆檔）見 SKILL.md「兩階段」。
 
 **JSON 輸出**：用 `JSON.stringify(pkg)` 或 Python `json.dumps(pkg,ensure_ascii=False,separators=(',',':'))` 寫 UTF-8 minified 單行檔；不用字串替換壓縮公式、SVG 或正文。
 
@@ -75,4 +76,10 @@
 3. 合併後再驗證整份與 SVG，寫成新的 minified 檔並提供下載，保留各批原檔。缺檔請使用者補回，不憑記憶重建。
 4. 最終檔可匯入空白課程；目標已有其他教材時仍用網站合併模式。
 
-驗證：`node skills/blanktime-study-coach/scripts/validate-package.cjs <教材包.json>`；通過格式仍須人工核對圖意、標籤與頁碼。範例：[minimal-package.json](../examples/minimal-package.json)（舊格式，仍須通過）、[chalkboard-package.json](../examples/chalkboard-package.json)。皆為自編驗收教材。
+驗證：`node skills/blanktime-study-coach/scripts/validate-package.cjs [--audit|--strict] [--track=stem|language|skill|general] <教材包.json>`。
+
+- 不加旗標：只驗格式（網站匯入用同一套規則）。
+- `--audit`：另印品質報告，不影響結束碼。硬傷：段落少於 3 或正文少於 240 字、解析過短（stem 12 字、通識 10 字、語言與技能 8 字）、hint 洩漏正解、solution 與 examShortcut 完全相同、stem 章 6 課以上時後 3 課平均不到前 3 課 60%。提醒：完全沒有 box、缺 solution 或 examShortcut、非 stem 章的後半段偏短。`--track` 預設 auto（有 formula 區塊或多數課含 LaTeX 即視為 stem）。
+- `--strict`：AI 交付自檢用，有硬傷就以非零結束碼打回，提醒不會擋；基礎課不必每課都有 practice。
+
+通過仍須人工核對圖意、標籤與頁碼。範例：[minimal-package.json](../examples/minimal-package.json)（舊格式，仍須通過）、[chalkboard-package.json](../examples/chalkboard-package.json)。皆為自編驗收教材。
