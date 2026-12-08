@@ -117,6 +117,16 @@
     if(!$('event-detail-dialog').open)$('event-detail-dialog').showModal();typesetMath(host);
   }
   $('event-detail-close').onclick=()=>$('event-detail-dialog').close();
+  let matrixWidth=0;
+  function drawMatrix(){
+    if(!state)return;
+    const plot=$('priority-plot');plot.replaceChildren();for(const title of ['排程推進','立即處理','有空再做','儘快收尾'])plot.append(el('span',title,'quadrant-watermark'));
+    const items=core.matrix(state);matrixWidth=plot.clientWidth;const width=matrixWidth||320;$('priority-empty').hidden=items.length>0;
+    const size=core.matrixSize(items,width);plot.style.height=size.height+'px';plot.style.setProperty('--split',size.split+'px');
+    const positions=new Map(core.layoutMatrix(items,width,size.height,Date.now(),size.split).map(p=>[p.id,p]));
+    for(const e of items){const p=core.priority(e);const dot=button(e.title,()=>showEventDetails(e.id));dot.className='bt-dot';const pos=positions.get(e.id);Object.assign(dot.style,{left:pos.x+'px',top:pos.y+'px',width:pos.w+'px'});dot.title=`${e.title}・${deadlineLabel(core.eventDeadline(e))}・綜合重要度 ${Math.round(p.importance)}・緊急度 ${Math.round(p.urgency)}`;dot.setAttribute('aria-label',dot.title);plot.append(dot);}
+  }
+  if(window.ResizeObserver)new ResizeObserver(()=>{const w=$('priority-plot').clientWidth;if(w&&w!==matrixWidth)drawMatrix();}).observe($('priority-plot'));
   function render(){
     paintPlanUndo();
     const badges=(id,date)=>{const host=$(id),marks=window.BlanktimeInsightsCore.calendarLabels(state,date);host.replaceChildren(...marks.map(m=>el('span',m.title,'date-badge '+(m.source==='academic'?'is-academic':'is-holiday'))));host.hidden=!marks.length;};badges('today-date-badges',daily);badges('selected-date-badges',selected);window.BlanktimeHolidays?.sync(Number(month.slice(0,4)));
@@ -126,9 +136,7 @@
     due.sort((a,b)=>Date.parse(a.at)-Date.parse(b.at));
     if(!due.length)$('upcoming').append(el('li','沒有待提醒的期限。'));
     for(const item of due.slice(0,12)){const li=el('li');li.append(item.event?button(item.title,()=>showEventDetails(item.event.id)):button(item.title,()=>editDeadline(item.courseId)),el('span',new Date(item.at).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})+'・'+deadlineLabel(item.at)));$('upcoming').append(li);}
-    const plot=$('priority-plot');plot.replaceChildren();for(const title of ['排程推進','立即處理','有空再做','儘快收尾'])plot.append(el('span',title,'quadrant-watermark'));const items=core.matrix(state),counts=[0,0,0,0];for(const item of items){const p=core.priority(item);counts[(p.urgency>=50?1:0)+(p.importance<50?2:0)]++;}const height=Math.max(340,(Math.max(...counts)*39+42)*2);plot.style.height=height+'px';const positions=new Map(core.layoutMatrix(items,plot.clientWidth||320,height).map(p=>[p.id,p]));
-    for(const e of core.matrix(state)){const p=core.priority(e);const dot=button(e.title,()=>showEventDetails(e.id));dot.className='bt-dot';const pos=positions.get(e.id);Object.assign(dot.style,{left:pos.x+'px',top:pos.y+'px',width:pos.w+'px'});dot.title=`${e.title}・${deadlineLabel(core.eventDeadline(e))}・綜合重要度 ${Math.round(p.importance)}・緊急度 ${Math.round(p.urgency)}`;dot.setAttribute('aria-label',dot.title);plot.append(dot);}
-    $('priority-empty').hidden=core.matrix(state).length>0;
+    drawMatrix();
     $('calendar-month').textContent=month.replace('-',' 年 ')+' 月';const grid=$('month-grid');grid.replaceChildren();
     for(const name of ['日','一','二','三','四','五','六'])grid.append(el('span',name));
     const first=core.day(month+'-01'),offset=first.getDay(),start=core.addDays(month+'-01',-offset);

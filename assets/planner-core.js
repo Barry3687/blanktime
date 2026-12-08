@@ -365,12 +365,24 @@
     out.events.push({id:newId,title:course.title+'（調課）',code:normalizeCourseCode(course.code||''),professor:course.professor||'',room:course.room||'',linkedCourseId:course.linkedCourseId||'',type:'class',source:'user',date,start,end,importance:0,includeCalendar:false,includeMatrix:false,completed:false,updatedAt:now,rescheduledFrom:{courseId:id,date:original}});
     return validate(out);
   }
-  function layoutMatrix(items,width,height,now=Date.now()){
-    const placed=[];
-    for(const e of items){const p=priority(e,now),w=Math.min(150,Math.max(72,e.title.length*12+25),width/2-12),h=34;
-      const right=p.urgency>=50,top=p.importance>=50;
-      const xmin=right?width/2+5:4,xmax=(right?width-4:width/2-5)-w,ymin=top?4:height/2+4,ymax=(top?height/2-4:height-4)-h;
-      let x=Math.max(xmin,Math.min(xmax,width*p.urgency/100-w/2)),y=Math.max(ymin,Math.min(ymax,height*(1-p.importance/100)-h/2)),found=false;
+  const MATRIX_BAND=28,MATRIX_ROW=39,MATRIX_COMPACT=480;
+  function matrixQuadrant(e,now){const p=priority(e,now);return (p.urgency>=50?1:0)+(p.importance<50?2:0);}
+  function matrixSize(items,width,now=Date.now()){
+    const counts=[0,0,0,0];for(const e of items)counts[matrixQuadrant(e,now)]++;
+    const min=width<MATRIX_COMPACT?120:170,half=n=>Math.max(min,MATRIX_BAND+n*MATRIX_ROW+12);
+    const top=half(Math.max(counts[0],counts[1])),bottom=half(Math.max(counts[2],counts[3]));
+    return {height:top+bottom,split:top};
+  }
+  function layoutMatrix(items,width,height,now=Date.now(),split=height/2){
+    const placed=[],compact=width<MATRIX_COMPACT,h=34,stack=[0,0,0,0];
+    const ordered=compact?[...items].sort((a,b)=>priority(b,now).urgency-priority(a,now).urgency):items;
+    for(const e of ordered){const p=priority(e,now),q=matrixQuadrant(e,now),right=q%2===1,top=q<2;
+      const w=compact?width/2-9:Math.min(150,Math.max(72,e.title.length*12+25),width/2-12);
+      const xmin=right?width/2+5:4,xmax=(right?width-4:width/2-5)-w;
+      const ymin=top?MATRIX_BAND:split+4,ymax=(top?split-4:height-MATRIX_BAND)-h;
+      if(compact){const y=ymin+stack[q]++*(h+5);placed.push({id:e.id,x:xmin,y,w,h,overflow:y>ymax});continue;}
+      const level=top?(100-p.importance)/50:(50-p.importance)/50;
+      let x=Math.max(xmin,Math.min(xmax,width*p.urgency/100-w/2)),y=Math.max(ymin,Math.min(ymax,ymin+level*(ymax-ymin))),found=false;
       const fits=(x,y)=>!placed.some(a=>x<a.x+a.w+3&&x+w+3>a.x&&y<a.y+a.h+3&&y+h+3>a.y);
       found=fits(x,y);
       const originalY=y;
@@ -442,5 +454,5 @@
     out.tombstones=[...new Set(out.tombstones)];
     return validate(out);
   }
-  const api={eventConceptIds,completeStudyForConcept,syncCompletedStudyEvents,restoreSnapshot,statusBadge,clearPlanEvents,rescheduleStudySlot,ALWAYS_CALENDAR,validTagId,validTagCourse,mergeTimerTags,autoCompletePastExams,eventVisibility,DEFAULT_REMINDERS,reminderPrefs,weeklyLayout,weeklyFreeSlots,dayEnd,normalizeCourseCode,mergeSetting,DEFAULT_IMPORTANCE,eventDeadline,courseDeadline,groupAgenda,applyCoursePlan,TIMETABLE_HOUR,courseSummary,dateKey,day,addDays,minutes,time,blank,validate,forDay,isCalendarEvent,calendarForDay,status,retainPlan,priority,matrix,createPlan,merge,remainingMinutes,mergeDeadlines,reschedule,layoutMatrix,cancelClass,undoClassChange,markStudy,unfinished,deadlineEvents,fullForDay,weekStart,timetable};scope.BlanktimePlannerCore=api;if(typeof module!=='undefined')module.exports=api;
+  const api={matrixSize,eventConceptIds,completeStudyForConcept,syncCompletedStudyEvents,restoreSnapshot,statusBadge,clearPlanEvents,rescheduleStudySlot,ALWAYS_CALENDAR,validTagId,validTagCourse,mergeTimerTags,autoCompletePastExams,eventVisibility,DEFAULT_REMINDERS,reminderPrefs,weeklyLayout,weeklyFreeSlots,dayEnd,normalizeCourseCode,mergeSetting,DEFAULT_IMPORTANCE,eventDeadline,courseDeadline,groupAgenda,applyCoursePlan,TIMETABLE_HOUR,courseSummary,dateKey,day,addDays,minutes,time,blank,validate,forDay,isCalendarEvent,calendarForDay,status,retainPlan,priority,matrix,createPlan,merge,remainingMinutes,mergeDeadlines,reschedule,layoutMatrix,cancelClass,undoClassChange,markStudy,unfinished,deadlineEvents,fullForDay,weekStart,timetable};scope.BlanktimePlannerCore=api;if(typeof module!=='undefined')module.exports=api;
 })(typeof window==='undefined'?globalThis:window);

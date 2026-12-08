@@ -39,6 +39,7 @@
   }
   function checkSize(raw){if(new TextEncoder().encode(raw).byteLength>5*1024*1024)throw Error('教材內容請小於 5 MB；較大的課程請分章整理。');}
   $('package-text').addEventListener('input',()=>{transferId++;fileName='';invalidate();});
+  $('package-text').addEventListener('paste',()=>{const token=transferId;setTimeout(()=>{if(token+1>=transferId&&$('package-text').value.trim())$('package-check').click();},0);});
   async function readPackageFile(file){
     setWizardMode('import');invalidate();fileName='';const token=++transferId,owner=store.owner,target=$('material-target').value;if(!file)return;
     try{if(!/\.(json|txt)$/i.test(file.name))throw Error('請選擇 AI 產出的 .json 或 .txt 教材檔案。');if(file.size>5*1024*1024)throw Error('教材包請小於 5 MB；較大的課程請分章整理。');const raw=await file.text();if(token!==transferId||owner!==store.owner||target!==$('material-target').value)return;checkSize(raw);fileName=file.name;fileInput=raw;useFileName=true;$('package-text').value=raw;$('package-transfer-status').textContent='已讀取「'+file.name+'」，請核對下方教材預覽。';$('package-check').click();}
