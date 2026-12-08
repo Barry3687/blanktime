@@ -20,7 +20,7 @@
 ## 視覺與互動
 
 - **佈景主題**：預設「暮光紫藤」，共 7 套非綠色主題（深：暮光紫藤、暮色藍窗、葡萄酒紅、深夜書房；淺：暖紙墨韻、晴空岩灰、淺紫丁香紙）。色票**唯一來源為 `assets/themes.js`**（已確認的色值不得自行更動）；改色票後執行 `node scripts/sync-theme-bootstrap.cjs` 同步 `assets/themes.css` 與各頁 `<head>` inline bootstrap（只讀 `blanktime:appearance:v1`／父頁類別，絕不讀認證 token）。主站、所有彈窗、學習頁、筆記與 `modules/learning/assets/css/integration.css` 皆須跟隨主題與 `color-scheme`。外觀偏好經 `schedule.uiPrefs` 同步。
-- **類型與狀態分離**：行程左側 3px 色條只代表類型（課表 `--class-bar`、考試／作業／報告 `--warn-bar`、讀書／待辦 `--accent`、休息／彈性 `--subtle`），狀態只用徽章（`✓ 已完成`／`未完成`／`逾期`）。數字用 `tabular-nums`。
+- **類型與狀態分離**：行程左側 3px 色條只代表類型（課表 `--class-bar`、考試 `--warn-bar`、作業／報告 `--task-bar`、讀書／待辦 `--accent`、休息／彈性 `--subtle`），狀態只用徽章（`✓ 已完成`／`未完成`／`逾期`）。數字用 `tabular-nums`。
 - **頂列順序固定**：`◷ 留白日程` → `今天`、`行事曆`、`教材與學習`、`讀書計畫`、`帳號` → 同步狀態鈕（`role="status"`）→ 番茄鐘方塊 → 44px `⚙`。
 - **彈窗**：所有 `<dialog>` 右上角 44px `✕`（`aria-label="關閉"`），支援遮罩與 `Esc` 關閉且框選拖出不誤關（`assets/dialogs.js`、`modules/pomodoro/timer.js`）。**禁用原生 `confirm()`／`prompt()`**，改用主題化自訂視窗。
 - **版面**：滿版、資訊密集但層次清楚；≤ 900px 與 390px 不得整頁橫向溢出；手機斷點 `≤ 760px`。相鄰按鈕間距 ≥ 8px。

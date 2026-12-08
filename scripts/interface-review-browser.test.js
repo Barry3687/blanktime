@@ -114,8 +114,8 @@
     D.importPackage(pkg);
     const chapter=pkg.lessons[0],concept=chapter.concepts[0];
     page('study');{const before=(a,b)=>!!(a.compareDocumentPosition(b)&w.Node.DOCUMENT_POSITION_FOLLOWING);assert(!$('study-statistics').hidden&&$('study-demo').hidden&&before(d.querySelector('[data-panel=study] .planner-details'),$('study-live'))&&before($('study-live'),$('study-statistics')),'讀書計畫順序應為排程、健康卡、統計');
-     const grade=d.querySelector('.study-health-card[data-course-id="'+id+'"] .study-chapter-grade');assert(grade&&d.querySelector('.study-health-card[data-course-id="'+id+'"] .study-chapter-open'),'健康卡缺少逐章熟悉度');grade.value='B';grade.dispatchEvent(new w.Event('change',{bubbles:true}));
-     assert(JSON.parse(S.getItem('blanktime:mastery:'+id))[chapter.id]==='B','逐章熟悉度未寫入');assert(d.querySelector('.study-health-card[data-course-id="'+id+'"] .study-chapter-grade').value==='B','健康卡熟悉度未同步');
+     assert(!d.querySelector('.study-health-card[data-course-id="'+id+'"] .study-chapter-list'),'健康卡不應顯示章節細項');
+     S.setItem('blanktime:mastery:'+id,JSON.stringify({[chapter.id]:'B'}));w.dispatchEvent(new w.Event('blanktime:study'));
      U.openHub(id);assert(d.querySelector('#hub-chapters select[aria-label$="熟悉度"]').value==='B','課程頁熟悉度未同步');}page('materials');
     D.updateStudyMeta(id,meta=>({...meta,folders:{exam:{name:'期中資料夾',order:0,updatedAt:1}},chapterFolders:{[chapter.id]:{folderId:'exam',updatedAt:1}}}));
     U.openHub(id);
