@@ -365,3 +365,8 @@ dialog{color:var(--ink);background:var(--surface);border:1px solid var(--line-st
 .study-concepts {margin:4px 0 12px}
 .study-concepts p {margin:0 0 6px}
 .study-concepts ul {margin:0 0 6px;padding-left:1.2em;display:grid;gap:4px}
+.wk-event.is-draggable {cursor:grab}
+.wk-event.is-dragging {cursor:grabbing;z-index:6;opacity:.92;box-shadow:0 8px 22px rgba(0,0,0,.4);border-color:var(--accent);overflow:visible}
+.wk-event.is-drop-invalid {border-color:var(--warn-bar);outline:2px dashed var(--warn-bar);outline-offset:-2px}
+.wk-drag-tip {position:absolute;left:0;bottom:100%;margin-bottom:4px;padding:3px 8px;border-radius:6px;background:var(--surface-3);border:1px solid var(--line-strong);color:var(--ink);font-size:.75rem;white-space:nowrap;font-variant-numeric:tabular-nums;pointer-events:none}
+.wk-event.is-drop-invalid .wk-drag-tip {color:var(--warn-ink);border-color:var(--warn-bar)}

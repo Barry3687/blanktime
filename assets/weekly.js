@@ -40,6 +40,39 @@
  function classCard(e){const b=button('',()=>openItem(e),'tt-course'),heading=node('div',undefined,'tt-course-heading'),meta=node('div',undefined,'tt-course-meta');heading.append(node('strong',e.title));const code=P.normalizeCourseCode(e.code);if(code)heading.append(node('span',code,'tt-code'));if(e.professor)meta.append(node('span',e.professor,'tt-professor'));if(e.room)meta.append(node('span',e.room,'tt-room'));meta.append(node('span',e.start+'–'+e.end,'tt-time'));b.append(heading,meta);b.dataset.fixedCourseId=e.fixedCourseId||e.id.slice(0,e.id.lastIndexOf('@'));b.title=P.courseSummary(e);b.setAttribute('aria-label',b.title+'；查看課程詳細內容');return b;}
  function eventCard(e){const box=node('div',undefined,'wk-event bt-'+e.type+(P.status(e)==='未完成'?' is-unfinished':'')+(e.completed?' is-completed':'')+(e._preview?' wk-preview':''));box.dataset.eventId=e.id;const head=node('div',undefined,'wk-event-head'),title=node('strong');const meta=node('span',undefined,'wk-event-meta'),badge=e._preview?null:P.statusBadge(e);if(badge)meta.append(node('span',badge.label,'bt-status-badge is-'+badge.kind));meta.append(node('span',e.deadlineOnly?dueText(e):e.start?e.start+'–'+e.end:e.deadline?dueText(e):'全天／未指定時段','wk-event-time'));head.append(node('small',(e._preview?'預覽・':'')+(labels[e.type]||e.type)),meta);if(window.BlanktimeMathText)window.BlanktimeMathText.text(title,e.title);else title.textContent=e.title;box.append(head,title);box.title=[e.title,e.note,P.status(e)||'待處理'].filter(Boolean).join('・');box.setAttribute('aria-label',box.title);
   if(!e._preview){window.BlanktimeEventInteractions.bind(box,()=>openItem(e));}return box;}
+ // Mouse drag-and-drop: a not-yet-started, unfinished own or planned event can move to any free time in the grid
+ // (5-minute steps, any visible day). Touch keeps its long-press menu; fixed classes keep their reschedule dialog.
+ function canDrag(e){if(e._preview||e.completed||e.deadlineOnly||e.rescheduledFrom||!['user','plan'].includes(e.source)||['holiday','class','exam'].includes(e.type)||!e.start||!e.end)return false;
+  const a=P.minutes(e.start),b=P.minutes(e.end);return b>a&&P.day(e.date).getTime()+a*60000>Date.now();}
+ function dragMove(card,e,{grid,startMin,endMin,timed}){
+  const U=P.TIMETABLE_HOUR,length=P.minutes(e.end)-P.minutes(e.start);let drag=null,suppress=false;
+  // A deadline equal to the event's own start was derived from it, so it moves along; a real deadline must not be passed.
+  const ownDeadline=!!e.deadline&&Date.parse(e.deadline)===P.day(e.date).getTime()+P.minutes(e.start)*60000;
+  card.classList.add('is-draggable');card.title=(card.title?card.title+'\n':'')+'可用滑鼠拖曳到其他空檔';
+  const columnAt=(x,y)=>[...grid.querySelectorAll('.tt-day')].find(c=>{const r=c.getBoundingClientRect();return x>=r.left&&x<r.right&&y>=r.top-U&&y<r.bottom+U;});
+  const check=(date,start)=>{const end=start+length;if(start<startMin||end>endMin)return '超出時間軸';if(P.day(date).getTime()+start*60000<=Date.now())return '時間已過';if(e.deadline&&!ownDeadline&&P.day(date).getTime()+end*60000>Date.parse(e.deadline))return '會超過截止時間';
+   const clash=timed.find(x=>x.date===date&&x.item.id!==e.id&&P.minutes(x.item.start)<end&&P.minutes(x.item.end)>start);return clash?'與「'+clash.item.title.slice(0,20)+'」衝突':'';};
+  card.addEventListener('pointerdown',ev=>{if(ev.pointerType!=='mouse'||ev.button!==0)return;const r=card.getBoundingClientRect();drag={x:ev.clientX,y:ev.clientY,dy:ev.clientY-r.top,moving:false,id:ev.pointerId};});
+  card.addEventListener('pointermove',ev=>{if(!drag||ev.pointerId!==drag.id)return;
+   if(!drag.moving){if(Math.hypot(ev.clientX-drag.x,ev.clientY-drag.y)<6)return;drag.moving=true;card.setPointerCapture(ev.pointerId);card.classList.add('is-dragging');drag.tip=node('span','','wk-drag-tip');card.append(drag.tip);drag.home={parent:card.parentElement,style:card.getAttribute('style')};}
+   const col=columnAt(ev.clientX,ev.clientY);if(!col)return;if(card.parentElement!==col)col.append(card);
+   const top=ev.clientY-col.getBoundingClientRect().top-drag.dy,start=Math.round((startMin+top*60/U)/5)*5,date=col.dataset.weekDate;
+   Object.assign(card.style,{top:(start-startMin)*U/60+'px',left:'0',width:'100%'});
+   drag.target={date,start};drag.problem=check(date,start);card.classList.toggle('is-drop-invalid',!!drag.problem);
+   drag.tip.textContent=date.slice(5).replace('-','/')+' '+P.time(start)+'–'+P.time(start+length)+(drag.problem?'・無法放這裡：'+drag.problem:'');});
+  const finish=ev=>{const d=drag;drag=null;if(!d||!d.moving)return;suppress=true;setTimeout(()=>{suppress=false;},0);
+   const back=()=>{d.tip.remove();card.classList.remove('is-dragging','is-drop-invalid');if(card.parentElement!==d.home.parent)d.home.parent.append(card);card.setAttribute('style',d.home.style);};
+   if(ev.type==='pointercancel'||!d.target||d.problem){back();if(d.problem)$('weekly-status').textContent='未移動：'+d.problem+'。';return;}
+   const {date,start}=d.target;if(date===e.date&&P.time(start)===e.start){back();return;}
+   try{const state=app().read(),before=JSON.stringify(state),row=state.events.find(x=>x.id===e.id);if(!row)throw Error('事項已被移除');
+    row.date=date;row.start=P.time(start);row.end=P.time(start+length);if(ownDeadline)row.deadline=new Date(P.day(date).getTime()+start*60000).toISOString();
+    row.updatedAt=Math.max(Date.now(),(row.updatedAt||0)+1);P.validate(state);app().replace(state);
+    const message='已移到 '+date.slice(5).replace('-','/')+' '+row.start+'–'+row.end+'。';$('weekly-status').textContent=message;
+    window.BlanktimeLearningUI?.toast?.(message,{undo:()=>{try{const now=JSON.parse(before),cur=app().read(),old=now.events.find(x=>x.id===e.id),i=cur.events.findIndex(x=>x.id===e.id);if(old&&i>=0){cur.events[i]={...old,updatedAt:Math.max(Date.now(),(cur.events[i].updatedAt||0)+1)};app().replace(cur);}}catch(error){$('weekly-status').textContent='無法復原：'+error.message;}}});
+   }catch(error){back();$('weekly-status').textContent='未移動：'+error.message;}};
+  card.addEventListener('pointerup',finish);card.addEventListener('pointercancel',finish);
+  card.addEventListener('click',ev=>{if(suppress){ev.preventDefault();ev.stopImmediatePropagation();}},true);
+ }
  let weekUndo=null;
  function paintWeekUndo(){if(weekUndo&&(weekUndo.owner!==S.owner||!P.clearPlanEvents(app().read(),{ids:weekUndo.ids,now:Date.now()}).removedCount))weekUndo=null;$('week-undo-added').hidden=!weekUndo;}
  function render(){if(!app())return;paintWeekUndo();const state=app().read(),from=app().readWeek(),today=P.dateKey(new Date()),signature=JSON.stringify(state);for(const year of new Set([Number(from.slice(0,4)),Number(P.addDays(from,6).slice(0,4))]))window.BlanktimeHolidays?.sync(year);
@@ -77,7 +110,7 @@
   const scale=node('div',undefined,'tt-scale');for(let h=startHour;h<=endHour;h++){const tick=node('span',hh(h));tick.style.top=(h-startHour)*P.TIMETABLE_HOUR+'px';scale.append(tick);}grid.append(scale);
   for(const day of visible){const date=P.addDays(from,day),col=node('div',undefined,'tt-day'+([0,6].includes(day)?' weekend':''));col.style.gridColumn=column(day);col.dataset.weekDate=date;col.dataset.weekday=day;
    const entries=layout.timed.filter(x=>x.date===date);for(let h=startHour;h<endHour;h++){const U=P.TIMETABLE_HOUR,hourStart=h*60,hourEnd=(h+1)*60;const busy=entries.map(x=>[Math.max(hourStart,P.minutes(x.item.start)),Math.min(hourEnd,P.minutes(x.item.end))]).filter(([a,b])=>b>a).sort((a,b)=>a[0]-b[0]),merged=[];for(const r of busy){const last=merged[merged.length-1];if(last&&r[0]<=last[1])last[1]=Math.max(last[1],r[1]);else merged.push([...r]);}const gaps=[];let cursor=hourStart;for(const [a,b] of merged){if(a>cursor)gaps.push([cursor,a]);cursor=Math.max(cursor,b);}if(cursor<hourEnd)gaps.push([cursor,hourEnd]);for(const [gStart,gEnd] of gaps){if(gEnd-gStart<15||gStart>=1435)continue;const start=P.time(gStart),end=gEnd>=1440?'23:55':P.time(gEnd);if(P.minutes(end)<=gStart)continue;const blank=button('＋',()=>{if(mode==='fixed')app().editCourse({weekday:day,start,end});else app().editEvent({date,start,end,type:'task',source:'user',includeCalendar:true,includeMatrix:true});},'wk-empty');blank.style.top=(gStart-startMin)*U/60+'px';blank.style.height=(gEnd-gStart)*U/60+'px';blank.setAttribute('aria-label',(mode==='fixed'?'新增固定課程：':'新增事項：')+date+' '+start+'–'+end);col.append(blank);}}
-   for(const position of entries){const e=position.item,card=e.source==='course'?classCard(e):eventCard(e);Object.assign(card.style,{top:position.top+'px',height:position.height+'px',left:position.lane/position.lanes*100+'%',width:100/position.lanes+'%'});col.append(card);}
+   for(const position of entries){const e=position.item,card=e.source==='course'?classCard(e):eventCard(e);Object.assign(card.style,{top:position.top+'px',height:position.height+'px',left:position.lane/position.lanes*100+'%',width:100/position.lanes+'%'});col.append(card);if(mode==='full'&&canDrag(e))dragMove(card,e,{grid,startMin,endMin,timed:layout.timed});}
    grid.append(col);
   }
   // One line across every visible day column; the dot marks today's column.
