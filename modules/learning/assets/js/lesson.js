@@ -406,9 +406,10 @@ function open(pkg,conceptId){
   renderConcept();
 }
 function syncProgress(){
-  if (!lesson) return;
+  // A background change can remove the open concept before the reader re-renders.
+  const conceptId = lesson?.concepts[currentIndex]?.id;
+  if (!conceptId) return;
   syncNote();
-  const conceptId = lesson.concepts[currentIndex].id;
   const star=target.querySelector('#concept-bookmark');
   if(star){const starred=!!window.BlanktimeData.studyMeta(currentCourseId).bookmarks?.[conceptId]?.starred;star.textContent=starred?'★ 已收藏':'☆ 收藏重點';star.setAttribute('aria-pressed',String(starred));}
   refreshProgress();
