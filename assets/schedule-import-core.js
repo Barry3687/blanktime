@@ -2,7 +2,7 @@
   'use strict';
   const P=scope.BlanktimePlannerCore||(typeof module!=='undefined'?require('./planner-core.js'):null);
   const courseKeys=['id','code','title','professor','room','linkedCourseId','weekday','start','end','from','to','exceptions','skipHolidays','updatedAt'];
-  const eventKeys=['id','title','code','professor','room','linkedCourseId','type','date','start','end','importance','includeCalendar','includeMatrix','completed','manualIncomplete','source','updatedAt','rescheduledFrom','deadline','deadlineOnly','courseId','conceptId','conceptIds','taskId','estimate','note'];
+  const eventKeys=['id','title','code','professor','room','linkedCourseId','type','date','start','end','importance','includeCalendar','includeMatrix','completed','manualIncomplete','source','updatedAt','rescheduledFrom','deadline','deadlineOnly','courseId','conceptId','conceptIds','taskId','estimate','gradeWeight','urgencyOverride','note'];
   const settings={academicMarks:['winterStart','winterEnd','summerStart','summerEnd','updatedAt'],calendarPrefs:['showTaiwanHolidays','autoSync','updatedAt']};
   const shape='blanktime.schedule/v1';
   const pick=(object,keys)=>Object.fromEntries(keys.filter(key=>Object.hasOwn(object,key)).map(key=>[key,object[key]]));

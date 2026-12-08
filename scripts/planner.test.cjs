@@ -47,8 +47,25 @@ const dated={type:'exam',date:'2026-12-01',importance:95};
 assert.equal(core.eventDeadline(dated),'2026-12-01T23:59:00');
 assert.equal(core.priority({...dated,start:'09:00'},Date.parse('2026-12-01T10:00:00')).urgency,100);
 for(const [h,low,high] of [[0,100,100],[24,90,90],[168,50,50],[720,20,20],[1000,10,20]]){const p=core.priority({...dated,deadline:new Date(now+h*3600000).toISOString()},now);assert.ok(p.urgency>=low&&p.urgency<=high);}
-assert.ok(core.priority({...dated,deadline:new Date(now+24*3600000).toISOString()},now).importance>core.priority({...dated,deadline:new Date(now+36*3600000).toISOString()},now).importance);
-assert.ok(core.priority({...dated,deadline:new Date(now+100*86400000).toISOString()},now).importance>=55);
+// Importance is exactly the user's value (no deadline bonus); workload pulls urgency right.
+for(const h of [1,36,2400])assert.equal(core.priority({...dated,deadline:new Date(now+h*3600000).toISOString()},now).importance,95);
+assert.equal(core.priority({type:'task'},now).importance,40);assert.deepEqual(core.DEFAULT_IMPORTANCE,{exam:80,report:65,assignment:55,meeting:45,task:40});
+const due72={...dated,deadline:new Date(now+72*3600000).toISOString()};
+assert.ok(core.priority({...due72,estimate:600},now).urgency>core.priority({...due72,estimate:0},now).urgency,'workload raises urgency');
+assert.equal(core.priority({...due72,estimate:0},now).urgency,core.priority(due72,now).urgency);
+assert.equal(core.priority({...due72,estimate:1440},now).urgency,100,'not enough time left');
+assert.ok(core.priority({...due72,estimate:600},now,480).urgency<core.priority({...due72,estimate:600},now,240).urgency,'higher daily capacity lowers urgency');
+assert.equal(core.gradeWeightImportance(0),20);assert.equal(core.gradeWeightImportance(20),55);assert.equal(core.gradeWeightImportance(100),95);
+{const zero=core.blank();zero.events=[{id:'z',title:'Z',date:from,type:'task',source:'user',importance:20,estimate:0,gradeWeight:30}];core.validate(zero);zero.events[0].estimate=-5;assert.throws(()=>core.validate(zero),/預估工時/);zero.events[0].estimate=0;zero.events[0].gradeWeight=101;assert.throws(()=>core.validate(zero),/占總成績/);}
+for(const [y,v] of [[28,100],[200-38,50],[204,45],[400-62,0]])assert.equal(core.matrixImportanceAt(y,400,200),v);
+// Manual urgency holds until about one day of slack remains, then the deadline takes over.
+assert.equal(core.priority({...dated,deadline:new Date(now+20*86400000).toISOString(),urgencyOverride:70},now).urgency,70);
+assert.ok(core.priority({...dated,deadline:new Date(now+20*86400000).toISOString(),urgencyOverride:70},now).manualUrgency);
+assert.ok(core.priority({...dated,deadline:new Date(now+3600000).toISOString(),urgencyOverride:10},now).urgency>95);
+assert.equal(core.matrixUrgencyAt(1000-4-160,1000,160),100);assert.equal(core.matrixUrgencyAt(505,1000,160),50);assert.equal(core.matrixUrgencyAt(4,1000,160),0);assert.equal(core.matrixUrgencyAt(500-5-160,1000,160),45);
+{const twin=[0,1,2].map(i=>({id:'t'+i,title:'同位置',deadline:new Date(now+5*86400000).toISOString(),importance:70}));const size=core.matrixSize(twin,900,now,{exact:true,minHalf:190});assert.deepEqual(size,{height:380,split:190});const pts=core.layoutMatrix(twin,900,size.height,now,size.split,{exact:true});assert.ok(pts.every(p=>p.x===pts[0].x&&p.y===pts[0].y),'exact mode stacks equal values on one spot');assert.ok(pts.every(p=>p.y>=28&&p.y+p.h<=190),'exact mode still avoids the watermark band');}
+{const items=Array.from({length:12},(_,i)=>({id:'f'+i,title:'很長的事項名稱很長的事項名稱'+i,deadline:new Date(now+(1+i%3)*86400000).toISOString(),importance:90}));const f=core.fitMatrix(items,1000,now);assert.ok(f.points.every(p=>!p.overflow),'fitMatrix leaves no overflow');}
+{const o=core.blank();o.events=[{id:'u',title:'U',date:from,type:'task',source:'user',importance:40,urgencyOverride:60}];core.validate(o);o.events[0].urgencyOverride=120;assert.throws(()=>core.validate(o),/手動緊急度/);}
 const grouping=core.groupAgenda([{id:'exam',date:from,start:'15:00',end:'18:00'},{id:'course',date:from,start:'15:00',end:'18:00'},{id:'all',date:from},{id:'due',date:from,start:'15:00',end:'18:00',deadlineOnly:true},{id:'otherday',date:core.addDays(from,1),start:'15:00',end:'18:00'}]);
 assert.equal(grouping.length,4);assert.deepEqual(grouping[0].items.map(e=>e.id),['exam','course']);
 const scoped=core.blank();scoped.events=[{id:'other-plan',title:'別科原排程',type:'study',source:'plan',date:from,start:'10:00',end:'11:00',courseId:'other',importance:0,updatedAt:1},{id:'mine-old',title:'本科待更新',type:'study',source:'plan',date:from,start:'15:00',end:'16:00',courseId:'mine',importance:0,updatedAt:1},{id:'mine-manual',title:'手動未完成',type:'study',source:'plan',date:from,start:'16:30',end:'17:00',courseId:'mine',importance:0,manualIncomplete:true,updatedAt:1}];

@@ -107,7 +107,9 @@
       if(e.deadline&&!Number.isFinite(Date.parse(e.deadline)))throw Error('截止時間錯誤');
       if(e.includeCalendar!==undefined&&typeof e.includeCalendar!=='boolean')throw Error('重要行事曆選項錯誤');
       if(e.conceptIds!==undefined&&(!Array.isArray(e.conceptIds)||e.conceptIds.length<1||e.conceptIds.length>20||e.conceptIds.some(id=>typeof id!=='string'||!id||id.length>200)))throw Error('觀念清單格式錯誤');
-      if(e.estimate!==undefined&&(!Number.isFinite(e.estimate)||e.estimate<=0||e.estimate>1440))throw Error('預估工時錯誤');
+      if(e.estimate!==undefined&&(!Number.isFinite(e.estimate)||e.estimate<0||e.estimate>1440))throw Error('預估工時錯誤');
+      if(e.gradeWeight!==undefined&&e.gradeWeight!==null&&(!Number.isFinite(e.gradeWeight)||e.gradeWeight<0||e.gradeWeight>100))throw Error('占總成績比例須介於 0–100%');
+      if(e.urgencyOverride!==undefined&&e.urgencyOverride!==null&&(!Number.isFinite(e.urgencyOverride)||e.urgencyOverride<0||e.urgencyOverride>100))throw Error('手動緊急度須介於 0–100');
       if(e.manualIncomplete!==undefined&&typeof e.manualIncomplete!=='boolean')throw Error('未完成狀態錯誤');
       if(e.courseId!==undefined&&e.courseId!==null&&(typeof e.courseId!=='string'||e.courseId.length>200))throw Error('所屬課程 ID 須為 200 字元以內的字串');
       if(e.note!==undefined&&(typeof e.note!=='string'||e.note.length>500))throw Error('備註須為 500 字元以內的字串');
@@ -166,24 +168,29 @@
     if(['exam','assignment','report','task'].includes(event.type)&&due&&Date.parse(due)<now)return {kind:'overdue',label:'逾期'};
     return {kind:'unfinished',label:'未完成'};
   }
-  const DEFAULT_IMPORTANCE={exam:95,report:80,assignment:75,meeting:65,task:50};
+  const DEFAULT_IMPORTANCE={exam:80,report:65,assignment:55,meeting:45,task:40};
+  // Quick importance levels shared by the event form and the detail dialog.
+  const IMPORTANCE_LEVELS=[['次要',20],['低',40],['中',55],['高',65],['最高',80]];
+  const DAILY_WORK_MINUTES=240,MANUAL_URGENCY_LIMIT=90;
+  function gradeWeightImportance(percent){return Math.round(Math.min(95,20+Math.max(0,Math.min(100,percent))*1.75));}
   function eventDeadline(event){return event.deadline|| (event.date?event.date+'T'+(event.start||'23:59')+':00':null);}
   function courseDeadline(state,id){
     const events=(state.events||[]).filter(e=>e.courseId===id&&!e.completed&&['exam','assignment','report'].includes(e.type)).sort((a,b)=>Date.parse(eventDeadline(a))-Date.parse(eventDeadline(b)));
     return events.length?{at:eventDeadline(events[0]),title:events[0].title,event:events[0]}:{at:state.deadlines?.[id]?.at||null,title:'考試／複習期限',event:null};
   }
-  function priority(event,now=Date.now()){
+  // Importance is exactly what the user set (A); urgency uses deadline minus the
+  // calendar time the remaining work needs at the daily work capacity (D).
+  function priority(event,now=Date.now(),capacity=DAILY_WORK_MINUTES){
     const at=eventDeadline(event),hours=at?(Date.parse(at)-now)/3600000:Infinity;
-    const urgency=hours<=0?100:hours<=24?100-10*hours/24:hours<=168?90-40*(hours-24)/144:hours<=720?50-30*(hours-168)/552:10+10*Math.exp(-(hours-720)/720);
-    const base=event.importance??DEFAULT_IMPORTANCE[event.type]??50;
-    const points=[[0,10],[48,7],[168,3],[336,0],[720,-10],[1440,-18]];
-    let offset=-18;
-    if(hours<=0)offset=10;
-    else for(let i=1;i<points.length;i++)if(hours<=points[i][0]){const [a,x]=points[i-1],[b,y]=points[i];offset=x+(y-x)*(hours-a)/(b-a);break;}
-    // Compress upward bonuses into the remaining headroom, so two near exams
-    // still have distinct importance instead of both being clamped to 100.
-    const weighted=offset>0?base+(100-base)*offset/12:base+offset;
-    return {urgency,importance:Math.max(base>=85?55:0,Math.min(100,weighted)),hours};
+    const work=Number.isFinite(event.estimate)&&event.estimate>0?event.estimate:0,daily=Number.isFinite(capacity)&&capacity>0?capacity:DAILY_WORK_MINUTES;
+    const workHours=work/daily*24,slack=hours-workHours;
+    const computed=hours<=0||slack<=0?100:slack<=24?100-10*slack/24:slack<=168?90-40*(slack-24)/144:slack<=720?50-30*(slack-168)/552:10+10*Math.exp(-(slack-720)/720);
+    // A manual urgency (dragged left/right) holds until the computed value reaches
+    // MANUAL_URGENCY_LIMIT (about one day of slack), so nothing hides on the left as it comes due.
+    const manual=Number.isFinite(event.urgencyOverride)&&computed<MANUAL_URGENCY_LIMIT;
+    const urgency=manual?event.urgencyOverride:computed;
+    const importance=Math.max(0,Math.min(100,event.importance??DEFAULT_IMPORTANCE[event.type]??50));
+    return {urgency,importance,hours,slack,workHours,computedUrgency:computed,manualUrgency:manual};
   }
   function matrix(state){return state.events.filter(e=>e.source==='user'&&e.includeMatrix&&!e.completed&&!['study','holiday','rest','flex','class'].includes(e.type));}
   function groupAgenda(rows){
@@ -366,28 +373,49 @@
     return validate(out);
   }
   const MATRIX_BAND=28,MATRIX_ROW=39,MATRIX_COMPACT=480;
-  function matrixQuadrant(e,now){const p=priority(e,now);return (p.urgency>=50?1:0)+(p.importance<50?2:0);}
-  function matrixSize(items,width,now=Date.now()){
-    const counts=[0,0,0,0];for(const e of items)counts[matrixQuadrant(e,now)]++;
-    const min=width<MATRIX_COMPACT?120:170,half=n=>Math.max(min,MATRIX_BAND+n*MATRIX_ROW+12);
+  function matrixQuadrant(e,now,capacity){const p=priority(e,now,capacity);return (p.urgency>=50?1:0)+(p.importance<50?2:0);}
+  function matrixSize(items,width,now=Date.now(),opts={}){
+    const min=opts.minHalf||(width<MATRIX_COMPACT?120:170);
+    // Exact placement may overlap labels, so the height no longer depends on how many there are.
+    if(opts.exact)return {height:min*2,split:min};
+    const counts=[0,0,0,0];for(const e of items)counts[matrixQuadrant(e,now,opts.capacity)]++;
+    const half=n=>Math.max(min,MATRIX_BAND+Math.ceil(n*MATRIX_ROW*(opts.rowScale||1))+12);
     const top=half(Math.max(counts[0],counts[1])),bottom=half(Math.max(counts[2],counts[3]));
     return {height:top+bottom,split:top};
   }
-  function layoutMatrix(items,width,height,now=Date.now(),split=height/2){
-    const placed=[],compact=width<MATRIX_COMPACT,h=34,stack=[0,0,0,0];
-    const ordered=compact?[...items].sort((a,b)=>priority(b,now).urgency-priority(a,now).urgency):items;
-    for(const e of ordered){const p=priority(e,now),q=matrixQuadrant(e,now),right=q%2===1,top=q<2;
-      const w=compact?width/2-9:Math.min(150,Math.max(72,e.title.length*12+25),width/2-12);
+  // Inverse of the vertical layout: label top y -> importance (5-point steps).
+  function matrixImportanceAt(y,height,split){
+    const h=34,snap=v=>Math.round(v/5)*5;
+    if(y+h/2<split){const a=MATRIX_BAND,b=split-4-h;return Math.max(50,Math.min(100,snap(100-50*(y-a)/Math.max(1,b-a))));}
+    const a=split+4,b=height-MATRIX_BAND-h;return Math.max(0,Math.min(45,snap(50-50*(y-a)/Math.max(1,b-a))));
+  }
+  // Inverse of the horizontal layout: label left x -> urgency (5-point steps), kept on its side of the midline.
+  function matrixUrgencyAt(x,width,w){
+    const right=x+w/2>=width/2,xmin=right?width/2+5:4,xmax=(right?width-4:width/2-5)-w,t=Math.max(0,Math.min(1,(x-xmin)/Math.max(1,xmax-xmin)));
+    const v=Math.round(((right?50:0)+50*t)/5)*5;return right?Math.max(50,Math.min(100,v)):Math.max(0,Math.min(45,v));
+  }
+  // Size + layout, growing the halves until every label has a free spot.
+  function fitMatrix(items,width,now=Date.now(),opts={}){
+    let scale=opts.rowScale||1,size,points;
+    for(let i=0;i<6;i++){size=matrixSize(items,width,now,{...opts,rowScale:scale});points=layoutMatrix(items,width,size.height,now,size.split,opts);if(!points.some(p=>p.overflow))break;scale*=1.3;}
+    return {size,points};
+  }
+  function layoutMatrix(items,width,height,now=Date.now(),split=height/2,opts={}){
+    const placed=[],cap=opts.capacity,compact=opts.compact??width<MATRIX_COMPACT,h=34,stack=[0,0,0,0];
+    const ordered=compact?[...items].sort((a,b)=>priority(b,now,cap).urgency-priority(a,now,cap).urgency):items;
+    for(const e of ordered){const p=priority(e,now,cap),q=matrixQuadrant(e,now,cap),right=q%2===1,top=q<2;
+      const w=compact?width/2-9:Math.min(280,Math.max(72,e.title.length*14+44),width/2-12,opts.maxLabel||Infinity);
       const xmin=right?width/2+5:4,xmax=(right?width-4:width/2-5)-w;
       const ymin=top?MATRIX_BAND:split+4,ymax=(top?split-4:height-MATRIX_BAND)-h;
       if(compact){const y=ymin+stack[q]++*(h+5);placed.push({id:e.id,x:xmin,y,w,h,overflow:y>ymax});continue;}
       const level=top?(100-p.importance)/50:(50-p.importance)/50;
-      let x=Math.max(xmin,Math.min(xmax,width*p.urgency/100-w/2)),y=Math.max(ymin,Math.min(ymax,ymin+level*(ymax-ymin))),found=false;
+      let x=xmin+Math.max(0,Math.min(1,(right?p.urgency-50:p.urgency)/50))*Math.max(0,xmax-xmin),y=Math.max(ymin,Math.min(ymax,ymin+level*(ymax-ymin))),found=false;
+      if(opts.exact){placed.push({id:e.id,x,y,w,h,overflow:false});continue;}
       const fits=(x,y)=>!placed.some(a=>x<a.x+a.w+3&&x+w+3>a.x&&y<a.y+a.h+3&&y+h+3>a.y);
       found=fits(x,y);
       const originalY=y;
       for(let shift=h+5;shift<=height&&!found;shift+=h+5)for(const cy of [originalY+shift,originalY-shift])if(!found&&cy>=ymin&&cy<=ymax&&fits(x,cy)){y=cy;found=true;}
-      if(!found){for(let cy=ymin;cy<=ymax&&!found;cy+=h+5)for(let cx=xmin;cx<=xmax&&!found;cx+=w+5)if(fits(cx,cy)){x=cx;y=cy;found=true;}}
+      if(!found){for(let cy=ymin;cy<=ymax&&!found;cy+=6)for(let cx=xmin;cx<=xmax&&!found;cx+=12)if(fits(cx,cy)){x=cx;y=cy;found=true;}}
       placed.push({id:e.id,x,y,w,h,overflow:!found});
     }
     return placed;
@@ -404,7 +432,7 @@
   }
   function markStudy(state,id,completed,now){const out=JSON.parse(JSON.stringify(state)),e=out.events.find(e=>e.id===id);if(!e||e.type!=='study')throw Error('找不到讀書時段');e.completed=completed;e.manualIncomplete=!completed;e.updatedAt=Math.max(now,(e.updatedAt||0)+1);return validate(out);}
   function unfinished(state,now=Date.now()){return state.events.filter(e=>['study','task','assignment','report','exam','meeting'].includes(e.type)&&status(e,now)==='未完成');}
-  function deadlineEvents(state,courses={}){return Object.entries(state.deadlines||{}).filter(([id,d])=>d.at&&courses[id]&&!courseDeadline(state,id).event).map(([id,d])=>({id:'deadline:'+id,courseId:id,title:courses[id].title+'・考試／複習期限',date:dateKey(new Date(d.at)),type:'exam',source:'deadline',deadline:d.at,deadlineOnly:true,importance:95,includeCalendar:true,completed:false}));}
+  function deadlineEvents(state,courses={}){return Object.entries(state.deadlines||{}).filter(([id,d])=>d.at&&courses[id]&&!courseDeadline(state,id).event).map(([id,d])=>({id:'deadline:'+id,courseId:id,title:courses[id].title+'・考試／複習期限',date:dateKey(new Date(d.at)),type:'exam',source:'deadline',deadline:d.at,deadlineOnly:true,importance:DEFAULT_IMPORTANCE.exam,includeCalendar:true,completed:false}));}
   function fullForDay(state,date,courses={}){const rows=forDay(state,date),ids=new Set(rows.map(e=>e.id));return [...rows,...calendarForDay(state,date,courses).filter(e=>!ids.has(e.id))];}
   function weekStart(date){return addDays(date,-day(date).getDay());}
   function courseSummary(c){return [normalizeCourseCode(c.code)||'未填課號',c.title,c.professor||'未填教授',c.room||'未填地點','週'+['日','一','二','三','四','五','六'][c.weekday]+' '+c.start+'–'+c.end].join('｜');}
@@ -454,5 +482,5 @@
     out.tombstones=[...new Set(out.tombstones)];
     return validate(out);
   }
-  const api={matrixSize,eventConceptIds,completeStudyForConcept,syncCompletedStudyEvents,restoreSnapshot,statusBadge,clearPlanEvents,rescheduleStudySlot,ALWAYS_CALENDAR,validTagId,validTagCourse,mergeTimerTags,autoCompletePastExams,eventVisibility,DEFAULT_REMINDERS,reminderPrefs,weeklyLayout,weeklyFreeSlots,dayEnd,normalizeCourseCode,mergeSetting,DEFAULT_IMPORTANCE,eventDeadline,courseDeadline,groupAgenda,applyCoursePlan,TIMETABLE_HOUR,courseSummary,dateKey,day,addDays,minutes,time,blank,validate,forDay,isCalendarEvent,calendarForDay,status,retainPlan,priority,matrix,createPlan,merge,remainingMinutes,mergeDeadlines,reschedule,layoutMatrix,cancelClass,undoClassChange,markStudy,unfinished,deadlineEvents,fullForDay,weekStart,timetable};scope.BlanktimePlannerCore=api;if(typeof module!=='undefined')module.exports=api;
+  const api={fitMatrix,MANUAL_URGENCY_LIMIT,matrixUrgencyAt,matrixImportanceAt,IMPORTANCE_LEVELS,gradeWeightImportance,matrixSize,eventConceptIds,completeStudyForConcept,syncCompletedStudyEvents,restoreSnapshot,statusBadge,clearPlanEvents,rescheduleStudySlot,ALWAYS_CALENDAR,validTagId,validTagCourse,mergeTimerTags,autoCompletePastExams,eventVisibility,DEFAULT_REMINDERS,reminderPrefs,weeklyLayout,weeklyFreeSlots,dayEnd,normalizeCourseCode,mergeSetting,DEFAULT_IMPORTANCE,eventDeadline,courseDeadline,groupAgenda,applyCoursePlan,TIMETABLE_HOUR,courseSummary,dateKey,day,addDays,minutes,time,blank,validate,forDay,isCalendarEvent,calendarForDay,status,retainPlan,priority,matrix,createPlan,merge,remainingMinutes,mergeDeadlines,reschedule,layoutMatrix,cancelClass,undoClassChange,markStudy,unfinished,deadlineEvents,fullForDay,weekStart,timetable};scope.BlanktimePlannerCore=api;if(typeof module!=='undefined')module.exports=api;
 })(typeof window==='undefined'?globalThis:window);

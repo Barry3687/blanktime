@@ -99,16 +99,39 @@
     typesetMath(host);
   }
   let detailId=null;
+  const QUADRANTS=['排程推進','立即處理','有空再做','儘快收尾'];
+  const capacity=()=>state?.prefs?.maxStudyMinutes||240;
+  const priorityOf=e=>core.priority(e,Date.now(),capacity());
+  function urgencyNote(e,p){
+    if(!Number.isFinite(p.hours))return '未設定截止時間，緊急度最低。';
+    const work=p.workHours>0?'預估工作 '+e.estimate+' 分鐘（以每天讀書上限 '+capacity()+' 分鐘估，約需 '+(p.workHours/24).toFixed(1)+' 天）':'預估工作 0 分鐘';
+    return '緊急度 '+Math.round(p.urgency)+'：'+deadlineLabel(core.eventDeadline(e))+'，'+work+(p.slack<=0&&p.hours>0?'，時間已不夠完成。':'。');
+  }
+  function priorityControls(e,p){
+    const box=el('div',undefined,'detail-priority'),q=(p.urgency>=50?1:0)+(p.importance<50?2:0);
+    box.append(el('p','目前象限：'+QUADRANTS[q]+'（'+(p.importance>=50?'重要':'較不重要')+'／'+(p.urgency>=50?'緊急':'較不緊急')+'）'));
+    if(core.matrix({events:[e]}).length){
+      const row=el('div',undefined,'importance-control detail-importance'),value=e.importance??50;row.setAttribute('role','group');row.setAttribute('aria-label','調整重要程度');
+      row.append(el('span','重要程度 '+value,'detail-importance-value'));
+      for(const [label,level] of core.IMPORTANCE_LEVELS){const b=button(label+' '+level,()=>{if(update(next=>{const r=next.events.find(x=>x.id===e.id);if(!r)throw Error('事項已被移除');r.importance=level;r.updatedAt=Math.max(Date.now(),(r.updatedAt||0)+1);}))showEventDetails(e.id);});b.setAttribute('aria-pressed',String(value===level));row.append(b);}
+      box.append(row);
+      if(Number.isFinite(e.gradeWeight))box.append(el('p','占總成績 '+e.gradeWeight+'%（換算建議重要程度 '+core.gradeWeightImportance(e.gradeWeight)+'）','bt-muted'));
+      box.append(el('p','上下＝重要程度（點上方等級立即生效）；左右＝緊急度。兩者都可到首頁「調整位置」拖動。','bt-muted'));
+    }
+    box.append(el('p',urgencyNote(e,p),'bt-muted'));
+    if(Number.isFinite(e.urgencyOverride)){box.append(el('p',p.manualUrgency?'緊急度目前為手動設定 '+e.urgencyOverride+'（自動計算為 '+Math.round(p.computedUrgency)+'；快到期時會自動改回自動計算）。':'手動緊急度 '+e.urgencyOverride+' 已因快到期改回自動計算。','bt-muted'));box.append(button('恢復自動緊急度',()=>{if(update(next=>{const r=next.events.find(x=>x.id===e.id);if(!r)throw Error('事項已被移除');delete r.urgencyOverride;r.updatedAt=Math.max(Date.now(),(r.updatedAt||0)+1);}))showEventDetails(e.id);}));}
+    return box;
+  }
   function showEventDetails(id){
     const e=state.events.find(e=>e.id===id);if(!e)return;detailId=id;const host=$('event-detail-body'),actions=$('event-detail-actions');host.replaceChildren();actions.replaceChildren();$('event-detail-status').textContent='';
-    const p=core.priority(e),pkg=Object.fromEntries(window.BlanktimeLearningCore.catalog(state,window.BlanktimeData.library().courses).map(c=>[c.courseId,c]))[e.courseId],due=core.eventDeadline(e);
+    const p=priorityOf(e),pkg=Object.fromEntries(window.BlanktimeLearningCore.catalog(state,window.BlanktimeData.library().courses).map(c=>[c.courseId,c]))[e.courseId],due=core.eventDeadline(e);
     host.append(mathText(el('h3'),e.title),el('p','類別：'+labels[e.type]),el('p','日期／時間：'+e.date+' '+(e.start?e.start+'–'+e.end:'全天／未指定時段')),el('p','截止：'+(due?new Date(due).toLocaleString('zh-TW')+'・'+deadlineLabel(due):'未設定')));
     const visible=core.isCalendarEvent(e);
     host.append(el('p','顯示於行事曆：'+(visible?'是':'否')));
     if(!visible&&['task','assignment','report','exam','meeting'].includes(e.type))host.append(el('p','可在「編輯」勾選「顯示在重要事項行事曆」。','bt-muted'));
     host.append(el('p','所屬課程：'+(pkg?.title||e.courseId||'未連結')));
     if(pkg)host.append(button('前往課程頁 →',()=>{$('event-detail-dialog').close();document.querySelector('[data-page="materials"]').click();window.BlanktimeLearningUI.openHub(e.courseId);}));
-    host.append(el('p','重要程度：'+e.importance+'・綜合重要度 '+Math.round(p.importance)+'・緊急度 '+Math.round(p.urgency)),el('p','目前象限：'+(p.importance>=50?'重要':'較不重要')+'／'+(p.urgency>=50?'緊急':'較不緊急')),el('p','範圍／備註：'+(e.note||'未填寫')),el('p','狀態：'+(core.status(e)||'待處理')));
+    host.append(priorityControls(e,p),el('p','範圍／備註：'+(e.note||'未填寫')),el('p','狀態：'+(core.status(e)||'待處理')));
     if(!['holiday','rest','flex'].includes(e.type))actions.append(button(e.completed?'標為未完成':'完成',()=>{const before=JSON.stringify(state),wasDone=!!e.completed;if(update(next=>{const row=next.events.find(x=>x.id===id);if(!row)throw Error('事項已被移除');row.completed=!row.completed;row.manualIncomplete=!row.completed;row.updatedAt=Date.now();})){showEventDetails(id);offerUndo(wasDone?'已標為未完成。':'已標記完成。',before);}}));
     if(e.type==='study'&&!e.completed&&e.start&&e.end)actions.append(button('移到下一個空檔',()=>{$('event-detail-dialog').close();moveStudy(id);}));
     if(e.type==='study'&&e.courseId&&studyTarget(e))actions.append(button('前往此觀念 →',()=>{try{window.BlanktimeData.openConcept(e.courseId,studyTarget(e),{exact:true});$('event-detail-dialog').close();}catch(error){$('event-detail-status').textContent=error.message;}}));
@@ -118,14 +141,109 @@
   }
   $('event-detail-close').onclick=()=>$('event-detail-dialog').close();
   let matrixWidth=0;
+  const watermarks=plot=>{for(const title of QUADRANTS)plot.append(el('span',title,'quadrant-watermark'));};
+  // View mode: labels sit exactly at their values and may overlap; hovering lists
+  // every item under the pointer, and clicking a spot with several asks which one.
+  let matrixHits=[];
   function drawMatrix(){
     if(!state)return;
-    const plot=$('priority-plot');plot.replaceChildren();for(const title of ['排程推進','立即處理','有空再做','儘快收尾'])plot.append(el('span',title,'quadrant-watermark'));
-    const items=core.matrix(state);matrixWidth=plot.clientWidth;const width=matrixWidth||320;$('priority-empty').hidden=items.length>0;
-    const size=core.matrixSize(items,width);plot.style.height=size.height+'px';plot.style.setProperty('--split',size.split+'px');
-    const positions=new Map(core.layoutMatrix(items,width,size.height,Date.now(),size.split).map(p=>[p.id,p]));
-    for(const e of items){const p=core.priority(e);const dot=button(e.title,()=>showEventDetails(e.id));dot.className='bt-dot';const pos=positions.get(e.id);Object.assign(dot.style,{left:pos.x+'px',top:pos.y+'px',width:pos.w+'px'});dot.title=`${e.title}・${deadlineLabel(core.eventDeadline(e))}・綜合重要度 ${Math.round(p.importance)}・緊急度 ${Math.round(p.urgency)}`;dot.setAttribute('aria-label',dot.title);plot.append(dot);}
+    const plot=$('priority-plot');plot.replaceChildren();watermarks(plot);hideMatrixList();
+    const items=core.matrix(state),now=Date.now();matrixWidth=plot.clientWidth;const width=matrixWidth||320,narrow=width<480;$('priority-empty').hidden=items.length>0;$('matrix-adjust-open').disabled=!items.length;
+    const opts={capacity:capacity(),exact:true,compact:false,minHalf:narrow?150:190,maxLabel:narrow?Math.round(width*0.33):undefined};
+    const {size,points}=core.fitMatrix(items,width,now,opts);plot.style.height=size.height+'px';plot.style.setProperty('--split',size.split+'px');
+    const positions=new Map(points.map(p=>[p.id,p]));matrixHits=[];
+    // Draw less important labels first so the most important one ends up on top.
+    for(const e of [...items].sort((a,b)=>(a.importance??0)-(b.importance??0))){const p=core.priority(e,now,opts.capacity),pos=positions.get(e.id),info=`${deadlineLabel(core.eventDeadline(e))}・重要程度 ${Math.round(p.importance)}・緊急度 ${Math.round(p.urgency)}${p.manualUrgency?'（手動）':''}`;
+      const dot=button(e.title,()=>{});dot.className='bt-dot';dot.dataset.id=e.id;Object.assign(dot.style,{left:pos.x+'px',top:pos.y+'px',width:pos.w+'px'});dot.setAttribute('aria-label',e.title+'・'+info);
+      dot.addEventListener('focus',()=>{const r=hitsAt(pos.x+pos.w/2,pos.y+pos.h/2);showMatrixList(r.length?r:[matrixHits.find(h=>h.id===e.id)],pos.x+pos.w/2,pos.y+pos.h,false);});
+      dot.addEventListener('blur',()=>{if(!$('matrix-hover').classList.contains('is-menu'))hideMatrixList();});
+      plot.append(dot);matrixHits.push({id:e.id,title:e.title,info,...pos});}
   }
+  const hitsAt=(x,y)=>matrixHits.filter(h=>x>=h.x&&x<=h.x+h.w&&y>=h.y&&y<=h.y+h.h).reverse();
+  function hideMatrixList(){const box=$('matrix-hover');if(box){box.hidden=true;box.classList.remove('is-menu');box.replaceChildren();}}
+  function showMatrixList(hits,x,y,menu){
+    const box=$('matrix-hover'),plot=$('priority-plot');if(!hits.length){hideMatrixList();return;}
+    box.replaceChildren(el('p',hits.length>1?'這裡有 '+hits.length+' 個事項'+(menu?'，點選查看詳細：':''):(menu?'點選查看詳細：':'事項'),'matrix-hover-head'));
+    const list=el('ul');for(const h of hits){const li=el('li');if(menu){const b=button(h.title,()=>{hideMatrixList();showEventDetails(h.id);});b.append(el('small',h.info));li.append(b);}else li.append(el('strong',h.title),el('small',h.info));list.append(li);}
+    box.append(list);box.classList.toggle('is-menu',menu);box.hidden=false;
+    const left=Math.max(0,Math.min(plot.clientWidth-box.offsetWidth,x+12)),top=y+12+box.offsetHeight>plot.clientHeight?Math.max(0,y-box.offsetHeight-12):y+12;
+    Object.assign(box.style,{left:(plot.offsetLeft+left)+'px',top:(plot.offsetTop+top)+'px'});
+    if(menu)box.querySelector('button')?.focus();
+  }
+  {const plot=$('priority-plot'),local=ev=>{const r=plot.getBoundingClientRect();return [ev.clientX-r.left,ev.clientY-r.top];};
+    plot.addEventListener('pointermove',ev=>{if(ev.pointerType!=='mouse'||$('matrix-hover').classList.contains('is-menu'))return;const [x,y]=local(ev);showMatrixList(hitsAt(x,y),x,y,false);});
+    plot.addEventListener('pointerleave',()=>{if(!$('matrix-hover').classList.contains('is-menu'))hideMatrixList();});
+    plot.addEventListener('click',ev=>{const dot=ev.target.closest('.bt-dot');if(!dot)return;
+      if(ev.detail===0){hideMatrixList();showEventDetails(dot.dataset.id);return;}
+      // The tapped/clicked label goes first. Touch has no hover, so a tap always
+      // shows the list (even for one item); a mouse click opens a lone item directly.
+      const [x,y]=local(ev),picked=matrixHits.find(h=>h.id===dot.dataset.id),hits=[picked,...hitsAt(x,y).filter(h=>h.id!==picked.id)],touch=ev.pointerType==='touch'||ev.pointerType==='pen';
+      if(hits.length>1||touch){showMatrixList(hits,x,y,true);return;}hideMatrixList();showEventDetails(dot.dataset.id);});
+    document.addEventListener('pointerdown',ev=>{if(!ev.target.closest('#matrix-hover,#priority-plot'))hideMatrixList();});
+    $('matrix-hover').addEventListener('keydown',ev=>{if(ev.key==='Escape'){ev.stopPropagation();hideMatrixList();}});}
+  // Adjust-position dialog: edits a draft only; nothing is stored until 儲存.
+  // Up/down = importance; left/right = manual urgency (urgencyOverride, null = automatic).
+  let adjust=null;
+  const savedImportance=e=>e.importance??core.DEFAULT_IMPORTANCE[e.type]??50;
+  const savedPosition=e=>({importance:savedImportance(e),urgency:Number.isFinite(e.urgencyOverride)?e.urgencyOverride:null});
+  const samePosition=(a,b)=>a.importance===b.importance&&a.urgency===b.urgency;
+  function openMatrixAdjust(){
+    const items=core.matrix(state);if(!items.length)return;
+    adjust={saved:new Map(items.map(e=>[e.id,savedPosition(e)])),draft:null,size:null,width:0,drag:null};adjust.draft=new Map([...adjust.saved].map(([id,v])=>[id,{...v}]));
+    $('matrix-adjust-dialog').showModal();drawAdjust();
+  }
+  const adjustItems=()=>core.matrix(state).filter(e=>adjust.draft.has(e.id)).map(e=>{const d=adjust.draft.get(e.id),row={...e,importance:d.importance};if(d.urgency===null)delete row.urgencyOverride;else row.urgencyOverride=d.urgency;return row;});
+  const adjustChanged=()=>[...adjust.draft].filter(([id,v])=>!samePosition(adjust.saved.get(id),v));
+  const clamp=v=>Math.max(0,Math.min(100,Math.round(v)));
+  function setDraft(id,patch){const d=adjust.draft.get(id);adjust.draft.set(id,{...d,...patch});drawAdjust(id);const e=state.events.find(x=>x.id===id);if(patch.urgency!==undefined&&e&&core.priority(e,Date.now(),capacity()).computedUrgency>=core.MANUAL_URGENCY_LIMIT)$('matrix-adjust-status').textContent='「'+e.title+'」快到期，緊急度固定依期限計算，左右調整不會生效。';}
+  function drawAdjust(focusId){
+    if(!adjust)return;
+    const plot=$('matrix-adjust-plot');plot.replaceChildren();watermarks(plot);
+    const items=adjustItems(),now=Date.now(),width=plot.clientWidth||600,narrow=width<480,opts={capacity:capacity(),exact:true,compact:false,minHalf:narrow?230:230,maxLabel:narrow?Math.round(width*0.29):undefined};adjust.width=width;plot.classList.toggle('is-narrow',narrow);
+    const prio=new Map(items.map(e=>[e.id,core.priority(e,now,opts.capacity)]));
+    const labelText=e=>{const p=prio.get(e.id);return '重 '+Math.round(p.importance)+'・急 '+Math.round(p.urgency)+(p.manualUrgency?'＊':'');};
+    const labelled=narrow?items:items.map(e=>({...e,title:e.title+'　'+labelText(e)}));
+    const announce=(e,text)=>{if(narrow)$('matrix-adjust-status').textContent='「'+e.title+'」'+text;};
+    const {size,points}=core.fitMatrix(labelled,width,now,opts);adjust.size=size;plot.style.height=size.height+'px';plot.style.setProperty('--split',size.split+'px');
+    const positions=new Map(points.map(p=>[p.id,p]));
+    for(const e of items){
+      const p=prio.get(e.id),dot=el('button',undefined,'bt-dot matrix-adjust-dot'),pos=positions.get(e.id),value=el('span',labelText(e),'matrix-adjust-value');dot.type='button';dot.dataset.id=e.id;
+      dot.append(el('span',e.title,'matrix-adjust-title'),value);dot.classList.toggle('is-changed',!samePosition(adjust.saved.get(e.id),adjust.draft.get(e.id)));
+      Object.assign(dot.style,{left:pos.x+'px',top:pos.y+'px',width:pos.w+'px'});
+      dot.setAttribute('aria-label',e.title+'，重要程度 '+Math.round(p.importance)+'，緊急度 '+Math.round(p.urgency)+(p.manualUrgency?'（手動）':'（自動）')+'。上下鍵調整重要程度，左右鍵調整緊急度。');
+      dot.addEventListener('focus',()=>announce(e,labelText(e)));
+      dot.addEventListener('keydown',k=>{
+        const small=k.shiftKey?1:5,d=adjust.draft.get(e.id),cur=prio.get(e.id);
+        const vertical={ArrowUp:small,ArrowDown:-small,PageUp:20,PageDown:-20}[k.key],horizontal={ArrowRight:small,ArrowLeft:-small}[k.key];
+        if(vertical!==undefined){k.preventDefault();setDraft(e.id,{importance:clamp(d.importance+vertical)});}
+        else if(horizontal!==undefined){k.preventDefault();setDraft(e.id,{urgency:clamp(Math.round(cur.urgency)+horizontal)});}
+        else if(k.key==='Home'||k.key==='End'){k.preventDefault();setDraft(e.id,{importance:k.key==='Home'?100:0});}
+      });
+      dot.addEventListener('pointerdown',ev=>{if(ev.button!==0&&ev.pointerType==='mouse')return;ev.preventDefault();dot.focus();dot.setPointerCapture(ev.pointerId);const r=dot.getBoundingClientRect();adjust.drag={id:e.id,dx:ev.clientX-r.left,dy:ev.clientY-r.top,startX:ev.clientX,startY:ev.clientY,importance:null,urgency:null};dot.classList.add('is-dragging');});
+      dot.addEventListener('pointermove',ev=>{const d=adjust?.drag;if(!d||d.id!==e.id)return;const box=plot.getBoundingClientRect(),w=pos.w,live=plot.clientWidth||adjust.width;
+        const x=Math.max(0,Math.min(live-w,ev.clientX-box.left-d.dx)),y=Math.max(0,Math.min(adjust.size.height-34,ev.clientY-box.top-d.dy));dot.style.left=x+'px';dot.style.top=y+'px';
+        if(Math.abs(ev.clientY-d.startY)>3)d.importance=core.matrixImportanceAt(y,adjust.size.height,adjust.size.split);
+        if(Math.abs(ev.clientX-d.startX)>3)d.urgency=core.matrixUrgencyAt(x,live,w);
+        const cur=prio.get(e.id);value.textContent='重 '+(d.importance??Math.round(cur.importance))+'・急 '+(d.urgency??Math.round(cur.urgency))+(d.urgency!==null||cur.manualUrgency?'＊':'');announce(e,value.textContent);});
+      const finish=commit=>{const d=adjust?.drag;if(!d||d.id!==e.id)return;adjust.drag=null;const patch={};if(commit&&d.importance!==null)patch.importance=d.importance;if(commit&&d.urgency!==null)patch.urgency=d.urgency;if(Object.keys(patch).length)setDraft(e.id,patch);else drawAdjust(e.id);};
+      dot.addEventListener('pointerup',()=>finish(true));dot.addEventListener('pointercancel',()=>finish(false));
+      plot.append(dot);
+    }
+    const changed=adjustChanged().length;$('matrix-adjust-save').disabled=!changed;$('matrix-adjust-reset').disabled=!changed;
+    $('matrix-adjust-status').textContent=(changed?'已調整 '+changed+' 筆，按「儲存」才會記錄。':'尚未調整。')+'（＊＝手動緊急度）';
+    if(focusId)plot.querySelector('[data-id="'+CSS.escape(focusId)+'"]')?.focus();
+  }
+  if(window.ResizeObserver)new ResizeObserver(()=>{if(adjust&&!adjust.drag&&$('matrix-adjust-plot').clientWidth!==adjust.width)drawAdjust();}).observe($('matrix-adjust-plot'));
+  $('matrix-adjust-open').onclick=openMatrixAdjust;
+  $('matrix-adjust-reset').onclick=()=>{adjust.draft=new Map([...adjust.saved].map(([id,v])=>[id,{...v}]));drawAdjust();};
+  $('matrix-adjust-suggest').onclick=()=>{for(const e of core.matrix(state))if(adjust.draft.has(e.id))adjust.draft.set(e.id,{importance:Number.isFinite(e.gradeWeight)?core.gradeWeightImportance(e.gradeWeight):core.DEFAULT_IMPORTANCE[e.type]??50,urgency:null});drawAdjust();};
+  $('matrix-adjust-save').onclick=()=>{
+    const changed=adjustChanged(),before=JSON.stringify(state);if(!changed.length)return;
+    if(update(next=>{for(const [id,v] of changed){const r=next.events.find(x=>x.id===id);if(!r)continue;r.importance=v.importance;if(v.urgency===null)delete r.urgencyOverride;else r.urgencyOverride=v.urgency;r.updatedAt=Math.max(Date.now(),(r.updatedAt||0)+1);}})){$('matrix-adjust-dialog').close();offerUndo('已儲存 '+changed.length+' 筆優先順序調整。',before);}
+    else $('matrix-adjust-status').textContent=$('planner-status').textContent;
+  };
+  for(const id of ['matrix-adjust-close','matrix-adjust-cancel'])$(id).onclick=()=>$('matrix-adjust-dialog').close();
+  $('matrix-adjust-dialog').addEventListener('close',()=>{adjust=null;$('matrix-adjust-plot').replaceChildren();});
   if(window.ResizeObserver)new ResizeObserver(()=>{const w=$('priority-plot').clientWidth;if(w&&w!==matrixWidth)drawMatrix();}).observe($('priority-plot'));
   function render(){
     paintPlanUndo();
@@ -156,7 +274,7 @@
   function syncEventFields(form){
     const v=form.elements,type=v.type.value,due=DUE_TYPES.includes(type),field=id=>$(id);
     const label=(id,text)=>{$(id).textContent=text;};
-    const title=v.title.closest('label'),kind=v.type.closest('label'),importance=v.importance.closest('label'),estimate=v.estimate.closest('label');
+    const title=v.title.closest('label'),kind=v.type.closest('label'),importance=v.importance.closest('label'),estimate=v.estimate.closest('label'),gradeWeight=v.gradeWeight.closest('label');
     const [course,date,start,end,deadline,note]=['event-course-field','event-date-field','event-start-field','event-end-field','event-deadline-field','event-note-field'].map(field);
     let basic,advanced,summary;
     if(due){
@@ -173,11 +291,11 @@
     }
     v.date.required=!due;
     $('event-basic-fields').append(title,kind,...basic);
-    $('event-advanced-fields').append(...advanced,importance,estimate);
+    $('event-advanced-fields').append(...advanced,importance,gradeWeight,estimate);
     $('event-more-summary').textContent=summary;
   }
   // Unsaved new-event draft, scoped per account by BlanktimeStore; restored only for a blank 新增事項.
-  const DRAFT_KEY='blanktime:event-draft:v1',DRAFT_TEXT=['title','type','courseId','date','start','end','deadline','note','importance','estimate'],DRAFT_CHECK=['includeCalendar','includeMatrix'];
+  const DRAFT_KEY='blanktime:event-draft:v1',DRAFT_TEXT=['title','type','courseId','date','start','end','deadline','note','importance','gradeWeight','estimate'],DRAFT_CHECK=['includeCalendar','includeMatrix'];
   function readDraft(){try{const d=JSON.parse(store.getItem(DRAFT_KEY)||'null');return d&&typeof d==='object'&&(String(d.title||'').trim()||String(d.note||'').trim())?d:null;}catch{return null;}}
   function clearDraft(){try{store.removeItem(DRAFT_KEY);}catch{}}
   function writeDraft(form){
@@ -197,7 +315,7 @@
     $('event-more-settings').open=Boolean(v.note.value.trim()||DUE_TYPES.includes(v.type.value)&&(v.start.value||v.end.value)||!DUE_TYPES.includes(v.type.value)&&v.deadline.value);
     $('event-draft-banner').hidden=false;
   }
-  function openEvent(event){const form=$('event-form');form.reset();$('event-draft-banner').hidden=true;for(const option of form.elements.type.options){option.hidden=false;option.disabled=false;}form.elements.id.value=event?.id||'';form.elements.title.value=event?.title||'';form.elements.type.value=event?.type||'task';const linked=form.elements.courseId;linked.replaceChildren();const empty=el('option','不連結課程');empty.value='';linked.append(empty);for(const pkg of Object.values(Object.fromEntries(window.BlanktimeLearningCore.catalog(state,window.BlanktimeData.library().courses).map(c=>[c.courseId,c])))){const option=el('option',pkg.title);option.value=pkg.courseId;linked.append(option);}if(event?.courseId&&!Object.fromEntries(window.BlanktimeLearningCore.catalog(state,window.BlanktimeData.library().courses).map(c=>[c.courseId,c]))[event.courseId]){const option=el('option','已刪除課程（保留連結）');option.value=event.courseId;linked.append(option);}linked.value=event?.courseId||'';form.elements.note.value=event?.note||'';form.elements.date.value=event?.date||selected;form.elements.start.value=event?.start||'';form.elements.end.value=event?.end||'';form.elements.importance.value=event?.importance??50;$('importance-value').value=form.elements.importance.value;form.elements.estimate.value=event?.estimate||60;const visibility=core.eventVisibility(event);form.elements.includeMatrix.checked=visibility.includeMatrix;form.elements.includeCalendar.checked=visibility.includeCalendar;syncCalendarCheckbox(form);
+  function openEvent(event){const form=$('event-form');form.reset();$('event-draft-banner').hidden=true;for(const option of form.elements.type.options){option.hidden=false;option.disabled=false;}form.elements.id.value=event?.id||'';form.elements.title.value=event?.title||'';form.elements.type.value=event?.type||'task';const linked=form.elements.courseId;linked.replaceChildren();const empty=el('option','不連結課程');empty.value='';linked.append(empty);for(const pkg of Object.values(Object.fromEntries(window.BlanktimeLearningCore.catalog(state,window.BlanktimeData.library().courses).map(c=>[c.courseId,c])))){const option=el('option',pkg.title);option.value=pkg.courseId;linked.append(option);}if(event?.courseId&&!Object.fromEntries(window.BlanktimeLearningCore.catalog(state,window.BlanktimeData.library().courses).map(c=>[c.courseId,c]))[event.courseId]){const option=el('option','已刪除課程（保留連結）');option.value=event.courseId;linked.append(option);}linked.value=event?.courseId||'';form.elements.note.value=event?.note||'';form.elements.date.value=event?.date||selected;form.elements.start.value=event?.start||'';form.elements.end.value=event?.end||'';form.elements.importance.value=event?.importance??core.DEFAULT_IMPORTANCE[form.elements.type.value]??50;$('importance-value').value=form.elements.importance.value;form.elements.gradeWeight.value=event?.gradeWeight??'';form.elements.estimate.value=event?.estimate??60;const visibility=core.eventVisibility(event);form.elements.includeMatrix.checked=visibility.includeMatrix;form.elements.includeCalendar.checked=visibility.includeCalendar;syncCalendarCheckbox(form);
     if(event?.deadline){const d=new Date(event.deadline);form.elements.deadline.value=core.dateKey(d)+'T'+core.time(d.getHours()*60+d.getMinutes());}
     delete form.dataset.autoDeadline;syncEventFields(form);
     const standardDue=event?.date&&Date.parse(core.eventDeadline({...event,deadline:null}));
@@ -206,7 +324,7 @@
     $('event-more-settings').open=due?Boolean(form.elements.start.value||form.elements.end.value||event?.id&&(event.note?.trim()||dueDay&&event.date&&dueDay!==event.date||event.includeMatrix===false||event.includeCalendar===false)):Boolean(event?.id&&(event.note?.trim()||customDue||event.courseId&&!core.ALWAYS_CALENDAR.includes(event.type)||event.includeMatrix===false||event.includeCalendar===false));
     if(event===undefined){const draft=readDraft();if(draft)restoreDraft(form,draft);}
     $('event-error').textContent='';if(!$('event-dialog').open)$('event-dialog').showModal();}
-  function editCourseEvent(id){openEvent({courseId:id,type:'exam',importance:95,source:'user',includeCalendar:true,includeMatrix:true});for(const option of $('event-form').elements.type.options){option.hidden=!['exam','assignment','report'].includes(option.value);option.disabled=option.hidden;}}
+  function editCourseEvent(id){openEvent({courseId:id,type:'exam',importance:core.DEFAULT_IMPORTANCE.exam,source:'user',includeCalendar:true,includeMatrix:true});for(const option of $('event-form').elements.type.options){option.hidden=!['exam','assignment','report'].includes(option.value);option.disabled=option.hidden;}}
   const eventMore=$('event-more-settings');
   $('event-form').addEventListener('input',e=>writeDraft(e.currentTarget));$('event-form').addEventListener('change',e=>writeDraft(e.currentTarget));
   $('event-draft-clear').onclick=()=>{clearDraft();openEvent();$('event-form').elements.title.focus();};
@@ -214,8 +332,8 @@
     if(eventMore.contains(event.target))eventMore.open=true;
   },true);
   $('event-form').elements.deadline.addEventListener('input',e=>{const f=$('event-form'),v=f.elements;delete f.dataset.autoDeadline;if(DUE_TYPES.includes(v.type.value)&&e.target.value&&!v.start.value&&!v.end.value)v.date.value=e.target.value.slice(0,10);});
-  $('event-form').onsubmit=e=>{e.preventDefault();const f=e.currentTarget,v=f.elements;try{if(DUE_TYPES.includes(v.type.value)&&!v.date.value&&v.deadline.value)v.date.value=v.deadline.value.slice(0,10);const row={id:v.id.value||crypto.randomUUID(),title:v.title.value.trim(),type:v.type.value,date:v.date.value,start:v.start.value||null,end:v.end.value||null,deadline:v.deadline.value?new Date(v.deadline.value).toISOString():null,importance:Number(v.importance.value),estimate:Number(v.estimate.value),source:'user',courseId:v.courseId.value,note:v.note.value.trim(),includeMatrix:v.includeMatrix.checked,includeCalendar:core.ALWAYS_CALENDAR.includes(v.type.value)||v.includeCalendar.checked,completed:false,updatedAt:Date.now()};const old=state.events.find(x=>x.id===row.id);if(old){for(const key of ['rescheduledFrom','code','professor','room','linkedCourseId'])if(old[key]!==undefined)row[key]=old[key];}if(old)Object.assign(row,{source:old.source,completed:old.completed,taskId:old.taskId,conceptId:old.conceptId,manualIncomplete:old.manualIncomplete});if(old?.conceptIds!==undefined)row.conceptIds=old.conceptIds;if((['assignment','report'].includes(row.type)||row.type==='exam'&&row.start)&&!row.deadline)row.deadline=new Date(core.eventDeadline(row)).toISOString();const next=JSON.parse(JSON.stringify(state));next.events=next.events.filter(x=>x.id!==row.id).concat(row);save(core.autoCompletePastExams(next).state);if(!v.id.value)clearDraft();$('event-dialog').close();}catch(error){if(/預估工時|重要程度|截止時間|備註|重要行事曆/.test(error.message)||error instanceof RangeError||/起訖時間|開始|結束|日期/.test(error.message)&&[v.date,v.start,v.end].some(input=>eventMore.contains(input)))eventMore.open=true;$('event-error').textContent=error.message;}};
-  $('event-form').elements.type.onchange=e=>{const type=e.target.value;$('event-form').elements.importance.value=({exam:95,assignment:75,report:80,meeting:65,task:50})[type]||0;$('importance-value').value=$('event-form').elements.importance.value;const form=$('event-form'),options=form.elements,visible=core.eventVisibility({type});options.includeCalendar.checked=visible.includeCalendar;syncCalendarCheckbox(form);syncEventFields(form);if(DUE_TYPES.includes(type)&&(options.start.value||options.end.value))eventMore.open=true;if(!options.id.value)options.includeMatrix.checked=visible.includeMatrix;};
+  $('event-form').onsubmit=e=>{e.preventDefault();const f=e.currentTarget,v=f.elements;try{if(DUE_TYPES.includes(v.type.value)&&!v.date.value&&v.deadline.value)v.date.value=v.deadline.value.slice(0,10);const row={id:v.id.value||crypto.randomUUID(),title:v.title.value.trim(),type:v.type.value,date:v.date.value,start:v.start.value||null,end:v.end.value||null,deadline:v.deadline.value?new Date(v.deadline.value).toISOString():null,importance:Number(v.importance.value),estimate:Number(v.estimate.value),...(v.gradeWeight.value===''?{}:{gradeWeight:Number(v.gradeWeight.value)}),source:'user',courseId:v.courseId.value,note:v.note.value.trim(),includeMatrix:v.includeMatrix.checked,includeCalendar:core.ALWAYS_CALENDAR.includes(v.type.value)||v.includeCalendar.checked,completed:false,updatedAt:Date.now()};const old=state.events.find(x=>x.id===row.id);if(old){for(const key of ['rescheduledFrom','code','professor','room','linkedCourseId','urgencyOverride'])if(old[key]!==undefined)row[key]=old[key];}if(old)Object.assign(row,{source:old.source,completed:old.completed,taskId:old.taskId,conceptId:old.conceptId,manualIncomplete:old.manualIncomplete});if(old?.conceptIds!==undefined)row.conceptIds=old.conceptIds;if((['assignment','report'].includes(row.type)||row.type==='exam'&&row.start)&&!row.deadline)row.deadline=new Date(core.eventDeadline(row)).toISOString();const next=JSON.parse(JSON.stringify(state));next.events=next.events.filter(x=>x.id!==row.id).concat(row);save(core.autoCompletePastExams(next).state);if(!v.id.value)clearDraft();$('event-dialog').close();}catch(error){if(/預估工時|重要程度|截止時間|備註|重要行事曆/.test(error.message)||error instanceof RangeError||/起訖時間|開始|結束|日期/.test(error.message)&&[v.date,v.start,v.end].some(input=>eventMore.contains(input)))eventMore.open=true;$('event-error').textContent=error.message;}};
+  $('event-form').elements.type.onchange=e=>{const type=e.target.value;const weight=$('event-form').elements.gradeWeight.value;$('event-form').elements.importance.value=weight!==''?core.gradeWeightImportance(Number(weight)):core.DEFAULT_IMPORTANCE[type]??0;$('importance-value').value=$('event-form').elements.importance.value;const form=$('event-form'),options=form.elements,visible=core.eventVisibility({type});options.includeCalendar.checked=visible.includeCalendar;syncCalendarCheckbox(form);syncEventFields(form);if(DUE_TYPES.includes(type)&&(options.start.value||options.end.value))eventMore.open=true;if(!options.id.value)options.includeMatrix.checked=visible.includeMatrix;};
   function openCourse(course){const f=$('course-form');f.reset();f.elements.id.value=course?.id||'';f.elements.title.value=course?.title||'';f.elements.code.value=core.normalizeCourseCode(course?.code||'');f.elements.professor.value=course?.professor||'';f.elements.room.value=course?.room||'';const linked=f.elements.linkedCourseId;linked.replaceChildren();const empty=el('option','不連結教材');empty.value='';linked.append(empty);for(const p of Object.values(window.BlanktimeData.library().courses)){const o=el('option',p.title);o.value=p.courseId;linked.append(o);}linked.value=course?.linkedCourseId||'';f.elements.weekday.value=course?.weekday??1;f.elements.start.value=course?.start||'09:00';f.elements.end.value=course?.end||'12:00';f.elements.from.value=course?.from||core.dateKey(new Date());f.elements.to.value=course?.to||core.addDays(core.dateKey(new Date()),120);f.elements.exceptions.value=course?.exceptions?.join(', ')||'';f.elements.skipHolidays.checked=course?.skipHolidays??true;$('course-error').textContent='';$('course-dialog').showModal();}
   $('course-form').onsubmit=e=>{e.preventDefault();const v=e.currentTarget.elements;try{const row={id:v.id.value||crypto.randomUUID(),title:v.title.value.trim(),code:core.normalizeCourseCode(v.code.value),professor:v.professor.value.trim(),room:v.room.value.trim(),linkedCourseId:v.linkedCourseId.value,weekday:Number(v.weekday.value),start:v.start.value,end:v.end.value,from:v.from.value,to:v.to.value,exceptions:v.exceptions.value.split(/[，,\s]+/).filter(Boolean),skipHolidays:v.skipHolidays.checked,updatedAt:Date.now()};const next=JSON.parse(JSON.stringify(state));next.courses=next.courses.filter(x=>x.id!==row.id).concat(row);save(next);$('course-dialog').close();}catch(error){$('course-error').textContent=error.message;}};
   $('new-event').onclick=()=>openEvent();$('today-new-event').onclick=()=>{const old=selected;selected=daily;openEvent();selected=old;};$('new-course').onclick=()=>openCourse();
@@ -475,7 +593,7 @@
     if(window.BlanktimeStudyTools?.hasMath(host.textContent)&&typeof ensureLocalMathJax==='function')ensureLocalMathJax().then(()=>{if(preview===plan)return window.MathJax.typesetPromise([host]);}).catch(()=>{});
   }
   $('plan-generate').onclick=()=>{clearPreview();$('plan-preview').hidden=false;try{const next=JSON.parse(JSON.stringify(state));next.prefs={dayStart:core.minutes($('plan-day-start').value),dayEnd:core.dayEnd(core.minutes($('plan-day-start').value),$('plan-day-end').value),maxStudyMinutes:Number($('plan-max').value)};core.validate(next);if(next.prefs.maxStudyMinutes<60||next.prefs.maxStudyMinutes%60)throw Error('每日最多讀書請以 60 分鐘為單位，至少 60 分鐘。');const tasks=[];
-    for(const event of state.events.filter(e=>!e.completed&&!e.start&&['task','assignment','report'].includes(e.type)))tasks.push({id:event.id,title:event.title,minutes:Math.max(60,Math.ceil((event.estimate||60)/60)*60),from:['assignment','report'].includes(event.type)||event.deadline?null:event.date,deadline:core.eventDeadline(event),importance:event.importance,prerequisites:[],courseId:event.courseId||null});
+    for(const event of state.events.filter(e=>!e.completed&&!e.start&&e.estimate!==0&&['task','assignment','report'].includes(e.type)))tasks.push({id:event.id,title:event.title,minutes:Math.max(60,Math.ceil((event.estimate??60)/60)*60),from:['assignment','report'].includes(event.type)||event.deadline?null:event.date,deadline:core.eventDeadline(event),importance:event.importance,prerequisites:[],courseId:event.courseId||null});
     const order=$('plan-order').value;for(const row of planChapters()){const chapterIds=row.chapters.filter(c=>c.left&&!planExcluded.has(planKey(row.pkg.courseId,c.id))).map(c=>c.id);if(chapterIds.length)tasks.push(...window.BlanktimeLearningCore.courseTasks(row.pkg,row.completed,row.mastery,state,{order,chapterIds}));}
     preview=core.createPlan(next,tasks,$('plan-from').value);preview.prefs=next.prefs;preview.base=JSON.stringify(state);paintPlanPreview($('plan-preview'),preview,tasks.length);$('plan-confirm').hidden=false;$('plan-cancel').hidden=false;
     }catch(e){$('plan-preview').textContent='尚未產生：'+e.message;}};
@@ -492,6 +610,7 @@
   $('detail-important').onclick=()=>{detailFull=false;render();};$('detail-full').onclick=()=>{detailFull=true;render();};
   $('event-form').elements.importance.oninput=e=>{$('importance-value').value=e.target.value;};
   document.querySelectorAll('[data-importance]').forEach(b=>b.onclick=()=>{$('event-form').elements.importance.value=b.dataset.importance;$('importance-value').value=b.dataset.importance;});
+  $('event-form').elements.gradeWeight.addEventListener('input',e=>{const raw=e.target.value;if(raw===''||!Number.isFinite(Number(raw)))return;const value=core.gradeWeightImportance(Number(raw));$('event-form').elements.importance.value=value;$('importance-value').value=value;});
   window.addEventListener('blanktime:holidays',()=>render());
   const updateEndNote=()=>{$('plan-day-end-note').textContent=core.dayEnd(core.minutes($('plan-day-start').value),$('plan-day-end').value)>=1440?'結束於隔天凌晨':'當日結束';};$('plan-day-start').addEventListener('change',updateEndNote);$('plan-day-end').addEventListener('change',updateEndNote);
   window.BlanktimePlanner={readWeek:()=>core.weekStart(weekCursor),readWeekDate:()=>weekCursor,readMonth:()=>month,read:()=>JSON.parse(JSON.stringify(state)),readDaily:()=>daily,goToday:()=>{daily=selected=weekCursor=core.dateKey(new Date());month=selected.slice(0,7);render();},mutate:update,replace:save,editCourse:openCourse,editEvent:openEvent,editCourseEvent,showEventDetails,eventCard,remove,editDeadline,clearPlan,setPreferences:p=>update(next=>{next.prefs=p;}),setDeadline:(id,at)=>update(next=>{next.deadlines={...next.deadlines,[id]:{at,updatedAt:Date.now()}};}),deadlineLabel};
