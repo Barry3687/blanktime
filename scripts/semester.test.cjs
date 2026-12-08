@@ -1,9 +1,9 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-const P=require('../assets/planner-core.js'),I=require('../assets/insights-core.js'),C=require('../assets/learning-core.js'),B=require('../assets/backup-core.js'),V=require('../skills/blanktime-ncu-schedule/scripts/validate-schedule.cjs');
+const P=require('../assets/planner-core.js'),I=require('../assets/insights-core.js'),C=require('../assets/learning-core.js'),B=require('../assets/backup-core.js'),V=require('../skills/blanktime-course-schedule/scripts/validate-schedule.cjs');
 const read=f=>fs.readFileSync(f,'utf8'),pkg=JSON.parse(read('scripts/fixtures/math-package.json'));
 for(const [input,output] of [[' CO2013-* ','CO2013'],['TC5006 -*','TC5006'],['EE2001-B','EE2001-B'],['MT1011-E','MT1011-E'],['','']])assert.equal(P.normalizeCourseCode(input),output);
-const raw=JSON.parse(read('skills/blanktime-ncu-schedule/examples/ncu-sample-schedule.json'));V.validateSchedule(raw);const badCode=structuredClone(raw);badCode.courses[0].code='TC5006-*';assert.throws(()=>V.validateSchedule(badCode),/不得/);
+const raw=JSON.parse(read('skills/blanktime-course-schedule/examples/sample-schedule.json'));V.validateSchedule(raw);const badCode=structuredClone(raw);badCode.courses[0].code='TC5006-*';assert.throws(()=>V.validateSchedule(badCode),/不得/);
 const state=P.blank();state.academicMarks={winterStart:'2026-12-25',winterEnd:'2027-02-14',summerStart:'',summerEnd:'',updatedAt:5};state.calendarPrefs={showTaiwanHolidays:true,updatedAt:5};state.courses=[{id:'fixed',title:'學期節點照常上課',weekday:5,start:'09:00',end:'10:00',from:'2026-12-01',to:'2027-01-31',exceptions:[],skipHolidays:true}];P.validate(state);
 assert.ok(P.forDay(state,'2026-12-25').some(e=>e.type==='class'),'academic markers must not cancel classes');assert.ok(I.calendarLabels(state,'2026-12-25').some(e=>e.title==='寒假開始'));
 state.events=[{id:'holiday',title:'行憲紀念日放假',type:'holiday',date:'2026-12-25',source:'user',importance:0}];assert.equal(I.calendarLabels(state,'2026-12-25').filter(e=>e.source!=='academic').length,1);assert.ok(!P.forDay(state,'2026-12-25').some(e=>e.type==='class'),'explicit holiday still cancels class');state.events=[];

@@ -1,0 +1,4 @@
+interface:
+  display_name: "大學課表整理與匯入"
+  short_description: "截圖優先查官方校曆，支援各校課表與加退選更新"
+  default_prompt: "使用 $blanktime-course-schedule 整理或更新我的大學課表。先看截圖並查官方校曆，必要時補查詳細課程與鐘點，忽略學生姓名學號，交付已驗證的留白日程 JSON。"

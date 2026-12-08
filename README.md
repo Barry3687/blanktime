@@ -39,7 +39,7 @@
 | Skill | 路徑 | 產出 |
 |---|---|---|
 | 教材教練 | `skills/blanktime-study-coach/` | `blanktime.study-package/v1` 逐觀念教材包（驗證器 `scripts/validate-package.cjs`）；階段一確認後，平台方案有排程功能（多為付費）可每 10 分鐘自動產出一批、上一批未完成則順延；無則每輪「繼續」手動一批，不一次做多批 |
-| 課表查核 | `skills/blanktime-ncu-schedule/` | `blanktime.schedule/v1` 課表（驗證器 `scripts/validate-schedule.cjs`） |
+| 課表查核 | `skills/blanktime-course-schedule/` | `blanktime.schedule/v1` 課表（驗證器 `scripts/validate-schedule.cjs`） |
 | 每週空格排程 | `skills/blanktime-weekly-planner/` | 先做考前可行性診斷，再產出 `events`-only `blanktime.schedule/v1` |
 
 公開資料來源與離線降級細節見 [`references/calendar-sources.md`](references/calendar-sources.md)。
@@ -65,7 +65,7 @@ for f in scripts/*.test.cjs; do node "$f" || echo "FAIL $f"; done
 node scripts/check.cjs
 node modules/learning/tests/core.test.js
 node modules/learning/tests/figures.test.js
-node skills/blanktime-ncu-schedule/scripts/validate-schedule.cjs skills/blanktime-ncu-schedule/examples/ncu-sample-schedule.json
+node skills/blanktime-course-schedule/scripts/validate-schedule.cjs skills/blanktime-course-schedule/examples/sample-schedule.json
 ```
 
 **瀏覽器回歸頁**：啟動預覽後開啟 `scripts/*.test.html`（共 18 份）。

@@ -20,7 +20,7 @@
   function buildSchedulePrompt({mode='new',school='',semester='',timeStyle='hourly',existingCourses=[],skillUrl=''}={}) {
     const schoolName=mode==='ncu'?'國立中央大學':school.trim();
     const lines=[
-      '請使用 $blanktime-ncu-schedule '+(mode==='update'?'更新我現有的課表（加退選／微調）。':'整理我的學期課表。'),
+      '請使用 $blanktime-course-schedule '+(mode==='update'?'更新我現有的課表（加退選／微調）。':'整理我的學期課表。'),
       '學校：'+(schoolName||'未填')+'；學年度／學期：'+(semester.trim()||'未填')+'。從資料無法確認才詢問。',
       '先判讀截圖、文字或 CSV。課名、星期、起訖、教室與教授清楚就直接採用，只補查官方校曆。缺少教室／時刻或只有節次代碼才查課程系統。課號以我的截圖為準，星號班別只輸出純課號，不得附加 -*。',
       '先查該校官方校曆的實際上課起訖（from/to），並核對寒暑假（academicMarks）、全校停補課與明確考週（exceptions/events 或交付摘要）。必要時查該校官方節次鐘點表。不套用其他學校的鐘點。',

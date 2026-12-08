@@ -54,7 +54,7 @@
 ## 三大 Skills（格式契約）
 
 - `skills/blanktime-study-coach/` → `blanktime.study-package/v1`（每批 ≤ 10 課均分，檔名與 `lesson.title` 為 `第N章、標題.json`）。
-- `skills/blanktime-ncu-schedule/` → `blanktime.schedule/v1`（排除姓名學號、增量更新保留 `id`/`linkedCourseId`/`exceptions`）。
+- `skills/blanktime-course-schedule/` → `blanktime.schedule/v1`（排除姓名學號、增量更新保留 `id`/`linkedCourseId`/`exceptions`）。
 - `skills/blanktime-weekly-planner/` → `events`-only `blanktime.schedule/v1`，須遵守上方全部排程規則並先做可行性診斷。
 
 ## 驗證（按需執行）

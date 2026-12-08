@@ -385,7 +385,7 @@
   window.addEventListener('blanktime:page',()=>showCalendarTools(false));
   document.querySelector('[data-view="week"]').addEventListener('click',()=>showCalendarTools(false));
   const scheduleImport=window.BlanktimeScheduleImport;
-  const skillUrl=new URL('skills/blanktime-ncu-schedule/SKILL.md',location.href).href;
+  const skillUrl=new URL('skills/blanktime-course-schedule/SKILL.md',location.href).href;
   const maxImportBytes=5*1024*1024;
   const importDialog=$('planner-import-dialog'), importInput=$('planner-import-text'), importMode=$('planner-import-mode');
   const importHost=$('planner-import-preview'), importButton=$('planner-import-confirm'), fixButton=$('planner-import-fix');

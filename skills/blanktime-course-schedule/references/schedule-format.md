@@ -53,4 +53,4 @@ id、title、weekday、start、end、from、to 必填；code（≤80字元）、
 
 ## 驗證與預覽
 
-執行 `node skills/blanktime-ncu-schedule/scripts/validate-schedule.cjs <輸出.json>`。驗證器與網站共用課表欄位白名單與時間規則，Skill 輸出額外拒絕無分班尾碼 -*。勿將學生姓名學號放入欄位值。驗證通過後仍須核對來源、學期、教室、時間及停補課。使用者可從月曆或每週工作表開課表精靈，檢查後再確認匯入。
+執行 `node skills/blanktime-course-schedule/scripts/validate-schedule.cjs <輸出.json>`。驗證器與網站共用課表欄位白名單與時間規則，Skill 輸出額外拒絕無分班尾碼 -*。勿將學生姓名學號放入欄位值。驗證通過後仍須核對來源、學期、教室、時間及停補課。使用者可從月曆或每週工作表開課表精靈，檢查後再確認匯入。

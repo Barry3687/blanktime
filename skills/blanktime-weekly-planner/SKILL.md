@@ -50,4 +50,4 @@ description: 依留白日程匯出的行程表、空檔、各科總課數與剩�
 
 JSON 交回留白日程的「讀書計畫 → ⋯ AI 排程與行程匯入匯出 → 匯入 AI 排好的行程表」（或「匯入與管理課表」）逐筆預覽，確認後才加入；不聲稱已替使用者套用。
 
-本機驗證輸出的行程：`node skills/blanktime-ncu-schedule/scripts/validate-schedule.cjs <輸出.json>`。通過後仍需在匯入入口逐筆預覽，使用者確認才加入。
+本機驗證輸出的行程：`node skills/blanktime-course-schedule/scripts/validate-schedule.cjs <輸出.json>`。通過後仍需在匯入入口逐筆預覽，使用者確認才加入。
