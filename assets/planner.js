@@ -183,12 +183,14 @@
   function hitsAt(x,y){const seen=new Set();return matrixHits.filter(h=>x>=h.x&&x<=h.x+h.w&&y>=h.y&&y<=h.y+h.h).sort((a,b)=>b.z-a.z).flatMap(h=>h.ids).filter(id=>!seen.has(id)&&seen.add(id)).map(id=>matrixInfo.get(id));}
   const listFor=(ids,x,y)=>{const head=ids.map(id=>matrixInfo.get(id));return [...head,...hitsAt(x,y).filter(h=>!ids.includes(h.id))];};
   function hideMatrixList(){const box=$('matrix-hover');if(box){box.hidden=true;box.classList.remove('is-menu');box.replaceChildren();}}
-  function showMatrixList(hits,x,y,menu){
+  // above: [top,bottom] of the tapped label; touch lists open above it so they never cover the labels below.
+  function showMatrixList(hits,x,y,menu,above=null){
     const box=$('matrix-hover'),plot=$('priority-plot');if(!hits.length){hideMatrixList();return;}
     box.replaceChildren(el('p',hits.length>1?'這裡有 '+hits.length+' 個事項'+(menu?'，點選查看詳細：':''):(menu?'點選查看詳細：':'事項'),'matrix-hover-head'));
     const list=el('ul');for(const h of hits){const li=el('li');if(menu){const b=button(h.title,()=>{hideMatrixList();showEventDetails(h.id);});b.append(el('small',h.info));li.append(b);}else li.append(el('strong',h.title),el('small',h.info));list.append(li);}
     box.append(list);box.classList.toggle('is-menu',menu);box.hidden=false;
-    const left=Math.max(0,Math.min(plot.clientWidth-box.offsetWidth,x+12)),top=y+12+box.offsetHeight>plot.clientHeight?Math.max(0,y-box.offsetHeight-12):y+12;
+    const left=Math.max(0,Math.min(plot.clientWidth-box.offsetWidth,x+12)),h=box.offsetHeight;
+    const top=above&&above[0]-h-6>=0?above[0]-h-6:above?above[1]+6:y+12+h>plot.clientHeight?Math.max(0,y-h-12):y+12;
     Object.assign(box.style,{left:(plot.offsetLeft+left)+'px',top:(plot.offsetTop+top)+'px'});
     if(menu)box.querySelector('button')?.focus();
   }
@@ -202,7 +204,7 @@
       // The tapped/clicked label goes first. Touch has no hover, so a tap always
       // shows the list (even for one item); a mouse click opens a lone item directly.
       const [x,y]=local(ev),hits=listFor(ids,x,y),touch=ev.pointerType==='touch'||ev.pointerType==='pen';
-      if(hits.length>1||touch){showMatrixList(hits,x,y,true);return;}hideMatrixList();showEventDetails(ids[0]);});
+      if(hits.length>1||touch){showMatrixList(hits,x,y,true,touch?[r.top-box.top,r.bottom-box.top]:null);return;}hideMatrixList();showEventDetails(ids[0]);});
     document.addEventListener('pointerdown',ev=>{if(!ev.target.closest('#matrix-hover,#priority-plot'))hideMatrixList();});
     $('matrix-hover').addEventListener('keydown',ev=>{if(ev.key==='Escape'){ev.stopPropagation();hideMatrixList();}});}
   // Adjust-position dialog: edits a draft only; nothing is stored until 儲存.

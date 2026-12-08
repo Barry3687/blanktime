@@ -339,9 +339,17 @@ function renderConcept() {
   if(spa)target.append(personalNote(concept));
   addJumpNav();
   const controls=element('div',undefined,'lesson-controls');
-  const previous=button('← 上一課',()=>navigate(currentIndex-1),'secondary-button');previous.disabled=currentIndex===0;
   const nextIndex=currentIndex+1,isChapterEnd=nextIndex===lesson.concepts.length;
   const chapterIndex=catalog.chapters.findIndex(chapter=>chapter.id===lesson.id);
+  // On a chapter's first concept, 「上一課」 goes back to the last concept of the previous chapter that has any.
+  const previousChapter=currentIndex===0?catalog.chapters.slice(0,Math.max(0,chapterIndex)).reverse().find(chapter=>chapter.concepts.length):null;
+  const previous=button(previousChapter?'← 上一章':'← 上一課',()=>{
+    if(currentIndex>0)return navigate(currentIndex-1);
+    if(!previousChapter)return;
+    const last=previousChapter.concepts[previousChapter.concepts.length-1].id;
+    if(spa)window.BlanktimeLearningUI.openConcept(currentCourseId,last);
+    else location.assign('../'+previousChapter.path+'#'+encodeURIComponent(last));
+  },'secondary-button');previous.disabled=currentIndex===0&&!previousChapter;
   const nextChapter=isChapterEnd?catalog.chapters.slice(chapterIndex+1).find(chapter=>chapter.concepts.length):null;
   const nextChapterUrl=nextChapter?'../'+nextChapter.path+'#'+encodeURIComponent(nextChapter.concepts[0].id):null;
   function advance(){
