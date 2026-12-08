@@ -30,9 +30,9 @@
     });
   }
   // Chrome's picker highlights "now" on an empty time input without committing it, so that slot cannot be picked; prefill it (floored to the step).
-  scope.document?.addEventListener('pointerdown',event=>{
+  if(typeof scope.document?.addEventListener==='function')scope.document.addEventListener('pointerdown',event=>{
     const input=event.target;
-    if(!(input instanceof scope.HTMLInputElement)||input.type!=='time'||input.value||input.disabled||input.readOnly)return;
+    if(typeof scope.HTMLInputElement!=='function'||!(input instanceof scope.HTMLInputElement)||input.type!=='time'||input.value||input.disabled||input.readOnly)return;
     const stepMinutes=Math.max(1,Math.round((Number(input.step)||60)/60)),now=new Date(),total=now.getHours()*60+now.getMinutes(),floored=total-total%stepMinutes;
     input.value=String(Math.floor(floored/60)).padStart(2,'0')+':'+String(floored%60).padStart(2,'0');
     input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}));
