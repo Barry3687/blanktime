@@ -30,7 +30,7 @@
   D.importPackage(pkg);go('study');
   assert($('study-demo').hidden&&d.querySelectorAll('.study-health-card').length===2,'未顯示教材與空白課程兩張健康卡');
   assert($('study-live').textContent.includes('QA201')&&$('study-live').textContent.includes('專注累積 0 次'),'健康卡缺課號或統計');
-  click(d.querySelector('.study-health-card[data-course-id="'+id+'"]'),'進入課程頁 →');
+  d.querySelector('.study-health-card[data-course-id="'+id+'"] .study-health-title').click();
   assert(U.visibleCourseId()===id&&!$('learning-course-hub').hidden,'健康卡不能前往課程');
   go('focus');const pom=$('pomodoro-frame');
   await until(()=>pom.contentWindow.BlanktimePomodoro&&store.getItem(timerKey),'番茄鐘尚未完成初始化');

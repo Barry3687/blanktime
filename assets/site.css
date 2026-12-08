@@ -131,6 +131,9 @@ dialog{color:var(--ink);background:var(--surface);border:1px solid var(--line-st
 .study-health-card {min-width:0;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow-wrap:anywhere}
 .study-health-card :is(h3,p) {margin:0 0 9px}
 .study-health-card progress {width:100%}
+.study-health-title {padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;text-decoration:underline transparent;text-underline-offset:4px;transition:color .15s,text-decoration-color .15s}
+.study-health-title:hover,.study-health-title:focus-visible {color:var(--accent);text-decoration-color:currentColor}
+.study-health-title:focus-visible {outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
 .study-health-card p:last-of-type {font-variant-numeric:tabular-nums}
 .week-mobile-controls {display:none}
 .week-day-picker:not([hidden]) {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:10px 0}
@@ -314,3 +317,11 @@ dialog{color:var(--ink);background:var(--surface);border:1px solid var(--line-st
 #plan-ai-copy-text{width:100%;box-sizing:border-box;font-family:inherit}
 @media(max-width:560px){.plan-ai-tools,#plan-ai-tools-toggle{width:100%}#plan-ai-tools-menu{width:100%}}
 .calendar-cell-item.is-exam,.calendar-cell-item.is-task{border-left:3px solid var(--warn-bar);padding-left:5px;}.calendar-cell-item.is-task{border-left-color:var(--task-bar);}
+.home-overview {display:grid;grid-template-columns:minmax(0,1.7fr) minmax(280px,1fr);gap:20px;align-items:start;margin:0 0 22px}
+.home-priority {min-width:0;padding:18px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.home-priority h3,.home-agenda h3 {margin:0 0 10px}
+.home-priority>p.bt-muted:last-child {margin:10px 0 0;font-size:.8125rem}
+.home-overview .bt-due {min-width:0}
+.home-overview #upcoming {max-height:440px;overflow:auto}
+.home-agenda {min-width:0}
+@media (max-width:900px) {.home-overview {grid-template-columns:minmax(0,1fr)}.home-overview #upcoming {max-height:none}}

@@ -76,7 +76,9 @@
    const summary=row.total?Math.round(row.done/row.total*100):0,meta=D.studyMeta(id),grades=json('blanktime:mastery:'+id,{}),pkg=packages[id];
    const focus=Object.hasOwn(counts,id)?counts[id]:{all:0,week:0};
    card.dataset.courseId=id;
-   card.append(node('h3',row.title));
+   const title=node('button',row.title,'study-health-title');title.type='button';title.title='進入課程頁';
+   title.addEventListener('click',()=>{go('materials');BlanktimeLearningUI.openHub(id);});
+   const heading=node('h3');heading.append(title);card.append(heading);
    if(code.length)card.append(node('p',[...new Set(code)].join('、'),'bt-muted'));
    if(pkg){
     const weak=row.chapters.filter(c=>['C','F','未評估',''].includes(c.mastery)).length;
@@ -85,10 +87,6 @@
     card.append(node('p','已理解 '+row.done+' / '+row.total+'・'+summary+'%'),bar(row.done,row.total,row.title+'理解進度'),node('p','弱項或未評估 '+weak+' 章・錯題 '+wrong+' 題・今日待複習 '+due+' 題'));
    }else card.append(node('p','尚未放入教材'));
    card.append(node('p',row.at?row.deadlineTitle+'・'+row.countdown:'平穩自學'),node('p','專注累積 '+focus.all+' 次・近 7 天 '+focus.week+' 次'));
-   const buttons=node('div',undefined,'dialog-actions');
-   buttons.append(action('進入課程頁 →',()=>{go('materials');BlanktimeLearningUI.openHub(id);}));
-   if(pkg)buttons.append(action('開模擬考 →',()=>BlanktimeStudySession.openExam(id)));
-   card.append(buttons);
    return card;
   });
   host.replaceChildren(...cards);

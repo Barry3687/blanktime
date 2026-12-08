@@ -475,7 +475,7 @@
   $('plan-undo-added').onclick=async()=>{if(!planUndo)return;const n=await clearPlan({ids:planUndo.ids},{title:'撤銷剛加入的一週規劃？',accept:'確認撤銷'});if(n!==null)planUndo=null;paintPlanUndo();};
   // Match createPlan: with a routine past midnight, day 7's early hours live on day 8 up to endAt.
   $('plan-clear-week').onclick=()=>{const from=$('plan-from').value||core.dateKey(new Date()),late=state.prefs.dayEnd>1440;clearPlan({from,to:core.addDays(from,6+(late?1:0)),endAt:core.day(core.addDays(from,6)).getTime()+state.prefs.dayEnd*60000});};
-  function deadlineLabel(at){const n=Date.parse(at)-Date.now(),hours=Math.ceil(Math.abs(n)/3600000);return (n<0?'逾期 ':'剩餘 ')+(hours>=24?Math.floor(hours/24)+' 天 '+hours%24+' 小時':hours+' 小時');}
+  function deadlineLabel(at){const n=Date.parse(at)-Date.now(),total=Math.ceil(Math.abs(n)/60000),days=Math.floor(total/1440),hours=Math.floor(total%1440/60),mins=total%60;return (n<0?'逾期 ':'剩餘 ')+(days?days+' 天 ':'')+(days||hours?hours+' 小時 '+mins+' 分':mins+' 分鐘');}
   function editDeadline(id){const event=core.courseDeadline(state,id).event;if(event){showEventDetails(event.id);return;}document.querySelector('[data-page="materials"]').click();window.BlanktimeLearningUI.openHub(id);window.BlanktimeLearningUI.details(id);}
   $('week-prev').onclick=()=>{weekCursor=core.addDays(weekCursor,-7);render();};$('week-next').onclick=()=>{weekCursor=core.addDays(weekCursor,7);render();};$('week-today').onclick=()=>{weekCursor=core.dateKey(new Date());render();};
   $('calendar-open-day').onclick=()=>{daily=selected;document.querySelector('[data-page="today"]').click();render();window.scrollTo({top:0,left:0,behavior:'auto'});};
