@@ -19,7 +19,7 @@ const layout=P.timetable([...state.courses,{...state.courses[0],id:'second',star
 // Apply all palettes to independent parent/iframe DOM adapters, with text contrast checks.
 const luminance=hex=>{const rgb=hex.match(/\w\w/g).map(x=>parseInt(x,16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722;};
 const ratio=(a,b)=>{a=luminance(a.slice(1));b=luminance(b.slice(1));return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);};
-const fakeDoc=()=>({documentElement:{dataset:{},style:{setProperty(k,v){this[k]=v;}}}});
+const fakeDoc=()=>({documentElement:{dataset:{},style:{setProperty(k,v){this[k]=v;}}},querySelectorAll:()=>[]});
 assert.equal(T.themes.length,7);for(const t of T.themes){const parent=fakeDoc(),frame=fakeDoc();T.apply(parent,t.id);T.apply(frame,t.id);assert.equal(JSON.stringify(parent),JSON.stringify(frame));assert.equal(frame.documentElement.style.colorScheme,t.scheme);assert.ok(ratio(t.tokens.ink,t.tokens.bg)>4.5);assert.ok(ratio(t.tokens.muted,t.tokens.surface)>4.5,t.name+' muted contrast');}
 // openConcept must notify the live toolbar before opening a different course.
 const pkg=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/math-package.json'),'utf8')),map=new Map([['blanktime:library:v1',JSON.stringify({courses:{[pkg.courseId]:pkg}})]]),events=[];let toolbar='old';const frame={src:''};

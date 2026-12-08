@@ -25,7 +25,7 @@
     assert(d.activeElement===note&&note.value.includes('測試口訣'),'背景同步改寫聚焦中的筆記');
     await wait(410);assert(D.studyMeta(id).notes[c.id].text.includes('測試口訣'),'防抖未寫入');
     const form=d.querySelector('#lesson-content form'),wrong=form.querySelector('input[name="answer"]:not([value="'+c.quiz.answer+'"])');
-    wrong.click();form.dispatchEvent(new w.Event('submit',{cancelable:true}));assert(D.studyMeta(id).mistakes[c.id].active,'閱讀答錯未進錯題本');
+    wrong.click();form.dispatchEvent(new w.Event('submit',{cancelable:true}));assert(!D.studyMeta(id).mistakes?.[c.id],'閱讀答錯不應進錯題本（只收模擬考答錯）');
     const reviewNow=Date.now(),day=86400000,examAt=reviewNow+3.9*day,smState=P.read();
     smState.events.push({id:'qa-sm2-exam',title:'考前複習考試',type:'exam',source:'user',date:w.BlanktimeRemindersCore.taipeiDate(examAt),deadline:new Date(examAt).toISOString(),courseId:id,importance:95});
     P.replace(smState);

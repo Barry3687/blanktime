@@ -6,7 +6,21 @@ const assert = require("node:assert/strict");
 const root = path.resolve(__dirname, "..");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 const script = fs.readFileSync(path.join(root, "assets/app.js"), "utf8");
-new vm.Script(script);
+// Syntax-check every first-party browser script (vendored MathJax is skipped).
+function scriptsIn(dir) {
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) return entry.name === "vendor" || entry.name === "node_modules" ? [] : scriptsIn(full);
+    return entry.name.endsWith(".js") ? [full] : [];
+  });
+}
+const checked = ["assets", "modules", "cloud"].flatMap(dir => scriptsIn(path.join(root, dir)));
+for (const file of checked) {
+  try { new vm.Script(fs.readFileSync(file, "utf8"), { filename: file }); }
+  catch (error) { throw new Error("Syntax error in " + path.relative(root, file) + ": " + error.message); }
+}
+assert.ok(checked.length > 20, "Too few scripts found to syntax-check");
 for (const match of html.matchAll(/(?:src|href)="([^"#]+)"/g)) {
   const target = match[1];
   if (/^[a-z]+:/i.test(target)) continue;
@@ -21,5 +35,5 @@ assert.ok(!script.includes("window.openai"), "Preview-only API found");
 const { validatePackage } = require("../skills/blanktime-study-coach/scripts/validate-package.cjs");
 const sample = JSON.parse(fs.readFileSync(path.join(root, "skills/blanktime-study-coach/examples/minimal-package.json"), "utf8"));
 validatePackage(sample);
-console.log("Script syntax, page navigation, local links and sample package passed.");
+console.log("Script syntax (" + checked.length + " files), page navigation, local links and sample package passed.");
 

@@ -300,10 +300,12 @@
   function recordMistake(meta,id,now){
     return put(meta,'mistakes',id,{active:true,wrongCount:(meta.mistakes?.[id]?.wrongCount||0)+1,recoveryStreak:0,updatedAt:now});
   }
+  // A wrong lesson answer only shortens an existing SM-2 review; the mistake book
+  // is filled by mock exams alone.
   function recordLessonQuiz(meta,id,{correct,now=Date.now()}){
-    if(correct)return {...meta};
-    const out=recordMistake(meta,id,now),previous=meta.reviews?.[id];
-    return previous?put(out,'reviews',id,sm2Review(previous,{correct:false,now})):out;
+    const previous=meta.reviews?.[id];
+    if(correct||!previous)return {...meta};
+    return put(meta,'reviews',id,sm2Review(previous,{correct:false,now}));
   }
   function recordConceptUnderstood(meta,id,{now=Date.now()}={}){
     const out=put(meta,'visited',id,now);

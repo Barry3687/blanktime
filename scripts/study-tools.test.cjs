@@ -28,7 +28,9 @@ const wrongReview=C.recordLessonQuiz({reviews:{[id]:third}},id,{correct:false,no
 assert.deepEqual([wrongReview.intervalDays,wrongReview.streak,wrongReview.easeFactor],[1,0,2.16]);
 
 let meta=C.recordLessonQuiz({},id,{correct:false,now:1});
-assert.equal(meta.mistakes[id].wrongCount,1);
+assert.equal(meta.mistakes?.[id],undefined,'a wrong lesson answer never fills the mistake book');
+meta=C.applyMockExamResults(sample,meta,{},[{conceptId:id,correct:false}],1).meta;
+assert.equal(meta.mistakes[id].wrongCount,1,'mock exam mistakes still fill the mistake book');
 assert.equal(C.recordLessonQuiz(meta,id,{correct:true,now:2}).mistakes[id].recoveryStreak,0);
 const apply=(m,correct,now)=>C.applyMockExamResults(sample,m,{},[{conceptId:id,correct},{conceptId:id,correct}],now);
 let result=apply(meta,true,2);

@@ -15,7 +15,6 @@ let mathQueue=Promise.resolve();
 const drafts = new Map();
 const answerImages = new Map();
 const quizStates = new Map();
-const understandingHint = '請先答對上方驗證題一次，才可標記已理解';
 const quizStore = () => window.BlanktimeStore || localStorage;
 let currentCourseId = spa ? null : window.BlanktimeData?.activeId();
 
@@ -32,9 +31,8 @@ function readQuizCache() {
 }
 
 function quizFeedback(concept, correct) {
-  if (correct) return '答對了！下方已列出解析，確認理解後再繼續。';
-  const feedback = '這次選擇不正確。提示：' + concept.quiz.hint + ' 下方已列出完整解析。';
-  return spa ? feedback + ' 已收入錯題本，於模擬考連續答對 2 次即可移出。' : feedback;
+  if (correct) return '答對了！已記為理解，下方列出解析。';
+  return '這次選擇不正確。提示：' + concept.quiz.hint + ' 下方已列出完整解析，再試一次，答對就會記為理解。';
 }
 
 function restoreQuizState(concept) {
@@ -53,14 +51,21 @@ function saveQuizAttempt(id, { choice, submittedChoice, attempted, passed, corre
   } catch {}
 }
 
-function canConfirmUnderstanding(conceptId, quizState) {
-  return Boolean(quizState?.passed || savedProgress.completed.includes(conceptId));
+// Answering the verification question correctly is what marks a concept understood:
+// progress, the study slots that cover it, and the SM-2 review seed all follow.
+function markUnderstood(conceptId, { touch = true } = {}) {
+  if (savedProgress.completed.includes(conceptId)) return false;
+  savedProgress.complete(conceptId);
+  const courseId = currentCourseId || window.BlanktimeData?.activeId?.();
+  try { window.BlanktimePlanner?.completeConcept?.(courseId, conceptId); } catch {}
+  if (spa) { window.BlanktimeData.updateStudyMeta(courseId, m => window.BlanktimeLearningCore.recordConceptUnderstood(m, conceptId)); if (touch) window.BlanktimeLearningUI.touchRecentCourse(courseId); }
+  return true;
 }
-
-function syncUnderstanding(button, hint, conceptId, quizState) {
-  button.disabled = !canConfirmUnderstanding(conceptId, quizState);
-  button.title = button.disabled ? understandingHint : '';
-  hint.hidden = !button.disabled;
+// Older versions needed a separate 「我已理解」 click; concepts whose question was
+// already answered correctly count as understood now.
+function adoptPassedQuizzes(pkg) {
+  const known = new Set((pkg?.lessons || []).flatMap(l => (l.concepts || []).map(c => c.id)));
+  for (const [id, entry] of Object.entries(readQuizCache())) if (entry?.passed === true && known.has(id)) markUnderstood(id, { touch: false });
 }
 
 function refreshResetButton() {
@@ -290,14 +295,15 @@ function renderConcept() {
     if(spa)window.BlanktimeLearningUI.touchRecentCourse(currentCourseId);
     const correct = Number(selected) === concept.quiz.answer;
     if(spa&&!correct)D.updateStudyMeta(currentCourseId,m=>C.recordLessonQuiz(m,concept.id,{correct}));
+    if(correct)markUnderstood(concept.id);
     quizState.choice = Number(selected);
     quizState.submittedChoice = Number(selected);
     quizState.attempted = true;
     if (correct) quizState.passed = true;
     quizState.correct = correct;
     quizState.feedback = quizFeedback(concept, correct);
-    syncUnderstanding(continueButton, lockHint, concept.id, quizState);
     saveQuizAttempt(concept.id, quizState);
+    refreshProgress();
     refreshResetButton();
     feedback.textContent = quizState.feedback;
     feedback.classList.toggle("correct", correct);
@@ -350,17 +356,7 @@ function renderConcept() {
     else if(spa)window.BlanktimeLearningUI.openHub(currentCourseId);
     else location.assign(view.querySelector('.nav-home').href);
   },'secondary-button skip-next');
-  const continueButton=button(isChapterEnd?'我已理解，完成本章 ✓':'我已理解，下一個觀念 →',()=>{
-    if (!canConfirmUnderstanding(concept.id, quizState)) return;
-    savedProgress.complete(concept.id);try{window.BlanktimePlanner?.completeConcept?.(currentCourseId||window.BlanktimeData?.activeId?.(),concept.id);}catch{}if(spa){D.updateStudyMeta(currentCourseId,m=>C.recordConceptUnderstood(m,concept.id));window.BlanktimeLearningUI.touchRecentCourse(currentCourseId);}refreshProgress();
-    if(!isChapterEnd||nextChapter)advance();
-    else continueButton.textContent=lesson.concepts.every(c=>savedProgress.completed.includes(c.id))?'本章已完成 ✓':'本課已理解 ✓';
-  },'action-button confirm-understood');
-  const lockHint = element('p', understandingHint, 'source-note');
-  lockHint.id = 'confirm-understood-hint';
-  continueButton.setAttribute('aria-describedby', lockHint.id);
-  syncUnderstanding(continueButton, lockHint, concept.id, quizState);
-  controls.append(previous,skip,continueButton);target.append(lockHint,controls,sourcePanel);
+  controls.append(previous,skip);target.append(controls,sourcePanel);
   syncProgress();
   renderMath(target, token);
 }
@@ -404,6 +400,7 @@ function open(pkg,conceptId){
   // The course identity is kept separately from package data (never mutate imported JSON).
   currentCourseId=pkg.courseId;
   savedProgress=core.storage(window.BlanktimeStore||localStorage);
+  if(spa)adoptPassedQuizzes(pkg);
   currentIndex=lesson.concepts.findIndex(c=>c.id===conceptId);
   view.querySelector('#chapter-name').textContent=chapter.title;
   renderConcept();
@@ -414,8 +411,6 @@ function syncProgress(){
   const conceptId = lesson.concepts[currentIndex].id;
   const star=target.querySelector('#concept-bookmark');
   if(star){const starred=!!window.BlanktimeData.studyMeta(currentCourseId).bookmarks?.[conceptId]?.starred;star.textContent=starred?'★ 已收藏':'☆ 收藏重點';star.setAttribute('aria-pressed',String(starred));}
-  const confirm = target.querySelector('.confirm-understood');
-  if (confirm) syncUnderstanding(confirm, target.querySelector('#confirm-understood-hint'), conceptId, quizStates.get(conceptId));
   refreshProgress();
 }
 if(!spa){

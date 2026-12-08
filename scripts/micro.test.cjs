@@ -11,6 +11,6 @@ console.log('PASS: micro-lesson blocks/optional fields, three validators, legacy
 
 for(const value of [{variant:'key',text:'重點'},{variant:'shortcut',formula:'I=V/R'},{variant:'note',items:['提醒']},{lines:['先前擴充相容']}]){const good=structuredClone(pkg);good.lessons[0].concepts[0].sections[3].blocks=[{type:'box',...value}];both(good);}
 for(const text of ['$n_i$',String.fromCharCode(92)+'(p'+String.fromCharCode(92)+')',String.fromCharCode(92)+'[I=V/R'+String.fromCharCode(92)+']'])assert.equal(T.hasMath(text),true);for(const text of ['plain','價格 '+String.fromCharCode(92)+'$10',String.fromCharCode(92)+'$x'+String.fromCharCode(92)+'$','a $b','a $b'+String.fromCharCode(10)+'c$'])assert.equal(T.hasMath(text),false);
-assert.ok(lesson.includes('confirm-understood')&&lesson.includes('我已理解，下一個觀念'));
+assert.ok(!lesson.includes('confirm-understood')&&!lesson.includes('我已理解，下一個觀念')&&lesson.includes('markUnderstood(concept.id)'),'a correct answer marks the concept understood without a separate button');
 
 const B=require('../assets/backup-core.js'),P=require('../assets/planner-core.js'),backup={format:'blanktime.backup/v2',library:{courses:{[pkg.courseId]:pkg}},progress:{},mastery:{},schedule:P.blank(),timerRecords:[],preferences:{theme:'dusk',font:'standard',reduced:false}};B.validate(backup,portable);assert.deepEqual(B.merge({...backup,library:{courses:{}}},backup,portable).library.courses[pkg.courseId],pkg);

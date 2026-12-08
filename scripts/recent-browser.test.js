@@ -7,7 +7,7 @@ const pkg=await(await fetch('../skills/blanktime-study-coach/examples/minimal-pa
 let article=d.getElementById('lesson-content');article.querySelector('form').requestSubmit();assert(order()===original,'未選答案仍置頂');article.querySelector('input[value="0"]').click();article.querySelector('form').requestSubmit();assert(JSON.parse(order())[0]===b,'答錯沒有置頂');assert(!d.getElementById('reader-recent'),'閱讀頁仍有最近課程');assert(recent('hub-recent')[0]===b&&recent('overview-recent')[0]===b&&firstCard()===b,'外層側欄與總覽排序不一致');
 reset();U.openConcept(b,'ch01-c01');article=d.getElementById('lesson-content');article.querySelector('input[value="1"]').click();article.querySelector('form').requestSubmit();assert(JSON.parse(order())[0]===b,'答對沒有置頂');
 reset();U.openConcept(b,'ch01-c01');article=d.getElementById('lesson-content');const number=article.querySelector('#numeric-answer');number.value='invalid';number.form.requestSubmit();assert(order()===original,'無效數值改寫順序');number.value='11';number.form.requestSubmit();assert(JSON.parse(order())[0]===b,'有效數值練習沒有置頂');
-reset();U.openConcept(b,'ch01-c01');article=d.getElementById('lesson-content');article.querySelector('input[value="1"]').click();article.querySelector('form').requestSubmit();S.setItem(key,original);U.refresh();article.querySelector('.confirm-understood').click();assert(JSON.parse(order())[0]===b&&D.progress(b).includes('ch01-c01'),'確認理解未置頂／未儲存進度');
+assert(D.progress(b).includes('ch01-c01'),'答對未記為理解／未儲存進度');
 // The real hub button must use the saved position even before any progress is marked.
 const resumePackage=structuredClone(pkg),lastKey='blanktime:learning:progress:'+resumeId+':last',quizKey='blanktime:quiz-state:'+resumeId;
 resumePackage.courseId=resumeId;resumePackage.title='接續閱讀驗收課程';
@@ -19,7 +19,7 @@ const nextConcept={...structuredClone(firstChapter.concepts[0]),id:'ch02-c01',ti
 resumePackage.lessons.push({...structuredClone(firstChapter),id:'ch02-resume',title:'第二章',concepts:[nextConcept]});
 resumePackage.study.push({chapterId:'ch02-resume',mastery:null,tasks:[{...structuredClone(firstTask),conceptId:nextConcept.id}]});
 D.importPackage(resumePackage);
-const controls=()=>d.querySelector('#lesson-content .lesson-controls'),understood=()=>controls().querySelector('.confirm-understood'),skip=()=>controls().querySelector('.skip-next');
+const controls=()=>d.querySelector('#lesson-content .lesson-controls'),skip=()=>controls().querySelector('.skip-next'),noButton=()=>!d.querySelector('#lesson-content .confirm-understood');
 const resume=()=>{
  U.openHub(resumeId);
  const btn=[...d.querySelectorAll('#learning-hub-header button')].find(button=>button.textContent==='接續閱讀教材 →');
@@ -27,19 +27,19 @@ const resume=()=>{
  btn.click();
 };
 U.openConcept(resumeId,'ch01-c01');
-assert(understood().disabled&&understood().title.includes('請先答對')&&!skip().disabled&&skip().textContent==='下一課 →','未作答時應鎖定理解確認並保留跳過');
+assert(noButton()&&!skip().disabled&&skip().textContent==='下一課 →','不應再有「我已理解」按鈕，且保留跳過');
 article.querySelector('input[value="0"]').click();
 U.refresh();
-assert(understood().disabled&&!S.getItem(quizKey),'選擇未提交時誤解鎖或寫入紀錄');
+assert(!S.getItem(quizKey)&&!D.progress(resumeId).includes('ch01-c01'),'選擇未提交時誤記理解或寫入紀錄');
 skip().click();
 assert(!D.progress(resumeId).includes('ch01-c01')&&S.getItem(lastKey)==='ch01-c02','跳過誤記理解，或未更新閱讀位置');
 resume();
 assert(S.getItem(lastKey)==='ch01-c02'&&d.querySelector('#lesson-content h1').textContent===lastConcept.title,'跳過後接續讀回舊課');
-assert(understood().disabled&&!skip().disabled&&skip().textContent==='前往下一章 →','章末未作答時應鎖定確認但允許跨章');
+assert(!skip().disabled&&skip().textContent==='前往下一章 →','章末未作答時應允許跨章');
 for(const width of [1200,390]){
  frame.style.width=width+'px';await wait();
  const bar=controls(),layout=w.getComputedStyle(bar);
- assert(bar.children.length===3&&layout.flexWrap==='wrap'&&layout.gap==='10px','閱讀導覽排版不正確');
+ assert(bar.children.length===2&&layout.flexWrap==='wrap'&&layout.gap==='10px','閱讀導覽排版不正確');
  assert(d.documentElement.scrollWidth<=w.innerWidth&&bar.scrollWidth<=bar.clientWidth+1,'閱讀導覽橫向溢出 '+width);
 }
 skip().click();
@@ -47,20 +47,22 @@ assert(S.getItem(lastKey)==='ch02-c01'&&!D.progress(resumeId).includes('ch01-c02
 U.openConcept(resumeId,'ch01-c02');
 article.querySelector('.quiz-panel input[value="0"]').click();
 article.querySelector('.quiz-panel form').requestSubmit();
-assert(understood().disabled&&article.querySelector('.option.is-wrong input').checked&&article.querySelector('.option.is-correct .option-mark').textContent==='✓'&&!article.querySelector('.quiz-panel .solution').hidden&&!D.progress(resumeId).includes('ch01-c02'),'答錯應顯示解析與勾叉，理解確認保持鎖定');
+assert(article.querySelector('.option.is-wrong input').checked&&article.querySelector('.option.is-correct .option-mark').textContent==='✓'&&!article.querySelector('.quiz-panel .solution').hidden&&!D.progress(resumeId).includes('ch01-c02'),'答錯應顯示解析與勾叉，且不記為理解');
 assert(JSON.parse(S.getItem(quizKey))['ch01-c02'].passed===false,'答錯不得取得通過紀錄');
+assert(!D.studyMeta(resumeId).mistakes?.['ch01-c02'],'閱讀頁答錯不應放進錯題本（只收模擬考答錯）');
+assert(!/錯題本/.test(article.querySelector('.quiz-panel .feedback').textContent),'答錯提示不應再說收入錯題本');
 resume();
-assert(understood().disabled&&article.querySelector('.option.is-wrong input').checked,'答錯後重新開啟仍需答對才解鎖');
+assert(article.querySelector('.option.is-wrong input').checked&&!D.progress(resumeId).includes('ch01-c02'),'答錯後重新開啟應保留作答且仍未理解');
 article.querySelector('.quiz-panel input[value="1"]').click();
 article.querySelector('.quiz-panel form').requestSubmit();
-assert(!understood().disabled&&!understood().title,'答對未即時解鎖');
+assert(D.progress(resumeId).includes('ch01-c02')&&!D.progress(resumeId).includes('ch01-c01'),'答對應即時且只記錄本課理解');
+assert(D.studyMeta(resumeId).reviews?.['ch01-c02'],'答對未建立 SM-2 複習');
 article.querySelector('.quiz-panel input[value="0"]').click();
-assert(!understood().disabled,'答對後重新選擇不得重鎖');
 article.querySelector('.quiz-panel form').requestSubmit();
-assert(!understood().disabled&&JSON.stringify(JSON.parse(S.getItem(quizKey))['ch01-c02'])===JSON.stringify({choice:0,submittedChoice:0,attempted:true,passed:true,correct:false}),'新一次答錯不應清除曾經答對的紀錄');
+assert(JSON.stringify(JSON.parse(S.getItem(quizKey))['ch01-c02'])===JSON.stringify({choice:0,submittedChoice:0,attempted:true,passed:true,correct:false})&&D.progress(resumeId).includes('ch01-c02'),'新一次答錯不應清除曾經答對的紀錄或理解');
 // Returning to the hub invalidates the reader and clears its in-memory attempts.
-resume();
-assert(!understood().disabled&&article.querySelector('.option.is-wrong input').checked&&article.querySelector('.option.is-correct .option-mark').textContent==='✓'&&!article.querySelector('.quiz-panel .solution').hidden,'重開觀念未從本機恢復答案、解析或確認狀態');
+U.openHub(resumeId);U.openConcept(resumeId,'ch01-c02');
+assert(article.querySelector('.option.is-wrong input').checked&&article.querySelector('.option.is-correct .option-mark').textContent==='✓'&&!article.querySelector('.quiz-panel .solution').hidden,'重開觀念未從本機恢復答案或解析');
 const standalone=document.createElement('iframe');
 standalone.title='獨立閱讀頁重新載入驗收';
 standalone.style.cssText='position:absolute;width:390px;height:720px;left:-10000px';
@@ -70,23 +72,23 @@ try {
   document.body.append(standalone);
   await loaded;
   const doc=standalone.contentDocument;
-  for(let i=0;i<100&&!doc.querySelector('.confirm-understood');i++)await wait();
-  assert(doc.querySelector('.option.is-wrong input')?.checked&&!doc.querySelector('.confirm-understood')?.disabled,'新載入的閱讀頁未恢復提交紀錄');
+  for(let i=0;i<100&&!doc.querySelector('.quiz-panel .option');i++)await wait();
+  assert(doc.querySelector('.option.is-wrong input')?.checked&&!doc.querySelector('.confirm-understood'),'新載入的閱讀頁未恢復提交紀錄');
 } finally { standalone.remove(); }
-understood().click();
-assert(D.progress(resumeId).includes('ch01-c02')&&!D.progress(resumeId).includes('ch01-c01'),'手動確認應只記錄本課理解');
-assert(S.getItem(lastKey)==='ch02-c01','章末確認理解未直接前往下一章');
-resume();
-assert(S.getItem(lastKey)==='ch02-c01'&&d.querySelector('#lesson-content h1').textContent===nextConcept.title,'完成本章後接續倒退至舊章');
+// A correct answer saved by an older version (before the button was removed) now counts as understood.
+{const cache=JSON.parse(S.getItem(quizKey));cache['ch02-c01']={choice:1,submittedChoice:1,attempted:true,passed:true,correct:true};S.setItem(quizKey,JSON.stringify(cache));}
+assert(!D.progress(resumeId).includes('ch02-c01'),'測試前置：ch02-c01 不應已理解');
+U.openConcept(resumeId,'ch02-c01');
+assert(D.progress(resumeId).includes('ch02-c01'),'舊版答對但未按「我已理解」的觀念應自動記為理解');
 assert(skip().textContent==='返回課程頁'&&!skip().disabled,'最後一課應可直接返回課程頁');
 skip().click();
-assert(!d.getElementById('learning-course-hub').hidden&&!D.progress(resumeId).includes('ch02-c01'),'返回課程頁誤記理解');
+assert(!d.getElementById('learning-course-hub').hidden,'返回課程頁失敗');
 S.removeItem(quizKey);
 U.openConcept(resumeId,'ch01-c02');
-assert(!understood().disabled,'已理解的舊觀念沒有本機作答紀錄時應可確認');
+assert(noButton()&&!article.querySelector('.option.is-wrong'),'清除作答快取後不應顯示舊答案');
 article.querySelector('.quiz-panel input[value="1"]').click();
 article.querySelector('.quiz-panel form').requestSubmit();
-assert(!understood().disabled&&article.querySelector('.option.is-correct input').checked,'正確提交應維持解鎖與綠勾');
+assert(article.querySelector('.option.is-correct input').checked,'正確提交應顯示綠勾');
 U.openHub(resumeId);
 U.details(resumeId);
 [...d.querySelectorAll('#material-course-dialog button')].find(b=>b.textContent==='重設本課學習進度').click();
@@ -95,7 +97,7 @@ for(let i=0;i<100&&S.getItem(quizKey);i++)await wait();
 assert(!S.getItem(quizKey)&&!D.progress(resumeId).length,'重設課程沒有清除本機作答快取與理解進度');
 d.getElementById('material-course-dialog').close();
 U.openConcept(resumeId,'ch01-c02');
-assert(understood().disabled&&!skip().disabled&&!article.querySelector('.option.is-correct'),'重設後仍顯示舊答案或鎖定跳過');
+assert(!skip().disabled&&!article.querySelector('.option.is-correct')&&!D.progress(resumeId).length,'重設後仍顯示舊答案或自動記為理解');
 frame.style.width='100%';await wait();
 // Wait for local font/layout settlement before measuring a hold; delayed focus scrolling correctly cancels gestures.
 await w.ensureLocalMathJax();await d.fonts.ready;await new Promise(r=>w.requestAnimationFrame(()=>w.requestAnimationFrame(r)));
@@ -104,5 +106,5 @@ U.openHub(b);const recentButton=d.querySelector('#hub-recent [data-course-id="'+
 for(const theme of w.BlanktimeThemes.themes){w.BlanktimeThemes.apply(d,theme.id);for(const width of [1200,390]){frame.style.width=width+'px';await wait();U.home();d.getElementById('overview-recent').classList.add('is-open');const button=d.querySelector('#overview-recent button'),style=w.getComputedStyle(button);assert(style.backgroundColor!=='rgba(0, 0, 0, 0)'&&style.borderStyle==='solid'&&parseFloat(style.borderWidth)>=1,'按鈕缺少底色或邊框');assert(parseFloat(style.minHeight)>=44,'觸控區不足');button.focus();assert(w.getComputedStyle(button).outlineStyle==='solid','鍵盤焦點不清楚');assert(d.documentElement.scrollWidth<=w.innerWidth,theme.id+' '+width+'px 總覽溢出');U.openHub(b);d.getElementById('hub-recent').classList.add('is-open');assert(d.documentElement.scrollWidth<=w.innerWidth,theme.id+' '+width+'px Hub 溢出');const current=d.querySelector('#hub-recent [aria-current=true]');assert(current.dataset.courseId===b,'目前課程標示錯誤');U.openConcept(b,'ch01-c01');d.getElementById('sidebar').classList.add('is-open');assert(d.documentElement.scrollWidth<=w.innerWidth,theme.id+' '+width+'px 閱讀頁溢出');}}
 success=true;
 }catch(e){result.textContent='FAIL：'+e.message;console.error(e);}finally{U.home();S.batch(saved);w.BlanktimeThemes.apply(d,theme);w.dispatchEvent(new w.Event('blanktime:library-refresh'));}
-if(success){result.textContent='PASS：正常入口純瀏覽不置頂／外層兩側欄目前課程標示／閱讀頁已移除最近課程／答對答錯與有效數值提交才置頂／我已理解置頂／答對解鎖、重載保留、跳過與跨章續讀／總覽排序一致／右鍵及480ms長按／7主題×桌面及390px按鈕底色邊框與長課名零溢出；測試資料已還原。';document.title='PASS · 最近課程';}
+if(success){result.textContent='PASS：正常入口純瀏覽不置頂／外層兩側欄目前課程標示／閱讀頁已移除最近課程／答對答錯與有效數值提交才置頂／答對即記理解、答錯不進錯題本、舊版答對自動補記、重載保留、跳過與跨章續讀／總覽排序一致／右鍵及480ms長按／7主題×桌面及390px按鈕底色邊框與長課名零溢出；測試資料已還原。';document.title='PASS · 最近課程';}
 })();

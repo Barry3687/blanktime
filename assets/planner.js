@@ -40,6 +40,20 @@
     }});
   }
   // First unfinished concept of a (possibly multi-concept) study slot; falls back to the first one.
+  // Lists each concept a study slot covers and whether it is understood, and says
+  // why the slot did not auto-complete (missing concept, manual 未完成, or not all done).
+  function studyConceptStatus(e){
+    const box=el('div',undefined,'study-concepts'),ids=core.eventConceptIds(e);
+    if(!ids.length){box.append(el('p','這個讀書時段沒有連結觀念，所以不會隨答對驗證題自動完成，請手動按「完成」。','bt-muted'));return box;}
+    let done=[],pkg=null;try{done=window.BlanktimeData?.progress?.(e.courseId)||[];pkg=window.BlanktimeData?.library?.().courses?.[e.courseId]||null;}catch{}
+    const where=new Map();(pkg?.lessons||[]).forEach((lesson,i)=>(lesson.concepts||[]).forEach((c,j)=>where.set(c.id,{label:'第'+(i+1)+'章第'+(j+1)+'課',title:c.title})));
+    box.append(el('p','包含觀念：'));const list=el('ul');let missing=0,pending=0;
+    for(const id of ids){const w=where.get(id),ok=done.includes(id);if(!w)missing++;else if(!ok)pending++;
+      const li=el('li');mathText(li,(w?w.label+' '+w.title:'（找不到觀念 '+id+'）')+' — '+(!w?'教材中已不存在':ok?'✓ 已理解':'尚未答對驗證題'));list.append(li);}
+    box.append(list);
+    if(!e.completed){const why=missing?'有觀念在教材中已找不到（教材可能重新匯入或重寫過章節），所以無法自動完成；確認讀完後請手動按「完成」。':e.manualIncomplete?'你曾手動標為「未完成」，所以不會自動改回完成；確認讀完後請按「完成」。':pending?'還有觀念尚未答對驗證題，全部答對後才會自動完成。':'觀念都已理解，按「完成」即可。';box.append(el('p',why,'bt-muted'));}
+    return box;
+  }
   function studyTarget(e){const ids=core.eventConceptIds(e);if(!ids.length)return null;let done=[];try{done=window.BlanktimeData?.progress?.(e.courseId)||[];}catch{}return ids.find(id=>!done.includes(id))||ids[0];}
   async function moveStudy(id){
     const say=text=>{$('planner-status').textContent=text;window.BlanktimeLearningUI?.toast?.(text);};
@@ -130,6 +144,7 @@
     host.append(el('p','顯示於行事曆：'+(visible?'是':'否')));
     if(!visible&&['task','assignment','report','exam','meeting'].includes(e.type))host.append(el('p','可在「編輯」勾選「顯示在重要事項行事曆」。','bt-muted'));
     host.append(el('p','所屬課程：'+(pkg?.title||e.courseId||'未連結')));
+    if(e.type==='study'&&e.courseId)host.append(studyConceptStatus(e));
     if(pkg)host.append(button('前往課程頁 →',()=>{$('event-detail-dialog').close();document.querySelector('[data-page="materials"]').click();window.BlanktimeLearningUI.openHub(e.courseId);}));
     host.append(priorityControls(e,p),el('p','範圍／備註：'+(e.note||'未填寫')),el('p','狀態：'+(core.status(e)||'待處理')));
     if(!['holiday','rest','flex'].includes(e.type))actions.append(button(e.completed?'標為未完成':'完成',()=>{const before=JSON.stringify(state),wasDone=!!e.completed;if(update(next=>{const row=next.events.find(x=>x.id===id);if(!row)throw Error('事項已被移除');row.completed=!row.completed;row.manualIncomplete=!row.completed;row.updatedAt=Date.now();})){showEventDetails(id);offerUndo(wasDone?'已標為未完成。':'已標記完成。',before);}}));
