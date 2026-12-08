@@ -54,7 +54,7 @@
     assert(downloads.length===2&&downloads.every(name=>name.endsWith('.ics')),'匯出控制未觸發下載');
     assert(tool.textContent==='⋯ 行程表匯入與匯出'&&menu.getAttribute('aria-label')==='行程表匯入與匯出','行事曆選單未改名');
     {page('study');const panel=d.querySelector('[data-panel=study]'),first=[...panel.children].find(x=>x.matches('details,section,div:not(.bt-intro)'));
-     assert(first?.matches('.planner-details')&&first.querySelector('summary').textContent==='安排接下來一週的讀書時間','讀書計畫最上方不是排程區');
+     assert(first?.matches('.planner-details')&&first.querySelector('summary').textContent==='安排本週（到星期六）的讀書時間','讀書計畫最上方不是排程區');
      const aiTool=$('plan-ai-tools-toggle'),aiMenu=$('plan-ai-tools-menu');assert(aiMenu.hidden&&aiTool.getAttribute('aria-expanded')==='false'&&aiTool.getAttribute('aria-controls')==='plan-ai-tools-menu'&&aiTool.getBoundingClientRect().height>=44&&aiMenu.getAttribute('role')==='group','AI 選單預設狀態錯誤');
      aiTool.click();assert(!aiMenu.hidden&&aiTool.getAttribute('aria-expanded')==='true'&&[...aiMenu.querySelectorAll('button')].map(b=>b.id).join()==='plan-ai-copy,plan-ai-export,plan-ai-import','AI 選單未展開');
      aiTool.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));assert(aiMenu.hidden&&d.activeElement===aiTool,'AI 選單 Esc 未收合');

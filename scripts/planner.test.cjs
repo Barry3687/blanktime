@@ -40,6 +40,50 @@ assert.equal(core.merge(a,reordered).events.length,1,'JSONB key ordering must no
 const done=core.blank();done.events=[{id:'done-block',title:'已完成的排程',date:from,start:'09:00',end:'10:00',source:'plan',type:'study',importance:0,completed:true}];
 const replanned=core.createPlan(done,tasks,from,1,now);
 assert.ok(replanned.events.filter(e=>e.type==='study').every(e=>core.minutes(e.start)>=600),'completed blocks retained in the calendar must not be double-booked');
+// A class covering the usual dinner hour shifts dinner later instead of dropping it; a fully blocked window is reported.
+{const s=core.blank();const wd=core.day(from).getDay(),cls=(id,start,end)=>({id,title:'晚間課',weekday:wd,start,end,from,to:'2026-12-31',exceptions:[],skipHolidays:true,updatedAt:1});
+ s.courses.push(cls('eve','16:00','19:00'));const r=core.createPlan(s,[{id:'x',title:'讀書',minutes:240,prerequisites:[]}],from,1,now);
+ const dinner=r.events.find(e=>e.type==='rest'&&e.title==='晚餐與休息');assert.ok(dinner,'dinner kept');assert.deepEqual([dinner.start,dinner.end],['19:00','20:00'],'dinner shifted right after class');
+ assert.ok(!r.events.some(e=>e.type==='study'&&e.start<'20:00'&&e.end>'19:00'),'no study over shifted dinner');
+ const full=core.blank();full.courses.push(cls('long','16:00','21:00'));const rf=core.createPlan(full,[],from,1,now);
+ assert.ok(!rf.events.some(e=>e.title==='晚餐與休息')&&rf.warnings.some(w=>w.includes('晚餐')),'blocked dinner window warned');}
+// A 90-minute assignment rounds to one continuous 2-hour block and never splits into scattered single hours.
+{const s=core.blank();const wd=core.day(from).getDay();s.courses.push({id:'c1',title:'課',weekday:wd,start:'08:00',end:'15:00',from,to:'2026-12-31',exceptions:[],skipHolidays:true,updatedAt:1},{id:'c2',title:'課',weekday:wd,start:'16:00',end:'17:00',from,to:'2026-12-31',exceptions:[],skipHolidays:true,updatedAt:1});
+ const hw={id:'hw',title:'複變作業',minutes:120,prerequisites:[],courseId:'math',whole:true,deadline:core.day(core.addDays(from,1)).toISOString()};
+ const r=core.createPlan(s,[hw,{id:'other',title:'讀書',minutes:120,prerequisites:[],courseId:'math'}],from,2,now);
+ const blocks=r.events.filter(e=>e.taskId==='hw');assert.equal(blocks.length,1,'whole task is one block');assert.equal(core.minutes(blocks[0].end)-core.minutes(blocks[0].start),120,'whole task keeps its full 2 hours');
+ const tight=core.blank();tight.courses.push({id:'t',title:'課',weekday:wd,start:'08:00',end:'23:00',from,to:'2026-12-31',exceptions:[],skipHolidays:true,updatedAt:1});tight.courses[0].start='08:00';tight.courses[0].end='21:00';
+ const rt=core.createPlan(tight,[{...hw,deadline:core.day(core.addDays(from,1)).toISOString()}],from,1,now);
+ assert.ok(rt.events.every(e=>e.taskId!=='hw')||rt.events.filter(e=>e.taskId==='hw').every(e=>core.minutes(e.end)-core.minutes(e.start)===120),'no partial 1-hour piece');}
+// User events become whole tasks through one shared builder; pending tasks name the precise reason.
+{const s=core.blank();s.events.push({id:'hw2',title:'作業',type:'assignment',date:from,deadline:core.day(core.addDays(from,2)).toISOString(),estimate:90,importance:70,source:'user',updatedAt:1},{id:'zero',title:'零',type:'task',date:from,estimate:0,importance:10,source:'user',updatedAt:1});
+ const built=core.eventTasks(s);assert.equal(built.length,1,'estimate 0 is skipped');assert.equal(built[0].minutes,120);assert.equal(built[0].whole,true);assert.equal(built[0].from,null,'assignments may start before their date');
+ const blocked=core.createPlan(core.blank(),[{id:'a',title:'甲',minutes:60,prerequisites:[],deadline:core.day(from).toISOString()},{id:'b',title:'乙',minutes:60,prerequisites:['a']}],from,1,now);
+ const why=Object.fromEntries(blocked.pending.map(t=>[t.id,t.reason]));assert.ok(why.a.includes('期限前'),'deadline reason');assert.ok(why.b.includes('先備「甲」'),'prerequisite reason names the blocker');}
+// A preserved plan (weekly auto-fill) releases an old split 1-hour slot of a whole task and re-places it as one block.
+{const s=core.blank();s.events.push({id:'old',title:'複變作業',type:'study',date:from,start:'20:00',end:'21:00',source:'plan',taskId:'hw3',courseId:'math',importance:0,completed:false,updatedAt:1});
+ const r=core.createPlan(s,[{id:'hw3',title:'複變作業',minutes:120,prerequisites:[],courseId:'math',whole:true}],from,2,now,null,{preservePlans:true});
+ assert.deepEqual(r.replacedIds,['old'],'split slot released');const b=r.events.filter(e=>e.taskId==='hw3');
+ assert.equal(b.length,1);assert.equal(core.minutes(b[0].end)-core.minutes(b[0].start),120,'re-placed as one 2-hour block');
+ s.events[0].end='22:00';const kept=core.createPlan(s,[{id:'hw3',title:'複變作業',minutes:120,prerequisites:[],courseId:'math',whole:true}],from,2,now,null,{preservePlans:true});
+ assert.deepEqual(kept.replacedIds,[],'a full block is kept');assert.ok(!kept.events.some(e=>e.taskId==='hw3'),'nothing added when already whole');}
+// Assignments: at most 2 different ones a day unless due by tomorrow; long ones are spread (≤ 2 h a sitting, one sitting a day).
+{const mk=(id,h,dueDays)=>({id,title:id,minutes:h*60,prerequisites:[],whole:true,deadline:core.day(core.addDays(from,dueDays)).toISOString()});
+ const r=core.createPlan(core.blank(),[mk('a',2,6),mk('b',2,6),mk('c',2,6),mk('long',5,6)],from,3,now);
+ const byDay={};for(const e of r.events.filter(e=>e.type==='study'))(byDay[e.date]??=new Set()).add(e.taskId);
+ assert.ok(Object.values(byDay).every(ids=>ids.size<=2),'at most 2 assignments a day');
+ const longs=r.events.filter(e=>e.taskId==='long');assert.ok(longs.length>=2,'a 5-hour assignment is split');
+ assert.ok(longs.every(e=>core.minutes(e.end)-core.minutes(e.start)<=120),'each sitting is at most 2 hours');
+ assert.equal(new Set(longs.map(e=>e.date)).size,longs.length,'one sitting of a long assignment per day');
+ const u=core.createPlan(core.blank(),[mk('x',1,1),mk('y',1,1),mk('z',1,1)],from,1,now);
+ assert.equal(new Set(u.events.filter(e=>e.type==='study').map(e=>e.taskId)).size,3,'assignments due by tomorrow may exceed 2 a day');
+ const two=core.createPlan(core.blank(),[mk('big',4,1)],from,1,now).events.filter(e=>e.taskId==='big').sort((a,b)=>core.minutes(a.start)-core.minutes(b.start));
+ assert.ok(two.length===2&&core.minutes(two[1].start)>core.minutes(two[0].end),'urgent sittings of one task are never back to back');}
+// Planning the next week remembers what earlier weeks already placed: kept sittings are not released or repeated.
+{const s=core.blank(),t=[{id:'w',title:'長作業',minutes:300,prerequisites:[],whole:true}],sum=list=>list.filter(e=>e.taskId==='w').reduce((n,e)=>n+core.minutes(e.end)-core.minutes(e.start),0);
+ const w1=core.createPlan(s,t,from,2,now,null,{preservePlans:true});for(const e of w1.events)s.events.push({...e,updatedAt:1});
+ const w2=core.createPlan(s,t,core.addDays(from,3),2,now,null,{preservePlans:true});
+ assert.deepEqual(w2.replacedIds,[],'last week\'s sittings are kept');assert.equal(sum(w1.events)+sum(w2.events),300,'next week continues without repeating');}
 console.log('PASS: recurring classes, holiday exceptions, matrix filtering, dependencies, whole-hour study units, meal rests, reserved blank flex (no cards), deadlines, no past scheduling and explicit unallocated tasks.');
 
 // Date fallback, continuous seven-day boundary, and non-saturating importance.

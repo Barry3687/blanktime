@@ -200,7 +200,9 @@
       else{const group={start:row.start,end:row.end,date:row.date,items:[row]};groups.push(group);if(key)byTime.set(key,group);}}
     return groups;
   }
-  const overlaps=(a,b)=>a.start<b.end&&a.end>b.start;
+  const overlaps=(a,b)=>a.start<b.end&&a.end>b.start,WHOLE_TASKS_PER_DAY=2;
+  // The user's own unscheduled tasks, assignments and reports become whole planning tasks (estimate rounded up to whole hours).
+  function eventTasks(state){return state.events.filter(e=>!e.completed&&!e.start&&e.estimate!==0&&['task','assignment','report'].includes(e.type)).map(e=>({id:e.id,title:e.title,minutes:Math.max(60,Math.ceil((e.estimate??60)/60)*60),from:['assignment','report'].includes(e.type)||e.deadline?null:e.date,deadline:eventDeadline(e),importance:e.importance,prerequisites:[],courseId:e.courseId||null,whole:true}));}
   function createPlan(state,tasks,from,days=7,now=Date.now(),courseId=null,options={}){
     validate(state);day(from);if(days<1||days>14)throw Error('請規劃 1–14 天');
     const unique=new Set();for(const t of tasks){if(!t.id||unique.has(t.id)||!Number.isInteger(t.minutes)||t.minutes<=0||!Array.isArray(t.prerequisites))throw Error('讀書任務資料錯誤');unique.add(t.id);}
@@ -208,7 +210,18 @@
     // An existing slot counts toward a task when it carries the task id or shares any concept with it (bundles may re-pair as progress moves).
     const taskConcepts=t=>t.conceptIds?.length?t.conceptIds:t.conceptId?[t.conceptId]:[];
     const allocatedTo=(e,t)=>e.taskId===t.id||!!t.courseId&&e.courseId===t.courseId&&eventConceptIds(e).some(id=>taskConcepts(t).includes(id));
-    const remaining=new Map(tasks.map(t=>{const allocations=options.preservePlans?state.events.filter(e=>e.type==='study'&&!e.completed&&e.start&&allocatedTo(e,t)):[];const allocated=allocations.reduce((n,e)=>n+minutes(e.end)-minutes(e.start),0);if(allocations.length)availableAt.set(t.id,Math.max(...allocations.map(e=>stamp(e.date,minutes(e.end)))));return [t.id,{...t,left:Math.ceil(Math.max(0,remainingMinutes(state,t.id,t.minutes)-allocated)/60)*60}];}));
+    // A whole task kept from an earlier plan must stay in full sittings. When its not-yet-started slots are chopped
+    // into several short pieces, they are released (listed in replacedIds for the caller to remove) and placed again.
+    const replaced=new Set(),span=e=>minutes(e.end)-minutes(e.start),wholeIds=new Set(tasks.filter(t=>t.whole).map(t=>t.id));
+    if(options.preservePlans)for(const t of tasks.filter(t=>t.whole)){
+      const mine=state.events.filter(e=>e.type==='study'&&e.source==='plan'&&!e.completed&&e.start&&e.taskId===t.id),loose=mine.filter(e=>!retainPlan(e,now));
+      // Spread sessions (one per day, each a full sitting, only the last one shorter) are kept. A task that fits one
+      // sitting but sits in a short piece, or one chopped into several short pieces (the old hour-by-hour layout), is placed again.
+      const sitting=Math.min(t.minutes,Math.max(60,Math.floor((options.maxCourseRunMinutes||120)/60)*60));
+      const short=loose.filter(e=>span(e)<sitting).length;
+      if(short>1||short&&t.minutes<=sitting)loose.forEach(e=>replaced.add(e.id));
+    }
+    const remaining=new Map(tasks.map(t=>{const allocations=options.preservePlans?state.events.filter(e=>e.type==='study'&&!e.completed&&e.start&&!replaced.has(e.id)&&allocatedTo(e,t)):[];const allocated=allocations.reduce((n,e)=>n+minutes(e.end)-minutes(e.start),0);if(allocations.length)availableAt.set(t.id,Math.max(...allocations.map(e=>stamp(e.date,minutes(e.end)))));return [t.id,{...t,left:Math.ceil(Math.max(0,remainingMinutes(state,t.id,t.minutes)-allocated)/60)*60}];}));
     const scheduled=new Set([...remaining.values()].filter(t=>t.left===0).map(t=>t.id)),events=[],warnings=[],reservedFlex=[];
     // Rule A: one course at most courseRunMax in a row and courseDayMax a day; the whole day follows prefs.maxStudyMinutes.
     const courseRunMax=Math.max(60,Math.floor((options.maxCourseRunMinutes||120)/60)*60),courseDayMax=Math.max(60,Math.floor((options.maxCourseDailyMinutes||180)/60)*60);
@@ -218,16 +231,24 @@
     const keyOf=t=>t.courseId||'task:'+t.id;
     const PERIODS=['morning','evening','afternoon'],periodOf=h=>h<720?'morning':h<1080?'afternoon':'evening';
     const rank=(a,b)=>(a.deadline?Date.parse(a.deadline):Infinity)-(b.deadline?Date.parse(b.deadline):Infinity)||(b.importance||0)-(a.importance||0)||(a.sequence??Infinity)-(b.sequence??Infinity);
+    for(const t of tasks.filter(t=>t.whole&&state.events.some(e=>e.taskId===t.id&&replaced.has(e.id))))warnings.push(`「${String(t.title).slice(0,60)}」原本被拆開或不足的時段會移除，改排成一整段。`);
     if(state.prefs.maxStudyMinutes<60)warnings.push('每日最多讀書少於 60 分鐘，讀書以整數小時安排，請調整為至少 60 分鐘。');
     for(let index=0;index<days;index++){
       const date=addDays(from,index),p=state.prefs,limit=Math.min(p.dayEnd,1440+p.dayStart);
       const nextDate=addDays(date,1);
-      const existing=[...forDay(state,date).map(e=>({...e,offset:0})),...(p.dayEnd>1440?forDay(state,nextDate).map(e=>({...e,offset:1440})):[])].filter(e=>e.start&&(e.source!=='plan'||options.preservePlans||retainPlan(e,now)||courseId&&e.courseId!==courseId)).map(e=>({start:minutes(e.start)+e.offset,end:minutes(e.end)+e.offset,type:e.type,courseId:e.courseId||null})).filter(e=>e.start<limit&&e.end>p.dayStart).map(e=>({...e,start:Math.max(e.start,p.dayStart),end:Math.min(e.end,limit)}));
+      const existing=[...forDay(state,date).map(e=>({...e,offset:0})),...(p.dayEnd>1440?forDay(state,nextDate).map(e=>({...e,offset:1440})):[])].filter(e=>e.start&&!replaced.has(e.id)&&(e.source!=='plan'||options.preservePlans||retainPlan(e,now)||courseId&&e.courseId!==courseId)).map(e=>({start:minutes(e.start)+e.offset,end:minutes(e.end)+e.offset,type:e.type,courseId:e.courseId||null})).filter(e=>e.start<limit&&e.end>p.dayStart).map(e=>({...e,start:Math.max(e.start,p.dayStart),end:Math.min(e.end,limit)}));
       // The legacy event format has no 24:00. Reserve the midnight seam so nothing ends at 24:00.
       const busy=[...existing,...events.filter(e=>e.date===date||p.dayEnd>1440&&e.date===nextDate).map(e=>({start:minutes(e.start)+(e.date===nextDate?1440:0),end:minutes(e.end)+(e.date===nextDate?1440:0),type:e.type})),{start:1435,end:1440,type:'boundary'}];
       const put=(type,start,end,title)=>{const event={id:`plan-${date}-${start}-${type}`,title,date:addDays(date,Math.floor(start/1440)),start:time(start%1440),end:time(end%1440),type,source:'plan',importance:0,includeMatrix:false,completed:false};if(courseId)event.courseId=courseId;events.push(event);busy.push({start,end,type});return event;};
-      // Meal breaks are never inserted over fixed events.
-      for(const [start,end,title] of [[720,780,'午餐與休息'],[1080,1140,'晚餐與休息']])if(start>=p.dayStart&&end<=p.dayEnd&&stamp(date,end)>now&&!busy.some(b=>overlaps({start,end},b)))put('rest',start,end,title);
+      // Meal breaks are never inserted over fixed events. When the usual hour is taken (e.g. a class until 19:00),
+      // the meal shifts to the nearest free hour inside its window instead of being dropped; an existing rest there counts as the meal.
+      for(const [ideal,lo,hi,title] of [[720,660,840,'午餐與休息'],[1080,1020,1230,'晚餐與休息']]){
+        if(ideal<p.dayStart||ideal+60>p.dayEnd||stamp(date,ideal+60)<=now)continue;
+        if(busy.some(b=>b.type==='rest'&&overlaps({start:lo,end:hi},b)))continue;
+        const at=[0,30,-30,60,-60,90,-90,120,150].map(d=>ideal+d).find(s=>s>=lo&&s+60<=hi&&s>=p.dayStart&&s+60<=p.dayEnd&&stamp(date,s)>=now&&!busy.some(b=>overlaps({start:s,end:s+60},b)));
+        if(at!==undefined)put('rest',at,at+60,title);
+        else if(stamp(date,lo)>=now)warnings.push(`${date} ${time(lo)}–${time(hi)} 被固定行程占滿，排不進${title.slice(0,2)}，請自行留時間用餐。`);
+      }
       // Keep one real 30-minute gap free every day. No flex card is written; the gap is only protected from study and reported.
       let flex=existing.find(e=>e.type==='flex'&&e.end-e.start>=30);const flexExisting=!!flex;
       for(let end=Math.floor(limit/30)*30;!flex&&end-30>=p.dayStart;end-=30){const slot={start:end-30,end};if(stamp(date,slot.start)>=now&&!busy.some(b=>overlaps(slot,b))){flex={...slot,type:'reserved-flex'};busy.push(flex);}}
@@ -238,16 +259,47 @@
       const courseUsed=new Map();for(const e of existing)if(e.type==='study'&&e.courseId)courseUsed.set(e.courseId,(courseUsed.get(e.courseId)||0)+e.end-e.start);
       // Study intervals of this day (existing and new), used to measure continuous runs on both sides of an hour.
       const studies=existing.filter(e=>e.type==='study').map(e=>({start:e.start,end:e.end,key:e.courseId||''}));
-      const runAround=(at,key)=>{let a=at,b=at+60,n=0;for(let s;(s=studies.find(x=>x.end===a&&(key===null||x.key===key)));a=s.start)n+=s.end-s.start;for(let s;(s=studies.find(x=>x.start===b&&(key===null||x.key===key)));b=s.end)n+=s.end-s.start;return n+60;};
+      const runLen=(a,b,key)=>{let n=b-a;for(let s;(s=studies.find(x=>x.end===a&&(key===null||x.key===key)));a=s.start)n+=s.end-s.start;for(let s;(s=studies.find(x=>x.start===b&&(key===null||x.key===key)));b=s.end)n+=s.end-s.start;return n;};
+      const runAround=(at,key)=>runLen(at,at+60,key);
       const courseOk=(t,at)=>(!t.courseId||(courseUsed.get(t.courseId)||0)+60<=courseDayMax&&runAround(at,t.courseId)<=courseRunMax)&&(chainMax===Infinity||runAround(at,null)<=chainMax);
-      const ready=(t,at)=>t.left>0&&(!t.from||date>=t.from)&&t.prerequisites.every(id=>!unique.has(id)||scheduled.has(id)&&(availableAt.get(id)||0)<=stamp(date,at))&&!(t.deadline&&stamp(date,at+60)>Date.parse(t.deadline));
+      const prereqOk=(t,at)=>t.prerequisites.every(id=>!unique.has(id)||scheduled.has(id)&&(availableAt.get(id)||0)<=stamp(date,at));
+      const ready=(t,at)=>t.left>0&&!t.whole&&(!t.from||date>=t.from)&&prereqOk(t,at)&&!(t.deadline&&stamp(date,at+60)>Date.parse(t.deadline));
       const pick=(at,prefer)=>[...remaining.values()].filter(t=>ready(t,at)&&courseOk(t,at)).sort((a,b)=>(keyOf(a)===prefer?0:1)-(keyOf(b)===prefer?0:1)||rank(a,b))[0];
+      // One place writes a new study event and books its time against the day, course and run caps.
+      const commit=(t,at,n)=>{const e=put('study',at,at+n,t.title);e.id=`plan-${date}-${at}-${t.id}`;e.taskId=t.id;if(t.courseId)e.courseId=t.courseId;if(t.conceptIds?.length)e.conceptIds=[...t.conceptIds];e.conceptId=t.conceptIds?.[0]||t.conceptId||null;if(t.reason)e.note=String(t.reason).slice(0,500);return e;};
+      const spend=(t,at,n)=>{studies.push({start:at,end:at+n,key:t.courseId||''});if(t.courseId)courseUsed.set(t.courseId,(courseUsed.get(t.courseId)||0)+n);t.left-=n;used+=n;
+        if(t.left<=0){t.left=0;scheduled.add(t.id);availableAt.set(t.id,Math.max(availableAt.get(t.id)||0,stamp(date,at+n)));}};
+      const byLoad=()=>[...PERIODS].sort((x,y)=>load[x]-load[y]);
       // Every free whole hour of today's routine window (cross-midnight hours keep their +1440 offset).
       const hours=[];for(let h=Math.ceil(p.dayStart/60)*60;h+60<=limit;h+=60)if(stamp(date,h)>=now&&free({start:h,end:h+60}))hours.push(h);
-      const hourSet=new Set(hours),budget=Math.min(Math.floor((p.maxStudyMinutes-used)/60),hours.length);
       const load={morning:0,afternoon:0,evening:0};for(const e of existing)if(e.type==='study')load[periodOf(e.start)]+=(e.end-e.start)/60;
+      // Whole tasks (the user's own tasks, assignments and reports) take continuous sessions of at most courseRunMax,
+      // never scattered hour by hour. Unless a task is urgent (due by the end of tomorrow), a day holds at most
+      // WHOLE_TASKS_PER_DAY different tasks and one session of each, so a long assignment is spread over several days.
+      const urgentWhole=t=>!!t.deadline&&Date.parse(t.deadline)<=stamp(addDays(date,1),p.dayEnd);
+      const wholeToday=new Set(state.events.filter(e=>e.type==='study'&&e.start&&e.taskId&&wholeIds.has(e.taskId)&&!replaced.has(e.id)&&(e.date===date)).map(e=>e.taskId));
+      for(const t of [...remaining.values()].filter(t=>t.whole&&t.left>0&&(!t.from||date>=t.from)).sort((a,b)=>Number(urgentWhole(b))-Number(urgentWhole(a))||rank(a,b))){
+        const urgent=urgentWhole(t);
+        for(let placed=true;placed&&t.left>0;){
+          placed=false;const n=Math.min(t.left,courseRunMax),key=t.courseId||'';
+          if(!urgent&&(wholeToday.has(t.id)||wholeToday.size>=WHOLE_TASKS_PER_DAY))break;
+          const okAt=h=>{for(let x=h;x<h+n;x+=60)if(!hours.includes(x)||!free({start:x,end:x+60}))return false;
+            // Two sessions of the same task are never back to back (that would be one over-long sitting).
+            if(studies.some(x=>x.tid===t.id&&(x.end===h||x.start===h+n)))return false;
+            if(used+n>p.maxStudyMinutes||t.deadline&&stamp(date,h+n)>Date.parse(t.deadline))return false;
+            if(!prereqOk(t,h))return false;
+            if(t.courseId&&((courseUsed.get(t.courseId)||0)+n>courseDayMax||runLen(h,h+n,key)>courseRunMax))return false;
+            return chainMax===Infinity||runLen(h,h+n,null)<=chainMax;};
+          const starts=hours.filter(okAt);let at;
+          if(t.deadline&&Date.parse(t.deadline)<=stamp(date,limit))at=starts[0];else for(const per of byLoad()){at=starts.find(h=>periodOf(h)===per);if(at!==undefined)break;}
+          if(at===undefined)break;
+          commit(t,at,n);spend(t,at,n);studies[studies.length-1].tid=t.id;wholeToday.add(t.id);load[periodOf(at)]+=n/60;placed=true;
+        }
+      }
+      for(let i=hours.length-1;i>=0;i--)if(!free({start:hours[i],end:hours[i]+60}))hours.splice(i,1);
+      const hourSet=new Set(hours),budget=Math.min(Math.floor((p.maxStudyMinutes-used)/60),hours.length);
       // Block sizes follow course continuity: 2-hour blocks while a course still has 2+ hours to read today, else 1 hour.
-      const live=[...remaining.values()].filter(t=>t.left>0&&(!t.from||date>=t.from)&&!(t.deadline&&Date.parse(t.deadline)<stamp(date,(hours[0]??limit)+60))).sort(rank);
+      const live=[...remaining.values()].filter(t=>t.left>0&&!t.whole&&(!t.from||date>=t.from)&&!(t.deadline&&Date.parse(t.deadline)<stamp(date,(hours[0]??limit)+60))).sort(rank);
       const groups=new Map();for(const t of live){const k=keyOf(t);if(!groups.has(k))groups.set(k,{key:k,hours:0,urgent:false,courseId:t.courseId||null});const g=groups.get(k);g.hours+=t.left/60;if(t.deadline&&Date.parse(t.deadline)<=stamp(date,limit))g.urgent=true;}
       const plans=[...groups.values()].map(g=>{let cap=g.courseId?Math.min(g.hours,Math.floor((courseDayMax-(courseUsed.get(g.courseId)||0))/60)):g.hours;const sizes=[];while(cap>0){const s=Math.min(blockMax,cap);sizes.push(s);cap-=s;}return {...g,sizes};});
       const blocks=[];let planned=0;for(let round=0;planned<budget&&plans.some(g=>g.sizes[round]);round++)for(const g of plans){if(planned>=budget)break;const s=Math.min(g.sizes[round]||0,budget-planned);if(s>0){blocks.push({key:g.key,size:s,urgent:g.urgent,courseId:g.courseId});planned+=s;}}
@@ -261,31 +313,40 @@
         return true;};
       for(const queue=[...blocks];queue.length;){
         const b=queue.shift(),starts=hours.filter(h=>fits(b,h));let at;
-        if(b.urgent)at=starts[0];else for(const per of [...PERIODS].sort((x,y)=>load[x]-load[y])){at=starts.find(h=>periodOf(h)===per);if(at!==undefined)break;}
+        if(b.urgent)at=starts[0];else for(const per of byLoad()){at=starts.find(h=>periodOf(h)===per);if(at!==undefined)break;}
         if(at===undefined){if(b.size>1)queue.unshift({...b,size:1},{...b,size:1});continue;}
         for(let i=0;i<b.size;i++)chosen.set(at+i*60,b.key);load[periodOf(at)]+=b.size;
       }
       // Fill strictly in time order so prerequisites, chapter order and the caps all hold.
-      const filled=new Set(),lastOf=new Map();
+      const filled=new Set(),lastOf=new Map(),tried=new Set();
       const assign=(h,prefer)=>{
         if(used+60>p.maxStudyMinutes||!free({start:h,end:h+60}))return false;
         const task=pick(h,prefer);if(!task)return false;
         const last=lastOf.get(task.id);
         if(last&&last.endAt===h&&h%1440){last.event.end=time((h+60)%1440);busy.push({start:h,end:h+60,type:'study'});}
-        else{const e=put('study',h,h+60,task.title);e.id=`plan-${date}-${h}-${task.id}`;e.taskId=task.id;if(task.courseId)e.courseId=task.courseId;if(task.conceptIds?.length)e.conceptIds=[...task.conceptIds];e.conceptId=task.conceptIds?.[0]||task.conceptId||null;if(task.reason)e.note=String(task.reason).slice(0,500);lastOf.set(task.id,{event:e});}
-        lastOf.get(task.id).endAt=h+60;studies.push({start:h,end:h+60,key:task.courseId||''});filled.add(h);
-        if(task.courseId)courseUsed.set(task.courseId,(courseUsed.get(task.courseId)||0)+60);
-        task.left-=60;used+=60;
-        if(task.left<=0){task.left=0;scheduled.add(task.id);availableAt.set(task.id,Math.max(availableAt.get(task.id)||0,stamp(date,h+60)));}
+        else lastOf.set(task.id,{event:commit(task,h,60)});
+        lastOf.get(task.id).endAt=h+60;spend(task,h,60);filled.add(h);
         return true;};
       for(const h of [...chosen.keys()].sort((a,b)=>a-b))assign(h,chosen.get(h));
       // Chosen hours that could not be used (run caps, early deadlines) are made up from the remaining free hours in time order.
-      for(const h of hours)if(!filled.has(h)&&!chosen.has(h)&&used+60<=p.maxStudyMinutes&&filled.size<chosen.size)assign(h,null);
+      // They follow the same least-loaded-period preference as the blocks, so a make-up hour does not pile onto one part of the day.
+      for(let missing=chosen.size-filled.size;missing>0&&used+60<=p.maxStudyMinutes;){
+        const spare=hours.filter(h=>!filled.has(h)&&!chosen.has(h)&&!tried.has(h));if(!spare.length)break;
+        const rankPer=Object.fromEntries(byLoad().map((per,i)=>[per,i])),h=spare.sort((a,b)=>rankPer[periodOf(a)]-rankPer[periodOf(b)]||a-b)[0];tried.add(h);
+        if(assign(h,null)){load[periodOf(h)]+=1;missing--;}
+      }
     }
-    const pending=[...remaining.values()].filter(t=>t.left>0).map(t=>({id:t.id,title:t.title,minutes:t.left,reason:t.deadline?'期限前可用時段不足，或先備任務尚未完成':'可用時段不足，或先備任務尚未完成'}));
+    // Each unplaced task says why: a blocked prerequisite, no continuous gap for a whole task, a deadline inside the window, or simply no room.
+    const titleOf=new Map(tasks.map(t=>[t.id,t.title])),windowEnd=stamp(addDays(from,days-1),state.prefs.dayEnd);
+    const whyPending=t=>{const blocker=t.prerequisites.find(id=>unique.has(id)&&remaining.get(id)?.left>0);
+      if(blocker)return `先備「${String(titleOf.get(blocker)).slice(0,60)}」尚未排完，排完後才能接著安排。`;
+      if(t.whole)return `找不到連續 ${t.left/60} 小時的空檔${t.deadline?'（期限前）':''}，請手動安排或調整預估工時。`;
+      if(t.deadline&&Date.parse(t.deadline)<=windowEnd)return '期限前可用時段不足（已扣除固定行程、用餐、每日與同科讀書上限及保留空白）。';
+      return `規劃的 ${days} 天內可用時段不足，可提高每日讀書上限或之後再排。`;};
+    const pending=[...remaining.values()].filter(t=>t.left>0).map(t=>({id:t.id,title:t.title,minutes:t.left,reason:whyPending(t)}));
     events.sort((a,b)=>a.date.localeCompare(b.date)||minutes(a.start)-minutes(b.start));
     reservedFlex.sort((a,b)=>a.date.localeCompare(b.date)||minutes(a.start)-minutes(b.start));
-    return {from,to:addDays(from,days-1+(state.prefs.dayEnd>1440?1:0)),endAt:stamp(addDays(from,days-1),state.prefs.dayEnd),events,pending,warnings,reservedFlex};
+    return {from,to:addDays(from,days-1+(state.prefs.dayEnd>1440?1:0)),endAt:stamp(addDays(from,days-1),state.prefs.dayEnd),events,pending,warnings,reservedFlex,replacedIds:[...replaced]};
   }
   // Move one unfinished study slot to the next free whole-hour gap, keeping meals, fixed events and one 30-minute daily gap intact.
   function rescheduleStudySlot(state,eventId,now=Date.now(),options={}){
@@ -518,5 +579,5 @@
     out.tombstones=[...new Set(out.tombstones)];
     return validate(out);
   }
-  const api={matrixView,stackMatrix,fitMatrix,MANUAL_URGENCY_LIMIT,matrixUrgencyAt,matrixImportanceAt,IMPORTANCE_LEVELS,gradeWeightImportance,matrixSize,eventConceptIds,completeStudyForConcept,syncCompletedStudyEvents,restoreSnapshot,statusBadge,clearPlanEvents,rescheduleStudySlot,ALWAYS_CALENDAR,validTagId,validTagCourse,mergeTimerTags,autoCompletePastExams,eventVisibility,DEFAULT_REMINDERS,reminderPrefs,weeklyLayout,weeklyFreeSlots,dayEnd,normalizeCourseCode,mergeSetting,DEFAULT_IMPORTANCE,eventDeadline,courseDeadline,groupAgenda,applyCoursePlan,TIMETABLE_HOUR,courseSummary,dateKey,day,addDays,minutes,time,blank,validate,forDay,isCalendarEvent,calendarForDay,status,retainPlan,priority,matrix,createPlan,merge,remainingMinutes,mergeDeadlines,reschedule,layoutMatrix,cancelClass,undoClassChange,markStudy,unfinished,deadlineEvents,fullForDay,weekStart,timetable};scope.BlanktimePlannerCore=api;if(typeof module!=='undefined')module.exports=api;
+  const api={matrixView,stackMatrix,fitMatrix,MANUAL_URGENCY_LIMIT,matrixUrgencyAt,matrixImportanceAt,IMPORTANCE_LEVELS,gradeWeightImportance,matrixSize,eventConceptIds,completeStudyForConcept,syncCompletedStudyEvents,restoreSnapshot,statusBadge,clearPlanEvents,rescheduleStudySlot,eventTasks,ALWAYS_CALENDAR,validTagId,validTagCourse,mergeTimerTags,autoCompletePastExams,eventVisibility,DEFAULT_REMINDERS,reminderPrefs,weeklyLayout,weeklyFreeSlots,dayEnd,normalizeCourseCode,mergeSetting,DEFAULT_IMPORTANCE,eventDeadline,courseDeadline,groupAgenda,applyCoursePlan,TIMETABLE_HOUR,courseSummary,dateKey,day,addDays,minutes,time,blank,validate,forDay,isCalendarEvent,calendarForDay,status,retainPlan,priority,matrix,createPlan,merge,remainingMinutes,mergeDeadlines,reschedule,layoutMatrix,cancelClass,undoClassChange,markStudy,unfinished,deadlineEvents,fullForDay,weekStart,timetable};scope.BlanktimePlannerCore=api;if(typeof module!=='undefined')module.exports=api;
 })(typeof window==='undefined'?globalThis:window);
