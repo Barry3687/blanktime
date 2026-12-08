@@ -17,7 +17,7 @@
   function currentPromptOptions(){
     const id=$('material-target').value,row=window.BlanktimeLearningUI.catalog().find(r=>r.courseId===id),pkg=data.library().courses[id]||null;
     const base=location.href||(location.origin+location.pathname);
-    return {courseTitle:row?.title||pkg?.title||'',courseId:id,existingPkg:pkg,track:$('prompt-track').value||'stem',hasSource:$('prompt-source').value!=='none',action:$('prompt-action').value||'roadmap',rewriteChapterId:$('prompt-rewrite-chapter').value,goalText:$('prompt-goal').value||'',skillUrl:new URL('skills/blanktime-study-coach/SKILL.md',base).href,exampleUrl:new URL('skills/blanktime-study-coach/examples/minimal-package.json',base).href};
+    return {courseTitle:row?.title||pkg?.title||'',courseId:id,existingPkg:pkg,track:$('prompt-track').value||'stem',hasSource:$('prompt-source').value!=='none',action:$('prompt-action').value||'roadmap',rewriteChapterId:$('prompt-rewrite-chapter').value,goalText:$('prompt-goal').value||'',pace:$('prompt-pace').value||'ask',skillUrl:new URL('skills/blanktime-study-coach/SKILL.md',base).href,exampleUrl:new URL('skills/blanktime-study-coach/examples/chalkboard-package.json',base).href};
   }
   function refreshPrompt(force=false){
     const core=window.BlanktimeLearningCore,options=currentPromptOptions(),chapters=options.existingPkg?.lessons||[],signature=JSON.stringify([options.courseId,chapters.map(c=>[c.id,c.title])]),action=$('prompt-action');
@@ -164,7 +164,7 @@
     try{await navigator.clipboard.writeText(prompt);$('prompt-status').textContent='已複製專屬指令，貼到AI對話即可；有參考教材時再附上檔案。';return true;}
     catch{$('study-prompt-details').open=true;$('prompt-status').textContent='瀏覽器未允許自動複製，請從下方預覽手動複製指令。';window.BlanktimeLearningUI.toast('請到「加入教材 → 預覽指令與格式參考」手動複製。');return false;}
   };
-  for(const id of ['prompt-track','prompt-source','prompt-action','prompt-rewrite-chapter'])$(id).addEventListener('change',()=>refreshPrompt());$('prompt-goal').addEventListener('input',()=>refreshPrompt());
+  for(const id of ['prompt-track','prompt-source','prompt-action','prompt-pace','prompt-rewrite-chapter'])$(id).addEventListener('change',()=>refreshPrompt());$('prompt-goal').addEventListener('input',()=>refreshPrompt());
   window.BlanktimeMaterialWizard=Object.freeze({refreshPrompt,setMode:setWizardMode,mode:()=>wizardMode,useCourse(id=''){
     const select=$('material-target');select.replaceChildren();const first=text('option','獨立教材（不指定課程）');first.value='';select.append(first);const rows=window.BlanktimeLearningUI.catalog();for(const row of rows){const o=text('option',row.title);o.value=row.courseId;select.append(o);}select.value=rows.some(row=>row.courseId===id)?id:'';const mode=$('material-import-mode');mode.value=data.library().courses[select.value]?'merge':'replace';mode.dataset.userChosen='false';select.dispatchEvent(new Event('change'));return refreshPrompt(true);
   }});

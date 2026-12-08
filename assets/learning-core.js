@@ -13,14 +13,21 @@
     skill:{label:'樂器與實作技能（吉他／鋼琴／繪畫／剪輯等）',steps:'聽覺或手感目標 → 必要的黑底白線靜態 SVG（吉他指板和弦圖／鋼琴鍵盤音程圖／4/4拍節奏格子）→ 正確姿勢與分解步驟 list → 常見手型或節奏錯誤 box note → 今日5–10分鐘分速練習菜單 box shortcut',practice:'四選一採指法／節奏／樂理或操作判讀；practice 為實際彈奏／操作自我檢核清單。不宣稱網站聽過或驗證了彈奏。'},
     general:{label:'通識、商管、程式與通用知識',steps:'生活直覺與核心問題 → 必要的模型／流程架構圖 → 關鍵概念比較 table → 真實案例或程式碼拆解 → 實戰判斷口訣 box shortcut',practice:'四選一採案例判斷／除錯辨識；practice 為開放式情境分析短題，附檢核重點。'}
   };
-  function buildStudyPrompt({courseTitle='',courseId='',existingPkg=null,track='stem',hasSource=true,action='roadmap',rewriteChapterId='',goalText='',skillUrl='',exampleUrl=''}={}){
-    if(!Object.hasOwn(studyTracks,track))throw Error('請選擇有效的學習領域');if(!['roadmap','next','rewrite'].includes(action))throw Error('請選擇這輪想做的事');
+  // Production pace is stated at the top and repeated at the end: copied prompts that only mention it once tend to lose it.
+  const studyPaces={
+    ask:{top:'【產出方式】階段一交出總目錄時，一定要問我選「手動逐批（每批等我回覆「繼續」）」或「自動排程（用你所在平台內建的自動化／排程功能，每10分鐘一批）」，不可省略這個問題。',end:'提醒：交出總目錄時記得問我要手動逐批還是自動排程每10分鐘一批。'},
+    auto:{top:'【產出方式：自動排程，每10分鐘一批】階段一確認後，用你所在平台內建的自動化／排程功能建立排程，不要只說會自動做：先列出「共k批、第1批HH:MM開始、每10分鐘一個時段、最快HH:MM完成」給我確認，確認後立刻建立。每個時段最多開始一批，依批次表取下一個未交付的批次；上一批還沒做完就跳過該時段，等下一個10分鐘，不並行也不補做。每批照樣寫檔、驗證並回報，另加一行「自動排程：下一批 第N批 預計HH:MM開始」。驗證連續2次失敗、教材讀不到或需要我決定時暫停排程並告訴我；全部批次完成就停用排程。',end:'提醒：本次採自動排程，階段一確認後務必建立每10分鐘一批的排程；上一批未完成就等下一個10分鐘。'},
+    manual:{top:'【產出方式：手動逐批】每輪只做批次表的下一批，交付後停下，等我回覆「繼續」才做下一批。',end:''}
+  };
+  function buildStudyPrompt({courseTitle='',courseId='',existingPkg=null,track='stem',hasSource=true,action='roadmap',rewriteChapterId='',goalText='',skillUrl='',exampleUrl='',pace='ask'}={}){
+    if(!Object.hasOwn(studyTracks,track))throw Error('請選擇有效的學習領域');if(!Object.hasOwn(studyPaces,pace))throw Error('請選擇產出方式');if(!['roadmap','next','rewrite'].includes(action))throw Error('請選擇這輪想做的事');
     const chapters=existingPkg?.lessons||[],style=studyTracks[track],id=existingPkg?.courseId||courseId;
     const lines=['請依留白日程教材教練製作繁體中文、一次一個觀念的完整微課。課程：'+(courseTitle||existingPkg?.title||'請依下方目標先確認課程名稱')+'。',
       '學習領域：'+track+'（'+style.label+'）；目前程度／目標：'+(goalText.trim()||'請先釐清必要的程度與目標缺口，不重問已提供資訊')+'。',
       /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)?'固定 courseId：'+id+'；後續批次沿用，不擅自改課名與ID。':'請為這門課規劃穩定的英文小寫連字號 courseId；網站目標課程識別碼不是教材包ID，不直接照抄。',
       hasSource?'有參考教材：我會附講義／PDF／考古題／其他來源，請先實際逐頁核對，lesson.sources 的 pages／pdfPages 只填真實頁次；看不清或未讀範圍列 warnings，絕不捏造。':'無參考教材：從零規劃系統化自學課綱；lesson.sources 仍須非空且有唯一 id／title，例如 {"id":"plan","title":"自學課綱規劃（無外部 PDF）"}。省略 pages／pdfPages，不填假頁碼，也不假稱引用課本或考古題。',
       '目前已有 '+chapters.length+' 章。'+(chapters.length?'既有章節（不要重複新增已學內容）：\n'+chapters.map(l=>l.id+'｜'+l.title).join('\n'):'尚無已匯入章節。')];
+    if(action!=='rewrite')lines.splice(1,0,studyPaces[pace].top);
     if(action==='roadmap')lines.push('本輪只做階段一：'+(chapters.length?'擴充後續學習總目錄，保留既有章節與ID':'規劃完整學習總目錄')+'，列固定章號／章名／逐課觀念／來源或規劃依據；附每批≤8課的均勻批次規劃表；chapterId 須含英文小寫 slug（chNN-slug）。基礎章節維持溫和減壓的五步節奏，之後視課程內容在總目錄末尾加入「進階難點精講」（通常1章）與「考前模擬考」（1～2章，每課一道實戰綜合題：拆題意→四選一附完整solution與examShortcut→無選項practice附referenceSteps）；非考試自學則改為1章「綜合實戰驗收」。我說的「第1～3章」等是來源知識範圍，不是限制教材包只能有3個chNN：不可為湊章數而塞超過8課或省略收尾章，超過8課就拆成獨立遞增chNN（章名標上／下）；收尾章名標註來源範圍，如「第6章、第1–3章進階難點精講」「第7章、第1–3章綜合模擬考（一）」，日後擴充從下一個chNN接續。先別輸出JSON，請我核對後才進入階段二。');
     else if(action==='next')lines.push(chapters.length?'階段二：請從 '+nextChapterPrefix(existingPkg)+' 起編新章節，只輸出本批供網站合併匯入，勿重吐舊章。':'階段二：從 ch01 起精寫第1批（≤8課），每章／子章完整交付；若未建立總目錄請明說，不猜整體剩餘量。');
     else{const chapter=chapters.find(l=>l.id===rewriteChapterId);if(!chapter)throw Error('請選擇要深化／重寫的既有章節');lines.push('原地深化重寫：鎖定完整 chapterId '+chapter.id+'（'+chapter.title+'），沿用原完整 chapterId 與穩定 conceptId，不另換slug。現有觀念：'+chapter.concepts.map(c=>c.id+'｜'+c.title).join('；')+'。保留整章所有仍需的觀念，只輸出這一完整章供合併更新；若超過8課，先與我協商保留ID的處理方案，絕不部分覆蓋或偷改章號。');}
@@ -31,7 +38,8 @@
       '每批僅挑最必要的1～3課畫圖（可0），其餘比較／步驟用table/list。SVG黑底#0D0E12、白線#F4F4F6、輔助#8C92A4，必填svg/alt/caption、正數viewBox、≤40960 bytes；僅svg-safety.js白名單靜態幾何與文字，禁止script／foreignObject／style／事件／外連，僅同圖defs marker可url(#id)。複雜3D圖解優先改用雙2D正交投影／剖面圖，標籤不壓線，caption說明各軸與箭頭。',
       '自編四選一或無選項短題確實需要電路圖、波形、幾何或空間示意時，可選填 quiz.diagram／practice.diagram，使用同一安全黑底白線 SVG 規格（kind: "svg"，type 可省略或填 "diagram"）。圖、alt 與 caption 只能提供題目已知條件，不可標出答案數值、解法或洩漏正解；不需要圖就省略。',
       '每次交付僅4～6行簡短回報：本批觀念數、真實來源頁次或自學規劃依據、實際驗證結果、warnings、下載與「進度：已完成X/Y章（第b/k批），還剩N個章節（M批）；下一批…，回覆『繼續』」。無確切總目錄必寫「尚未建立整學期總目錄，無法計算剩餘章節數」，不得猜數字。最後一批明示剩0章，可回覆『合併』或網站逐批匯入。',
-      '完整Skill：'+skillUrl+'\n格式與自編範例：'+exampleUrl);
+      ...(action==='rewrite'||!studyPaces[pace].end?[]:[studyPaces[pace].end]),
+      '完整Skill：'+skillUrl+'\n完整微課範例（照這份的深度寫）：'+exampleUrl);
     return lines.join('\n\n');
   }
   function extractPackageJson(raw){
