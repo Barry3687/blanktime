@@ -394,6 +394,42 @@
     const right=x+w/2>=width/2,xmin=right?width/2+5:4,xmax=(right?width-4:width/2-5)-w,t=Math.max(0,Math.min(1,(x-xmin)/Math.max(1,xmax-xmin)));
     const v=Math.round(((right?50:0)+50*t)/5)*5;return right?Math.max(50,Math.min(100,v)):Math.max(0,Math.min(45,v));
   }
+  // Labels whose starts would hide each other form a cluster. Clusters of 2–3 are
+  // fanned out (down-right) so every label's dot and first characters stay visible;
+  // clusters of mergeAt+ become one label with a count. rank: higher = drawn on top.
+  function stackMatrix(points,rank,{width,height,split,dx=12,dy=26,mergeAt=4,merge=true}){
+    const near=(a,b)=>Math.abs(a.x-b.x)<40&&Math.abs(a.y-b.y)<24&&(a.y<split)===(b.y<split)&&(a.x+a.w/2<width/2)===(b.x+b.w/2<width/2);
+    const parent=points.map((_,i)=>i),find=i=>parent[i]===i?i:(parent[i]=find(parent[i]));
+    for(let i=0;i<points.length;i++)for(let j=i+1;j<points.length;j++)if(near(points[i],points[j]))parent[find(i)]=find(j);
+    const groups=new Map();points.forEach((p,i)=>{const r=find(i);if(!groups.has(r))groups.set(r,[]);groups.get(r).push(p);});
+    const entries=[];
+    for(const members of groups.values()){
+      members.sort((a,b)=>rank(b.id)-rank(a.id)||String(a.id).localeCompare(String(b.id)));
+      const base=members[0];
+      if(merge&&members.length>=mergeAt)entries.push({ids:members.map(m=>m.id),x:base.x,y:base.y,w:Math.min(base.w+40,width/2-9),h:base.h,z:rank(base.id),count:members.length});
+      else members.forEach((m,k)=>entries.push({ids:[m.id],x:m.x,y:m.y,w:m.w,h:m.h,z:rank(base.id)-k/10,count:1}));
+    }
+    // Place from the top layer down; each label's dot + first characters (its "start")
+    // must not sit under a label above it, so nudge it to the nearest free spot.
+    const startBox=(x,y)=>({x:x+2,y:y+9,w:40,h:16}),hit=(a,b)=>a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h;
+    const steps=[];for(let ky=-5;ky<=5;ky++)for(const kx of [0,1,-1,2,-2,4,-4,6,-6,9,-9,13,-13])steps.push([kx*dx,ky*dy]);steps.sort((a,b)=>Math.abs(a[0])+Math.abs(a[1])-Math.abs(b[0])-Math.abs(b[1]));
+    const out=[];
+    for(const e of entries.sort((a,b)=>b.z-a.z)){
+      const top=e.y<split,right=e.x+e.w/2>=width/2,ymin=top?MATRIX_BAND:split+4,ymax=(top?split-4:height-MATRIX_BAND)-e.h,xmin=right?width/2+5:4,xmax=(right?width-4:width/2-5)-e.w;
+      let best=null;
+      for(const [sx,sy] of steps){const x=Math.max(xmin,Math.min(Math.max(xmin,xmax),e.x+sx)),y=e.y+sy;if(y<ymin||y>ymax)continue;if(!out.some(o=>hit(startBox(x,y),o))){best=[x,y];break;}}
+      if(best){e.x=best[0];e.y=best[1];}else e.hidden=true;
+      out.push(e);
+    }
+    return out.sort((a,b)=>a.z-b.z);
+  }
+  // Exact layout + stacking; grows the plot until every label's start is visible.
+  function matrixView(items,width,now=Date.now(),opts={},rank=()=>0,stackOpts={}){
+    let minHalf=opts.minHalf||(width<MATRIX_COMPACT?120:170),size,entries;
+    for(let i=0;i<8;i++){size=matrixSize(items,width,now,{...opts,minHalf});const points=layoutMatrix(items,width,size.height,now,size.split,{...opts,minHalf});
+      entries=stackMatrix(points,rank,{width,height:size.height,split:size.split,...stackOpts});if(!entries.some(e=>e.hidden))break;minHalf+=40;}
+    return {size,entries};
+  }
   // Size + layout, growing the halves until every label has a free spot.
   function fitMatrix(items,width,now=Date.now(),opts={}){
     let scale=opts.rowScale||1,size,points;
@@ -482,5 +518,5 @@
     out.tombstones=[...new Set(out.tombstones)];
     return validate(out);
   }
-  const api={fitMatrix,MANUAL_URGENCY_LIMIT,matrixUrgencyAt,matrixImportanceAt,IMPORTANCE_LEVELS,gradeWeightImportance,matrixSize,eventConceptIds,completeStudyForConcept,syncCompletedStudyEvents,restoreSnapshot,statusBadge,clearPlanEvents,rescheduleStudySlot,ALWAYS_CALENDAR,validTagId,validTagCourse,mergeTimerTags,autoCompletePastExams,eventVisibility,DEFAULT_REMINDERS,reminderPrefs,weeklyLayout,weeklyFreeSlots,dayEnd,normalizeCourseCode,mergeSetting,DEFAULT_IMPORTANCE,eventDeadline,courseDeadline,groupAgenda,applyCoursePlan,TIMETABLE_HOUR,courseSummary,dateKey,day,addDays,minutes,time,blank,validate,forDay,isCalendarEvent,calendarForDay,status,retainPlan,priority,matrix,createPlan,merge,remainingMinutes,mergeDeadlines,reschedule,layoutMatrix,cancelClass,undoClassChange,markStudy,unfinished,deadlineEvents,fullForDay,weekStart,timetable};scope.BlanktimePlannerCore=api;if(typeof module!=='undefined')module.exports=api;
+  const api={matrixView,stackMatrix,fitMatrix,MANUAL_URGENCY_LIMIT,matrixUrgencyAt,matrixImportanceAt,IMPORTANCE_LEVELS,gradeWeightImportance,matrixSize,eventConceptIds,completeStudyForConcept,syncCompletedStudyEvents,restoreSnapshot,statusBadge,clearPlanEvents,rescheduleStudySlot,ALWAYS_CALENDAR,validTagId,validTagCourse,mergeTimerTags,autoCompletePastExams,eventVisibility,DEFAULT_REMINDERS,reminderPrefs,weeklyLayout,weeklyFreeSlots,dayEnd,normalizeCourseCode,mergeSetting,DEFAULT_IMPORTANCE,eventDeadline,courseDeadline,groupAgenda,applyCoursePlan,TIMETABLE_HOUR,courseSummary,dateKey,day,addDays,minutes,time,blank,validate,forDay,isCalendarEvent,calendarForDay,status,retainPlan,priority,matrix,createPlan,merge,remainingMinutes,mergeDeadlines,reschedule,layoutMatrix,cancelClass,undoClassChange,markStudy,unfinished,deadlineEvents,fullForDay,weekStart,timetable};scope.BlanktimePlannerCore=api;if(typeof module!=='undefined')module.exports=api;
 })(typeof window==='undefined'?globalThis:window);

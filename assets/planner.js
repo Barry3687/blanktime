@@ -144,22 +144,29 @@
   const watermarks=plot=>{for(const title of QUADRANTS)plot.append(el('span',title,'quadrant-watermark'));};
   // View mode: labels sit exactly at their values and may overlap; hovering lists
   // every item under the pointer, and clicking a spot with several asks which one.
-  let matrixHits=[];
+  let matrixHits=[],matrixInfo=new Map();
   function drawMatrix(){
     if(!state)return;
     const plot=$('priority-plot');plot.replaceChildren();watermarks(plot);hideMatrixList();
     const items=core.matrix(state),now=Date.now();matrixWidth=plot.clientWidth;const width=matrixWidth||320,narrow=width<480;$('priority-empty').hidden=items.length>0;$('matrix-adjust-open').disabled=!items.length;
     const opts={capacity:capacity(),exact:true,compact:false,minHalf:narrow?150:190,maxLabel:narrow?Math.round(width*0.33):undefined};
-    const {size,points}=core.fitMatrix(items,width,now,opts);plot.style.height=size.height+'px';plot.style.setProperty('--split',size.split+'px');
-    const positions=new Map(points.map(p=>[p.id,p]));matrixHits=[];
-    // Draw less important labels first so the most important one ends up on top.
-    for(const e of [...items].sort((a,b)=>(a.importance??0)-(b.importance??0))){const p=core.priority(e,now,opts.capacity),pos=positions.get(e.id),info=`${deadlineLabel(core.eventDeadline(e))}・重要程度 ${Math.round(p.importance)}・緊急度 ${Math.round(p.urgency)}${p.manualUrgency?'（手動）':''}`;
-      const dot=button(e.title,()=>{});dot.className='bt-dot';dot.dataset.id=e.id;Object.assign(dot.style,{left:pos.x+'px',top:pos.y+'px',width:pos.w+'px'});dot.setAttribute('aria-label',e.title+'・'+info);
-      dot.addEventListener('focus',()=>{const r=hitsAt(pos.x+pos.w/2,pos.y+pos.h/2);showMatrixList(r.length?r:[matrixHits.find(h=>h.id===e.id)],pos.x+pos.w/2,pos.y+pos.h,false);});
+    matrixInfo=new Map();const rankOf=new Map();
+    for(const e of items){const p=core.priority(e,now,opts.capacity);rankOf.set(e.id,p.importance*1000+p.urgency);matrixInfo.set(e.id,{id:e.id,title:e.title,info:`${deadlineLabel(core.eventDeadline(e))}・重要程度 ${Math.round(p.importance)}・緊急度 ${Math.round(p.urgency)}${p.manualUrgency?'（手動）':''}`});}
+    // 2–3 labels on one spot fan out so each stays visible; 4+ merge into one label with a count.
+    const view=core.matrixView(items,width,now,opts,id=>rankOf.get(id));matrixHits=view.entries;plot.style.height=view.size.height+'px';plot.style.setProperty('--split',view.size.split+'px');
+    for(const entry of matrixHits){
+      const first=matrixInfo.get(entry.ids[0]),group=entry.ids.length>1,dot=el('button',undefined,'bt-dot'+(group?' is-group':''));dot.type='button';dot.dataset.ids=JSON.stringify(entry.ids);
+      dot.append(el('span',first.title,'bt-dot-title'));if(group)dot.append(el('span','＋'+(entry.ids.length-1),'bt-dot-count'));
+      Object.assign(dot.style,{left:entry.x+'px',top:entry.y+'px',width:entry.w+'px'});
+      dot.setAttribute('aria-label',group?entry.ids.length+' 個事項疊在一起：'+entry.ids.map(id=>matrixInfo.get(id).title).join('、'):first.title+'・'+first.info);
+      dot.addEventListener('focus',()=>showMatrixList(listFor(entry.ids,entry.x+entry.w/2,entry.y+entry.h/2),entry.x+entry.w/2,entry.y+entry.h,false));
       dot.addEventListener('blur',()=>{if(!$('matrix-hover').classList.contains('is-menu'))hideMatrixList();});
-      plot.append(dot);matrixHits.push({id:e.id,title:e.title,info,...pos});}
+      plot.append(dot);
+    }
   }
-  const hitsAt=(x,y)=>matrixHits.filter(h=>x>=h.x&&x<=h.x+h.w&&y>=h.y&&y<=h.y+h.h).reverse();
+  // Items under (x,y), top-most label first; ids put the picked label's items in front.
+  function hitsAt(x,y){const seen=new Set();return matrixHits.filter(h=>x>=h.x&&x<=h.x+h.w&&y>=h.y&&y<=h.y+h.h).sort((a,b)=>b.z-a.z).flatMap(h=>h.ids).filter(id=>!seen.has(id)&&seen.add(id)).map(id=>matrixInfo.get(id));}
+  const listFor=(ids,x,y)=>{const head=ids.map(id=>matrixInfo.get(id));return [...head,...hitsAt(x,y).filter(h=>!ids.includes(h.id))];};
   function hideMatrixList(){const box=$('matrix-hover');if(box){box.hidden=true;box.classList.remove('is-menu');box.replaceChildren();}}
   function showMatrixList(hits,x,y,menu){
     const box=$('matrix-hover'),plot=$('priority-plot');if(!hits.length){hideMatrixList();return;}
@@ -174,11 +181,13 @@
     plot.addEventListener('pointermove',ev=>{if(ev.pointerType!=='mouse'||$('matrix-hover').classList.contains('is-menu'))return;const [x,y]=local(ev);showMatrixList(hitsAt(x,y),x,y,false);});
     plot.addEventListener('pointerleave',()=>{if(!$('matrix-hover').classList.contains('is-menu'))hideMatrixList();});
     plot.addEventListener('click',ev=>{const dot=ev.target.closest('.bt-dot');if(!dot)return;
-      if(ev.detail===0){hideMatrixList();showEventDetails(dot.dataset.id);return;}
+      const ids=JSON.parse(dot.dataset.ids),r=dot.getBoundingClientRect(),box=plot.getBoundingClientRect();
+      // Keyboard activation: a single label opens directly, a merged one lists its items.
+      if(ev.detail===0){if(ids.length===1){hideMatrixList();showEventDetails(ids[0]);}else showMatrixList(ids.map(id=>matrixInfo.get(id)),r.left-box.left+r.width/2,r.bottom-box.top,true);return;}
       // The tapped/clicked label goes first. Touch has no hover, so a tap always
       // shows the list (even for one item); a mouse click opens a lone item directly.
-      const [x,y]=local(ev),picked=matrixHits.find(h=>h.id===dot.dataset.id),hits=[picked,...hitsAt(x,y).filter(h=>h.id!==picked.id)],touch=ev.pointerType==='touch'||ev.pointerType==='pen';
-      if(hits.length>1||touch){showMatrixList(hits,x,y,true);return;}hideMatrixList();showEventDetails(dot.dataset.id);});
+      const [x,y]=local(ev),hits=listFor(ids,x,y),touch=ev.pointerType==='touch'||ev.pointerType==='pen';
+      if(hits.length>1||touch){showMatrixList(hits,x,y,true);return;}hideMatrixList();showEventDetails(ids[0]);});
     document.addEventListener('pointerdown',ev=>{if(!ev.target.closest('#matrix-hover,#priority-plot'))hideMatrixList();});
     $('matrix-hover').addEventListener('keydown',ev=>{if(ev.key==='Escape'){ev.stopPropagation();hideMatrixList();}});}
   // Adjust-position dialog: edits a draft only; nothing is stored until 儲存.
@@ -204,8 +213,9 @@
     const labelText=e=>{const p=prio.get(e.id);return '重 '+Math.round(p.importance)+'・急 '+Math.round(p.urgency)+(p.manualUrgency?'＊':'');};
     const labelled=narrow?items:items.map(e=>({...e,title:e.title+'　'+labelText(e)}));
     const announce=(e,text)=>{if(narrow)$('matrix-adjust-status').textContent='「'+e.title+'」'+text;};
-    const {size,points}=core.fitMatrix(labelled,width,now,opts);adjust.size=size;plot.style.height=size.height+'px';plot.style.setProperty('--split',size.split+'px');
-    const positions=new Map(points.map(p=>[p.id,p]));
+    // Fan out labels on the same spot (never merge here, so each one stays draggable).
+    const view=core.matrixView(labelled,width,now,opts,id=>{const p=prio.get(id);return p.importance*1000+p.urgency;},{merge:false}),size=view.size,stacked=view.entries;adjust.size=size;plot.style.height=size.height+'px';plot.style.setProperty('--split',size.split+'px');
+    const positions=new Map(stacked.map(p=>[p.ids[0],p])),order=new Map(stacked.map((p,i)=>[p.ids[0],i]));items.sort((a,b)=>order.get(a.id)-order.get(b.id));
     for(const e of items){
       const p=prio.get(e.id),dot=el('button',undefined,'bt-dot matrix-adjust-dot'),pos=positions.get(e.id),value=el('span',labelText(e),'matrix-adjust-value');dot.type='button';dot.dataset.id=e.id;
       dot.append(el('span',e.title,'matrix-adjust-title'),value);dot.classList.toggle('is-changed',!samePosition(adjust.saved.get(e.id),adjust.draft.get(e.id)));

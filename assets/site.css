@@ -358,3 +358,7 @@ dialog{color:var(--ink);background:var(--surface);border:1px solid var(--line-st
 .matrix-hover small {display:block;color:var(--muted);font-variant-numeric:tabular-nums}
 .matrix-hover.is-menu button {display:block;width:100%;min-height:44px;text-align:left;padding:6px 10px}
 .bt-dot:hover {z-index:3;border-color:var(--accent)}
+.bt-dot {display:flex;align-items:center;gap:6px}
+.bt-dot-title {flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.bt-dot-count {flex:none;padding:0 7px;border-radius:99px;background:var(--accent);color:var(--accent-ink);font-size:.75rem;font-weight:700;font-variant-numeric:tabular-nums}
+.bt-dot.is-group {border-color:var(--accent);box-shadow:3px 3px 0 -1px var(--surface-2),3px 3px 0 0 var(--line-strong),6px 6px 0 -1px var(--surface-2),6px 6px 0 0 var(--line-strong)}
