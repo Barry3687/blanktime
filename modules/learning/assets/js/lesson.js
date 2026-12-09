@@ -103,7 +103,7 @@ function refreshProgress() {
   const nav = view.querySelector("#concept-nav");
   let feedback=view.querySelector('#chapter-feedback');
   if(!feedback){feedback=element('section',undefined,'chapter-feedback');feedback.id='chapter-feedback';const label=element('p');label.id='chapter-progress-label';label.setAttribute('role','status');const bar=element('progress');bar.id='chapter-mini-progress';bar.setAttribute('aria-label','本章理解進度');const toggle=button('只看未理解',()=>{onlyUnlearned=!onlyUnlearned;refreshProgress();},'concept-filter-toggle');toggle.id='concept-filter';toggle.setAttribute('aria-pressed','false');feedback.append(label,bar,toggle);nav.before(feedback);}
-  feedback.querySelector('#chapter-progress-label').textContent=`已理解 ${count} / ${ids.length} 個觀念 · ${ids.length?Math.round(count/ids.length*100):0}%`;
+  feedback.querySelector('#chapter-progress-label').textContent=`已理解 ${count} / ${ids.length} 個觀念，${ids.length?Math.round(count/ids.length*100):0}%`;
   feedback.querySelector('#chapter-mini-progress').max=ids.length||1;feedback.querySelector('#chapter-mini-progress').value=count;feedback.querySelector('#concept-filter').setAttribute('aria-pressed',String(onlyUnlearned));
   if(window.MathJax?.typesetClear)window.MathJax.typesetClear([nav]);
   nav.replaceChildren();
@@ -157,7 +157,7 @@ function copyActions(concept,input,host,practice=false){
     }
     label.append(mode);actions.append(label);
   }
-  actions.append(button(practice?'📋 複製給 AI 批改短題':'📋 複製給 AI',async()=>{
+  actions.append(button(practice?'複製給 AI 批改短題':'📋 複製給 AI',async()=>{
     const text=BlanktimeStudyTools.reviewPrompt(lesson,concept,quizStates.get(concept.id)?.choice,input.value,mode?.value||'review',practice);
     try{await navigator.clipboard.writeText(text);status.textContent='已複製，可貼到 ChatGPT、Gemini 或 Claude 對話。';}
     catch{
@@ -193,7 +193,7 @@ function personalNote(concept){
     if(document.activeElement===input||input.value!==baseline||owner!==window.BlanktimeStore.owner)return;
     baseline=D.studyMeta(id).notes?.[concept.id]?.text||'';input.value=baseline;
   };
-  panel.append(button('前往課程筆記區 →',()=>{
+  panel.append(button('前往課程筆記區',()=>{
     flushNote();
     window.BlanktimeLearningUI.openCourseNotes(id);
   },'secondary-button'));
@@ -210,7 +210,7 @@ function addJumpNav(){
   if(valid.length<2)return;
   const nav=element('nav',undefined,'concept-jump-nav');nav.setAttribute('aria-label','本課段落導覽');
   for(const [label,el] of valid)nav.append(button(label,()=>{if(el.tagName==='DETAILS')el.open=true;el.scrollIntoView({block:'start',behavior:document.documentElement.classList.contains('reduce-motion')?'auto':'smooth'});},'concept-jump-pill'));
-  const first=valid.map(x=>x[1]).sort((a,b)=>a.compareDocumentPosition(b)&Node.DOCUMENT_POSITION_FOLLOWING?-1:1)[0];target.insertBefore(nav,sections[0]||first);
+  const first=valid.map(x=>x[1]).sort((a,b)=>a.compareDocumentPosition(b)&Node.DOCUMENT_POSITION_FOLLOWING?-1:1)[0];const head=target.querySelector(':scope>.concept-head');if(head)head.append(nav);else target.insertBefore(nav,sections[0]||first);
 }
 function renderConcept() {
   flushNote();flushNote=()=>{};syncNote=()=>{};
@@ -223,15 +223,15 @@ function renderConcept() {
   quizStates.set(concept.id, quizState);
   if (window.MathJax?.typesetClear) window.MathJax.typesetClear([target]);
   target.replaceChildren();
-  target.append(element("p", `觀念 ${currentIndex + 1} / ${lesson.concepts.length}`, "eyebrow"), element("h1", concept.title));
+  const head=element("header",undefined,"concept-head");head.append(element("p", `觀念 ${currentIndex + 1} / ${lesson.concepts.length}`, "eyebrow"), element("h1", concept.title));target.append(head);
   if(spa){
     const star=button('',()=>D.updateStudyMeta(currentCourseId,m=>({...m,bookmarks:{...m.bookmarks,[concept.id]:{starred:!m.bookmarks?.[concept.id]?.starred,updatedAt:Date.now()}}})),'secondary-button concept-bookmark');
-    star.id='concept-bookmark';target.append(star);
+    star.id='concept-bookmark';head.append(star);
   }
   document.title = `${concept.title} · 留白日程`;
   if(concept.goal)target.append(rich('p',concept.goal,'lead concept-goal'));
   const prerequisites=(concept.prerequisites||[]).filter(x=>x.trim()&&!/^(教材指定的基礎知識|無|無需|無先備知識|無需先備知識)[。.]?$/.test(x.trim()));
-  if(prerequisites.length){const chips=element('div',undefined,'prerequisite-chips');chips.setAttribute('aria-label','先備知識');for(const text of prerequisites)chips.append(rich('span',text));target.append(chips);}
+  if(prerequisites.length){const chips=element('div',undefined,'prerequisite-chips');chips.setAttribute('aria-label','先備知識');for(const text of prerequisites)chips.append(rich('span',text));head.append(chips);}
   if(concept.takeaway)target.append(rich('p',concept.takeaway,'concept-takeaway'));
   const sourcePanel=element('details',undefined,'sources');sourcePanel.append(element('summary','教材來源'));
   if(concept.sourceSummary)sourcePanel.append(rich('p',concept.sourceSummary));

@@ -14,13 +14,14 @@
  $('week-seven-days').onclick=()=>pickView(false);
  mobile.addEventListener('change',render);
  $('week-today').addEventListener('click',()=>{pickedDate=P.dateKey(new Date());weekSeen=app().readWeek();render();requestNowScroll();});
- // Phones keep the secondary worksheet tools behind 更多工具; desktop shows them inline.
+ // Secondary worksheet tools live in the 排程工具 dropdown on every width, mirroring the month view's 匯入與匯出.
  const moreTools=$('weekly-more-tools'),moreToggle=$('week-more-toggle');
  function setMoreTools(open){moreTools.classList.toggle('is-open',open);moreToggle.setAttribute('aria-expanded',String(open));}
- function paintMoreToggle(){moreToggle.textContent=mode==='fixed'?'⋯ 更多・固定':'⋯ 更多工具';moreToggle.setAttribute('aria-label',mode==='fixed'?'更多工具（目前只看固定課表）':'更多工具');}
+ function paintMoreToggle(){moreToggle.textContent='排程工具';moreToggle.removeAttribute('aria-label');}
  moreToggle.onclick=()=>setMoreTools(!moreTools.classList.contains('is-open'));
  moreTools.addEventListener('click',e=>{if(e.target.closest('button'))setMoreTools(false);});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&moreTools.classList.contains('is-open')){setMoreTools(false);moreToggle.focus();}});
+ document.addEventListener('click',e=>{if(moreTools.classList.contains('is-open')&&!moreTools.contains(e.target)&&!moreToggle.contains(e.target))setMoreTools(false);});
  for(const el of document.querySelectorAll('[data-page],[data-view]'))el.addEventListener('click',()=>setMoreTools(false));
  // Bring the now line into view only when the person arrives at today, never during edits.
  function scrollToNowIfNeeded(){
@@ -95,7 +96,7 @@
   if(one){
     nav.replaceChildren(...days.map(day=>{
       const date=P.addDays(from,day),selected=date===pickedDate;
-      const b=button('',()=>{const back=pickedDate!==date&&date===today;pickedDate=date;render();nav.querySelector('.is-selected')?.focus();if(back)requestNowScroll();},'week-day-pill'+(date===today?' is-today':'')+(selected?' is-selected':''));
+      const b=button('',()=>{const back=pickedDate!==date&&date===today;pickedDate=date;render();nav.querySelector('.is-selected')?.focus({preventScroll:true});if(back)requestNowScroll();},'week-day-pill'+(date===today?' is-today':'')+(selected?' is-selected':''));
       b.setAttribute('aria-pressed',String(selected));if(date===today)b.setAttribute('aria-current','date');
       b.setAttribute('aria-label','週'+dayNames[day]+' '+date+'，'+itemRows[day].length+' 筆行程');
       b.append(node('span',dayNames[day]),node('strong',String(Number(date.slice(-2)))),node('small',itemRows[day].length+' 項'));

@@ -28,7 +28,7 @@
       if(!pkg&&(!scheduled.has(id)||Object.keys(raw||{}).some(key=>key!=='courseNotes')))throw Error('備份筆記缺少對應課程');
       validateMeta(raw,cleanMeta(raw,pkg));
     }
-    if(b.preferences?.theme!==undefined&&!['dusk','blue','wine','study','paper','sky','lilac'].includes(b.preferences.theme))throw Error('佈景主題資料錯誤');
+    if(b.preferences?.theme!==undefined&&!['dusk','blue','wine','study','ink','white','mist','paper','sky','lilac'].includes(b.preferences.theme))throw Error('佈景主題資料錯誤');
     return b;
   }
   function merge(current,backup,validator){

@@ -33,8 +33,8 @@ s=P.blank();s.events=[{...row('reserved-prerequisite','2030-01-06','12:00','13:0
  assert.ok(!skill.includes('30 分鐘正式休息')&&!skill.includes('"type":"flex"'),'Skill no longer asks for rest or flex cards');{const yaml=fs.readFileSync('skills/blanktime-weekly-planner/agents/openai.yaml','utf8');assert.ok(yaml.includes('conceptIds')&&yaml.includes('不輸出讀書後休息或彈性時間卡片')&&!yaml.includes('保留正式休息'));}
  assert.ok(!/30或60|30 或 60/.test(skill)&&!/30或60/.test(fs.readFileSync('assets/weekly.js','utf8')),'old 30/60 rule text removed');
  const html=fs.readFileSync('index.html','utf8');for(const id of ['plan-ai-tools-toggle','plan-ai-tools-menu','plan-ai-copy','plan-ai-export','plan-ai-import','plan-ai-status','plan-ai-copy-text'])assert.ok(html.includes('id="'+id+'"'));
- assert.ok(html.includes('⋯ 行程表匯入與匯出')&&html.includes('aria-label="行程表匯入與匯出"'));
- const study=html.slice(html.indexOf('data-panel="study"'));assert.ok(study.indexOf('planner-details')<study.indexOf('id="study-demo"')&&study.indexOf('id="study-demo"')<study.indexOf('id="study-live"')&&study.indexOf('id="study-live"')<study.indexOf('id="study-statistics"'));
+ assert.ok(html.includes('>匯入與匯出</button>')&&html.includes('aria-label="行程表匯入與匯出"'));
+ const study=html.slice(html.indexOf('data-panel="study"'));assert.ok(study.indexOf('planner-details')<study.indexOf('id="study-demo"')&&study.indexOf('id="study-demo"')<study.indexOf('id="study-statistics"')&&study.indexOf('id="study-statistics"')<study.indexOf('id="study-live"')&&study.indexOf('id="plan-week-hours"')>0);
  console.log('PASS: AI schedule payload (course totals, exams, free slots, same-course caps, no personal data), prompt, upgraded Skill and study page order.');}
 // Multi-concept bundles across a chapter end, and repeated previews never plan the same concepts twice.
 {const L=require('../assets/learning-core.js'),day0='2030-01-06',t0=P.day(day0).getTime(),st=P.blank();st.prefs={dayStart:540,dayEnd:1320,maxStudyMinutes:240};

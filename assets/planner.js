@@ -97,7 +97,7 @@
 
     if(!rows.length&&importantOnly)host.append(el('p','這一天沒有重要事項。可切換完整時間表查看。','bt-empty'));
     if(!rows.length&&!importantOnly){
-      const item=el('li','','bt-empty-item'),actions=el('div','','dialog-actions'),add=el('button','＋ 新增事項','bt-primary'),load=el('button','匯入課表');
+      const item=el('li','','bt-empty-item'),actions=el('div','','dialog-actions'),add=el('button','新增事項'),load=el('button','匯入課表');
       add.type=load.type='button';add.onclick=()=>openEvent({date});load.onclick=()=>$('planner-import').click();
       actions.append(add,load);item.append(el('p','這一天還沒有安排。你可以新增事項或匯入固定課表。','bt-empty'),actions);host.append(item);
     }
@@ -275,7 +275,7 @@
   function render(){
     paintPlanUndo();
     const badges=(id,date)=>{const host=$(id),marks=window.BlanktimeInsightsCore.calendarLabels(state,date);host.replaceChildren(...marks.map(m=>el('span',m.title,'date-badge '+(m.source==='academic'?'is-academic':'is-holiday'))));host.hidden=!marks.length;};badges('today-date-badges',daily);badges('selected-date-badges',selected);window.BlanktimeHolidays?.sync(Number(month.slice(0,4)));
-    const today=core.dateKey(new Date());const unfinished=core.unfinished(state);$('unfinished-bar').hidden=!unfinished.length;mathText($('unfinished-text'),unfinished.length?'尚未完成：'+[...new Set(unfinished.map(e=>e.title))].join('、'):'');if(!$('unfinished-bar').hidden)typesetMath($('unfinished-bar'));$('daily-date').value=daily;$('daily-title').textContent=daily===today?'今天的安排':'每日安排';$('today-date').textContent=new Intl.DateTimeFormat('zh-TW',{dateStyle:'full'}).format(core.day(daily));agenda($('today-agenda'),daily);
+    const today=core.dateKey(new Date());const unfinished=core.unfinished(state);$('unfinished-bar').hidden=!unfinished.length;mathText($('unfinished-text'),unfinished.length?'尚未完成：'+[...new Set(unfinished.map(e=>e.title))].join('、'):'');if(!$('unfinished-bar').hidden)typesetMath($('unfinished-bar'));$('daily-date').value=daily;$('daily-title').textContent=daily===today?'今天的安排':'每日安排';$('day-today').hidden=daily===today;$('today-date').textContent=new Intl.DateTimeFormat('zh-TW',{dateStyle:'full'}).format(core.day(daily));agenda($('today-agenda'),daily);
     $('upcoming').replaceChildren();const due=state.events.filter(e=>!e.completed&&e.source==='user'&&['task','assignment','report','exam','meeting'].includes(e.type)).map(e=>({title:e.title,at:core.eventDeadline(e),event:e}));
     for(const pkg of Object.values(Object.fromEntries(window.BlanktimeLearningCore.catalog(state,window.BlanktimeData.library().courses).map(c=>[c.courseId,c])))){const d=core.courseDeadline(state,pkg.courseId),at=d.at;if(at&&!d.event)due.push({title:pkg.title+'・考試／複習',at,courseId:pkg.courseId});}
     due.sort((a,b)=>Date.parse(a.at)-Date.parse(b.at));
@@ -287,7 +287,7 @@
     const first=core.day(month+'-01'),offset=first.getDay(),start=core.addDays(month+'-01',-offset);
     for(let index=0;index<42;index++){const date=core.addDays(start,index),rows=core.calendarForDay(state,date,Object.fromEntries(window.BlanktimeLearningCore.catalog(state,window.BlanktimeData.library().courses).map(c=>[c.courseId,c]))),holidays=window.BlanktimeInsightsCore.calendarLabels(state,date),cell=button('',()=>{selected=date;weekCursor=date;render();});cell.className='calendar-cell';cell.setAttribute('aria-label',date+'，'+rows.length+' 個重要事項');cell.classList.toggle('outside-month',!date.startsWith(month));cell.classList.toggle('selected-day',date===selected);cell.classList.toggle('is-today',date===today);if(date===today)cell.setAttribute('aria-current','date');cell.classList.toggle('weekend',[0,6].includes(core.day(date).getDay()));cell.append(el('b',String(core.day(date).getDate())));for(const h of holidays)cell.append(el('small',h.title,'calendar-cell-item '+(h.source==='academic'?'calendar-academic':'calendar-holiday')));for(const row of rows.slice(0,3))cell.append(el('small',(row.completed?'✓ ':'')+(row.deadlineOnly?'截止：':'')+row.title+(core.status(row)==='未完成'?'・未完成':''),'calendar-cell-item'+(row.type==='exam'?' is-exam':['assignment','report'].includes(row.type)?' is-task':'')+(row.completed?' calendar-event-completed':'')));if(rows.length>3)cell.append(el('small',`另 ${rows.length-3} 項`,'calendar-cell-item'));const total=holidays.length+rows.length;if(total){const compact=el('span',undefined,'calendar-cell-compact'),kinds=[...new Set([...(holidays.length?['is-holiday']:[]),...rows.map(r=>r.type==='exam'?'is-exam-due':['assignment','report'].includes(r.type)?'is-task-due':'is-general')])];compact.setAttribute('aria-hidden','true');for(const kind of ['is-holiday','is-exam-due','is-task-due','is-general'].filter(k=>kinds.includes(k)))compact.append(el('i',undefined,'calendar-dot '+kind));if(total>1)compact.append(el('span',String(total),'calendar-count'));cell.append(compact);}grid.append(cell);}
     $('selected-date').textContent=selected;$('detail-important').setAttribute('aria-pressed',String(!detailFull));$('detail-full').setAttribute('aria-pressed',String(detailFull));agenda($('selected-agenda'),selected,!detailFull);
-    const weekStart=core.weekStart(weekCursor);$('week-title').textContent=weekStart+' — '+core.addDays(weekStart,6);
+    const weekStart=core.weekStart(weekCursor);$('week-title').textContent=weekStart+'～'+core.addDays(weekStart,6);
     window.BlanktimeCourses?.render();window.BlanktimeInsights?.render();
   }
   function syncCalendarCheckbox(form){
@@ -565,8 +565,23 @@
       host.append(group);
     }
     if(!rows.length)host.append(el('p','尚未放入教材；放入後可在這裡勾選要排入的章節。','bt-muted'));
-    $('plan-scope-summary').textContent='選擇要排入的課程與章節（已選 '+picked+' 章）';
+    $('plan-scope-summary').textContent='已選 '+picked+' 章';
+    // 沒勾章節時直接在按鈕旁說明結果，不讓人按了才發現是空的。
+    $('plan-generate-hint').textContent=picked?'':rows.length?'尚未勾選章節：只會排入未完成的待辦。':'尚未放入教材：只會排入未完成的待辦。';
+    paintPlanTime();
   }
+  // ② 什麼時候讀：平常只顯示一句摘要，按「修改」才展開欄位。
+  function paintPlanTime(){
+    const text=$('plan-time-text');if(!text)return;
+    const from=$('plan-from').value,start=$('plan-day-start').value,end=$('plan-day-end').value,max=Number($('plan-max').value)||0;
+    const day=from?core.day(from):null,late=start&&end&&core.dayEnd(core.minutes(start),end)>=1440;
+    const when=day?(day.getMonth()+1)+'/'+day.getDate()+'（'+'日一二三四五六'[day.getDay()]+'）起到週六':'今天起到週六';
+    text.textContent=when+'，每天 '+start+'–'+(late?'隔天 ':'')+end+'，最多讀 '+(max%60?max+' 分鐘':max/60+' 小時')+'，'+($('plan-order').selectedOptions[0]?.textContent||'');
+  }
+  function setPlanTimeOpen(open){$('plan-time-fields').hidden=!open;$('plan-time-edit').setAttribute('aria-expanded',String(open));$('plan-time-edit').textContent=open?'收合':'修改';}
+  $('plan-time-edit').onclick=()=>{const open=$('plan-time-fields').hidden;setPlanTimeOpen(open);if(open)$('plan-from').focus();};
+  for(const id of ['plan-from','plan-day-start','plan-day-end','plan-max','plan-order'])for(const type of ['input','change'])$(id).addEventListener(type,paintPlanTime);
+  document.querySelector('[data-page="study"]')?.addEventListener('click',paintPlanTime);
   // AI 排程與行程匯入匯出：same menu behaviour as the calendar tools menu.
   const aiToggle=$('plan-ai-tools-toggle'),aiMenu=$('plan-ai-tools-menu');
   function showAiTools(open,restore=false){aiMenu.hidden=!open;aiToggle.setAttribute('aria-expanded',String(open));if(restore)aiToggle.focus();}
@@ -625,7 +640,7 @@
     const order=$('plan-order').value;for(const row of planChapters()){const chapterIds=row.chapters.filter(c=>c.left&&!planExcluded.has(planKey(row.pkg.courseId,c.id))).map(c=>c.id);if(chapterIds.length)tasks.push(...window.BlanktimeLearningCore.courseTasks(row.pkg,row.completed,row.mastery,state,{order,chapterIds}));}
     // Plan from the start date through that week's Saturday; slots already planned (this or earlier weeks) are kept and counted.
     const planFrom=$('plan-from').value;preview=core.createPlan(next,tasks,planFrom,weekDaysLeft(planFrom),Date.now(),null,{preservePlans:true});preview.prefs=next.prefs;preview.base=JSON.stringify(state);paintPlanPreview($('plan-preview'),preview,tasks.length);$('plan-confirm').hidden=false;$('plan-cancel').hidden=false;
-    }catch(e){$('plan-preview').textContent='尚未產生：'+e.message;}};
+    }catch(e){$('plan-preview').textContent='尚未產生：'+e.message;setPlanTimeOpen(true);}};
   $('plan-confirm').onclick=()=>{if(!preview)return;try{if(preview.base!==JSON.stringify(state))throw Error('行程已改變，請重新產生預覽。');if(preview.events.some(e=>e.start&&core.day(e.date).getTime()+core.minutes(e.start)*60000<Date.now()))throw Error('預覽中的時段已開始，請重新產生。');const next=JSON.parse(JSON.stringify(state));const drop=new Set(preview.replacedIds||[]),removed=next.events.filter(e=>drop.has(e.id));next.events=next.events.filter(e=>!removed.includes(e));next.tombstones=[...new Set([...next.tombstones,...removed.map(e=>e.id)])];const now=Date.now(),added=[];for(const e of preview.events){e.id=crypto.randomUUID();e.updatedAt=now;added.push(e.id);next.events.push(e);}next.prefs=preview.prefs;save(next);planUndo=added.length?{owner:store.owner,ids:added}:null;paintPlanUndo();$('plan-preview').hidden=false;$('plan-preview').textContent='已確認並加入每日安排。原本已過時段保留，未完成事項不會自動搬動或標成完成。';}catch(e){$('plan-preview').textContent=e.message;}};
   $('plan-undo-added').onclick=async()=>{if(!planUndo)return;const n=await clearPlan({ids:planUndo.ids},{title:'撤銷剛加入的一週規劃？',accept:'確認撤銷'});if(n!==null)planUndo=null;paintPlanUndo();};
   // Match createPlan: with a routine past midnight, day 7's early hours live on day 8 up to endAt.

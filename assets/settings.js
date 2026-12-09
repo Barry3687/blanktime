@@ -25,7 +25,7 @@
     D.expire();renderTrash();syncInfo();apply();
     for(const b of document.querySelectorAll('[data-setting]'))b.setAttribute('aria-selected',String(b.dataset.setting===tab));
     for(const panel of document.querySelectorAll('[data-settings-panel]'))panel.hidden=panel.dataset.settingsPanel!==tab;
-    const p=window.BlanktimePlanner.read().prefs;$('pref-day-start').value=P.time(p.dayStart);$('pref-day-end').value=P.time(p.dayEnd%1440);$('pref-max').value=p.maxStudyMinutes;$('pref-theme').value=preferences().theme;$('pref-font').value=preferences().font;$('pref-reduced').checked=preferences().reduced;$('pref-day-end-note').textContent=p.dayEnd>=1440?'結束於隔天凌晨':'當日結束';
+    const p=window.BlanktimePlanner.read().prefs;$('pref-day-start').value=P.time(p.dayStart);$('pref-day-end').value=P.time(p.dayEnd%1440);$('pref-max').value=p.maxStudyMinutes;$('pref-theme').value=window.BlanktimeThemes.get(preferences().theme).id;$('pref-font').value=preferences().font;$('pref-reduced').checked=preferences().reduced;$('pref-day-end-note').textContent=p.dayEnd>=1440?'結束於隔天凌晨':'當日結束';
     if(!$('settings-dialog').open)$('settings-dialog').showModal();
   }
   function snapshot(){

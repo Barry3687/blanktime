@@ -50,9 +50,9 @@
     d.querySelector('.hub-folder-bar [data-folder-id="__unassigned__"]').dispatchEvent(new w.DragEvent('drop',{dataTransfer:move,bubbles:true,cancelable:true}));
     assert(Object.values(D.studyMeta(id).chapterFolders).some(row=>row.folderId===null),'拖到未分類膠囊未成功');
     D.updateStudyMeta(id,m=>({...m,visited:{[firstId]:1,[secondId]:2}}));
-    clickText(group(),'⚡ 只考這資料夾');
+    clickText(group(),'只考這資料夾');
     assert($('mock-exam-body').querySelector('select').value==='folder','模擬考未帶入資料夾模式');close('mock-exam-dialog');
-    clickText(group(),'📋 速查表');
+    clickText(group(),'速查表');
     assert($('cheat-sheet-filters').elements.folder.value===folder&&$('cheat-sheet-body').querySelectorAll('.cheat-sheet-card').length===1,'速查表未限制資料夾');close('cheat-sheet-dialog');
     clickText(group(),'刪除資料夾');d.querySelector('.bt-confirm .danger-button').click();
     await until(()=>D.studyMeta(id).folders[folder].deleted,'資料夾刪除未寫入墓碑');
@@ -91,11 +91,11 @@
     {const area=$('course-note-content'),before=area.getBoundingClientRect().height;type('course-note-content',Array.from({length:30},(_,i)=>'第 '+(i+1)+' 行長文筆記內容，確認編輯框跟著內文自然長高。').join('\n\n'));
      assert(area.scrollHeight<=area.clientHeight+2&&area.getBoundingClientRect().height>before,'長文後編輯框未自動長高或仍有內層捲軸');
      assert(getComputedStyle($('course-note-preview')).overflowY==='visible','預覽區仍使用內層捲軸');
-     const list=hub.querySelector('.course-notes-list');assert(getComputedStyle(list).position==='sticky','桌面筆記清單未固定於畫面');
+     const list=hub.querySelector('.course-notes-list');assert(getComputedStyle(list).position!=='sticky'&&getComputedStyle(list).position!=='fixed','桌面筆記清單不應跟著捲動');
      type('course-note-content','');}
     const sidebar=hub.querySelector('.learning-home-sidebar'),noteList=hub.querySelector('.course-notes-list');
     $('course-note-focus').click();
-    assert(!shown(sidebar)&&!shown(noteList)&&workspace.getBoundingClientRect().width>workspaceRect.width,'專注寫作未全寬或左欄仍在');
+    assert(shown(sidebar)&&!shown(noteList)&&workspace.getBoundingClientRect().width>workspaceRect.width,'專注寫作應保留學習空間側欄、只隱藏筆記清單並加寬編輯區');
     $('course-note-focus').dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
     assert(shown(sidebar)&&shown(noteList)&&$('course-note-focus').getAttribute('aria-pressed')==='false','Esc 未還原專注寫作');
     type('course-note-title','公式與待辦');type('course-note-content','- 普通清單\n- [ ] 完成複習\n\n1. 編號清單\n\n==高亮== #重點\n\n[[綁定前筆記]]\n\n行內 $x^2$\n\n<script>window.fixtureUnsafe=true</script>');
@@ -143,7 +143,7 @@
     await until(()=>Object.values(D.studyMeta(id).courseNotes).some(n=>n.title==='並聯電阻'&&n.deleted),'確認後未刪除筆記');
     U.openConcept(id,firstId);
     type('concept-personal-note','閱讀時寫下的觀念筆記');
-    clickText(d.querySelector('.concept-note-panel'),'前往課程筆記區 →');
+    clickText(d.querySelector('.concept-note-panel'),'前往課程筆記區');
     assert(hub.dataset.hubTab==='notes'&&!hub.hidden&&D.studyMeta(id).notes[firstId].text==='閱讀時寫下的觀念筆記','閱讀按鈕未先儲存或未到筆記頁');
     frame.style.width='390px';await wait();
     $('hub-tab-chapters').click();$('hub-tab-notes').click();

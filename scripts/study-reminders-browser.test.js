@@ -84,7 +84,7 @@
     assert($('event-detail-dialog').querySelector('a[href^="https://calendar.google.com/"]'),'缺 Google 行事曆連結');
     assert($('event-detail-dialog').textContent.includes('匯出至待辦'),'缺單筆待辦匯出');
     assert(!w.performance.getEntriesByType('resource').some(r=>r.name.startsWith('http')&&new URL(r.name).origin!==location.origin),'離線預覽發出外部請求');
-    result.textContent='PASS: mock exam, search, notes, local CommonHTML and safe SVG, reminder preferences and calendar details, seven themes at 1200 and 390 pixels.';
+    result.textContent='PASS: mock exam, search, notes, local CommonHTML and safe SVG, reminder preferences and calendar details, four themes at 1200 and 390 pixels.';
   }catch(error){console.error(error);result.textContent='FAIL: '+error.message;}
   finally{if(saved)S.batch(saved,'remote');}
 })();

@@ -129,3 +129,136 @@
     frame.addEventListener('load',()=>{renderTimer();showFocus();});
   })();
 
+// Worm 選取框：圓角框先伸長到新分頁、再收成新分頁大小。純原生，顏色走 var(--accent)。
+(function () {
+  'use strict';
+  const EASE = 'cubic-bezier(.2,.8,.2,1)', DURATION = 250;
+  const reduced = () => document.documentElement.classList.contains('reduce-motion') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // 動態只回應使用者動作：啟動還原分頁、雲端同步等程式改動直接定位，不播動畫。
+  let lastInput = -Infinity;
+  const markInput = () => { lastInput = performance.now(); };
+  addEventListener('pointerdown', markInput, true);
+  addEventListener('keydown', markInput, true);
+  const userActed = () => performance.now() - lastInput < 1000;
+
+  function attachWorm(group, activeSelector) {
+    if (!group || group.querySelector(':scope>.bt-worm')) return;
+    const line = document.createElement('span');
+    line.className = 'bt-worm';
+    line.setAttribute('aria-hidden', 'true');
+    group.classList.add('has-worm');
+    group.append(line);
+    let last = null, anim = null;
+
+    const measure = () => {
+      const tab = group.querySelector(activeSelector);
+      if (!tab || !group.offsetWidth || !tab.offsetWidth) return null;
+      return { x: tab.offsetLeft, y: tab.offsetTop, w: tab.offsetWidth, h: tab.offsetHeight };
+    };
+    // 圓角框用 translate 定位、width/height 定尺寸（scaleX 會把圓角與框線拉變形）；框為絕對定位，不影響其他排版。
+    const frame = p => ({ transform: 'translate(' + p.x + 'px,' + p.y + 'px)', width: p.w + 'px', height: p.h + 'px' });
+    const current = () => {
+      const cs = getComputedStyle(line), m = new DOMMatrixReadOnly(cs.transform);
+      return { x: m.e, y: m.f, w: parseFloat(cs.width), h: parseFloat(cs.height) };
+    };
+
+    function update(animate) {
+      const next = measure();
+      // ResizeObserver 開始監看新按鈕時會立刻回報一次；目標位置沒變就不要打斷正在跑的切換動畫。
+      if (!animate && next && last && next.x === last.x && next.y === last.y && next.w === last.w && next.h === last.h) return;
+      const from = anim ? current() : last;
+      if (anim) { anim.cancel(); anim = null; }
+      if (!next) { line.style.opacity = '0'; last = null; return; }
+      line.style.opacity = '1';
+      Object.assign(line.style, frame(next));
+      const moved = from && (from.x !== next.x || from.w !== next.w || from.y !== next.y || from.h !== next.h);
+      if (animate && moved && userActed() && !reduced() && line.animate) {
+        // 中段：前緣已到新分頁、後緣仍在原處（框拉長），之後後緣才收過去。
+        const left = Math.min(from.x, next.x), right = Math.max(from.x + from.w, next.x + next.w);
+        const top = Math.min(from.y, next.y), bottom = Math.max(from.y + from.h, next.y + next.h);
+        anim = line.animate([
+          Object.assign(frame(from), { easing: EASE }),
+          Object.assign(frame({ x: left, y: top, w: right - left, h: bottom - top }), { offset: 0.45, easing: EASE }),
+          frame(next)
+        ], { duration: DURATION });
+        anim.onfinish = () => { anim = null; };
+      }
+      last = next;
+    }
+
+    const ro = 'ResizeObserver' in window ? new ResizeObserver(() => update(false)) : null;
+    const watchChildren = () => { if (ro) for (const tab of group.children) if (tab !== line) ro.observe(tab); };
+    // 清單整份重畫（replaceChildren）時把框補回去、重新監看新按鈕，並從原位置接續動畫。
+    new MutationObserver(records => {
+      if (records.some(r => r.type === 'childList')) { if (line.parentNode !== group) group.append(line); watchChildren(); }
+      update(true);
+    }).observe(group, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-pressed', 'aria-selected', 'aria-current', 'hidden'] });
+    if (ro) {
+      ro.observe(group);
+      watchChildren();
+    } else {
+      addEventListener('resize', () => update(false));
+    }
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => update(false));
+    update(false);
+  }
+
+  function bumpOnChange(node) {
+    if (!node || !node.animate) return;
+    let previous = node.textContent;
+    new MutationObserver(() => {
+      const value = node.textContent;
+      if (value === previous) return;
+      previous = value;
+      if (reduced() || !node.offsetWidth) return;
+      node.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.2)', offset: 0.4 }, { transform: 'scale(1)' }], { duration: 200, easing: EASE });
+    }).observe(node, { childList: true, characterData: true, subtree: true });
+  }
+
+  function init() {
+    attachWorm(document.querySelector('nav[aria-label="主要頁面"]'), 'button[data-page][aria-pressed="true"]');
+    for (const group of document.querySelectorAll('.hub-tabs[role="tablist"],.settings-tabs[role="tablist"]')) attachWorm(group, '[role="tab"][aria-selected="true"]');
+    for (const group of document.querySelectorAll('.learning-recent')) attachWorm(group, 'button[aria-current="true"]');
+    attachWorm(document.getElementById('learning-chapter-nav'), 'button[aria-current="true"]');
+    attachWorm(document.getElementById('concept-nav'), '[aria-current]:not([aria-current="false"])');
+    bumpOnChange(document.getElementById('hub-note-count'));
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
+  else init();
+})();
+// 番茄鐘「全螢幕風景」：把整個風景 iframe 放大成全螢幕；不支援元素全螢幕的瀏覽器（如 iPhone Safari）改用滿版覆蓋。
+(function () {
+  'use strict';
+  const button = document.getElementById('focus-fullscreen'), frame = document.getElementById('pomodoro-frame');
+  if (!button || !frame) return;
+  const root = document.documentElement;
+  const nativeElement = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+  const canNative = !!(frame.requestFullscreen || frame.webkitRequestFullscreen);
+  const isOn = () => nativeElement() === frame || root.classList.contains('focus-pseudo-fullscreen');
+  function paint() {
+    const on = isOn();
+    button.setAttribute('aria-pressed', String(on));
+    button.textContent = on ? '結束全螢幕' : '全螢幕風景';
+  }
+  function exitPseudo() { root.classList.remove('focus-pseudo-fullscreen'); paint(); }
+  async function enter() {
+    if (canNative) {
+      try { await (frame.requestFullscreen ? frame.requestFullscreen() : frame.webkitRequestFullscreen()); return; }
+      catch { /* 被瀏覽器拒絕時退回滿版覆蓋 */ }
+    }
+    root.classList.add('focus-pseudo-fullscreen');
+    paint();
+  }
+  async function exit() {
+    if (nativeElement()) { try { await (document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen()); } catch {} }
+    exitPseudo();
+  }
+  button.addEventListener('click', () => (isOn() ? exit() : enter()));
+  document.addEventListener('fullscreenchange', paint);
+  document.addEventListener('webkitfullscreenchange', paint);
+  // 滿版覆蓋模式用 Esc 離開（原生全螢幕由瀏覽器處理 Esc）。
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && root.classList.contains('focus-pseudo-fullscreen')) exitPseudo(); });
+  // 離開番茄鐘分頁時一併結束全螢幕。
+  for (const nav of document.querySelectorAll('[data-page]')) nav.addEventListener('click', () => { if (nav.dataset.page !== 'focus' && isOn()) exit(); });
+  paint();
+})();

@@ -89,7 +89,7 @@
   assert(marks()[wrong].textContent==='✕'&&marks()[selected].textContent==='✓','答錯未同時標示錯項與正解');
   opts[selected].click();assert(marks().every(e=>!e.textContent),'改選未清除標記');form.requestSubmit();
   assert(marks()[selected].textContent==='✓'&&marks().filter(e=>e.textContent).length===1,'答對的標記不正確');
-  U.openHub(id);click($('learning-hub-header'),'⚡ 3 分鐘 5 題快刷');
+  U.openHub(id);click($('learning-hub-header'),'3 分鐘快刷 5 題');
   assert($('mock-exam-body').textContent.includes('第 1 / 1 題')&&!$('mock-exam-body').querySelector('.option-mark'),'快刷未直接開卷或提前顯示答案');
   const controls=d.querySelector('.mock-sticky-actions'),dialog=$('mock-exam-dialog');
   assert(w.getComputedStyle(controls).position==='sticky'&&[...controls.children].every(b=>b.getBoundingClientRect().height>=44),'手機答題操作列定位或觸控尺寸錯誤');

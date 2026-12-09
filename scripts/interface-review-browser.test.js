@@ -23,13 +23,13 @@
     const box2=el=>el.getBoundingClientRect(),mid=r=>r.top+r.height/2;
     const pair=(row,left,right,label)=>{const R=box2(row),a=box2(left),b=box2(right);assert(Math.abs(a.left-R.left)<2&&Math.abs(R.right-b.right)<2&&Math.abs(mid(a)-mid(b))<4,label+'左右未對齊');};
     frame.style.width='1200px';frame.style.height='900px';await wait();
-    d.querySelector('[data-page=study]').click();await wait();{const tops=['plan-from','plan-day-start','plan-day-end','plan-max'].map(x=>$(x).getBoundingClientRect().top);assert(Math.max(...tops)-Math.min(...tops)<2,'讀書計畫四欄頂部未對齊：'+tops.map(Math.round).join(','));}d.querySelector('[data-page=calendar]').click();await wait();
+    d.querySelector('[data-page=study]').click();await wait();$('plan-time-edit').click();await wait();assert(!$('plan-time-fields').hidden&&$('plan-time-edit').getAttribute('aria-expanded')==='true','讀書計畫時間欄位無法展開');{const tops=['plan-from','plan-day-start','plan-day-end','plan-max'].map(x=>$(x).getBoundingClientRect().top);assert(tops.every(t=>t>0),'讀書計畫時間欄位展開後仍不可見');assert(Math.max(...tops)-Math.min(...tops)<2,'讀書計畫四欄頂部未對齊：'+tops.map(Math.round).join(','));}$('plan-time-edit').click();await wait();assert($('plan-time-fields').hidden,'讀書計畫時間欄位無法收合');d.querySelector('[data-page=calendar]').click();await wait();
     pair(d.querySelector('.calendar-header-row'),d.querySelector('.calendar-heading'),d.querySelector('.calendar-header-row .bt-views'),'月曆第一列');
     pair(d.querySelector('.calendar-month-bar'),$('month-controls'),$('calendar-main-actions'),'月曆第二列');
     d.querySelector('[data-view=week]').click();await wait();
     assert(d.querySelector('.calendar-month-bar').hidden&&box2(d.querySelector('.calendar-header-row')).height>0,'週檢視未隱藏月份列或標題列跳動');
-    pair(d.querySelector('[data-calendar=week]>.planner-heading'),$('week-title'),$('week-next').parentElement,'週次導覽列');
-    pair(d.querySelector('.weekly-toolbar'),$('week-full').parentElement,$('timetable-import'),'工作表工具列');assert(w.getComputedStyle($('week-more-toggle')).display==='none'&&box2($('week-new-event')).top===box2($('timetable-import')).top&&box2($('week-new-event')).left<box2($('week-auto')).left,'桌面工作表工具列順序或更多工具鈕外露');
+    pair(d.querySelector('[data-calendar=week]>.planner-heading'),$('week-title').parentElement,$('week-new-event').parentElement,'週次導覽列');
+    assert(w.getComputedStyle($('weekly-more-tools')).display==='none'&&w.getComputedStyle($('week-more-toggle')).display!=='none'&&Math.abs(box2($('week-new-event')).top-box2($('week-more-toggle')).top)<2&&box2($('week-new-event')).left<box2($('week-more-toggle')).left,'週檢視主要動作未與月曆同位（新增事項＋排程工具選單）');
     {const now=new Date(),minute=now.getHours()*60+now.getMinutes(),days=[...d.querySelectorAll('.weekly-grid .tt-day')],line=d.querySelector('.wk-now');
      if(days.length===7&&days.some(day=>day.dataset.weekDate===w.BlanktimePlannerCore.dateKey(now))&&minute>=480&&minute<1320){const span=box2(days[6]).right-box2(days[0]).left;assert(line&&Math.abs(box2(line).width-span)<3&&box2(line).width>box2(days[0]).width*6,'桌面現在時間線未橫跨 7 天');}}
     d.querySelector('[data-view=month]').click();
@@ -52,7 +52,7 @@
     for(const button of ['calendar-ics','calendar-todos']){openTools();$(button).click();assert(menu.hidden,'下載未關閉選單');}
     w.HTMLAnchorElement.prototype.click=originalClick;
     assert(downloads.length===2&&downloads.every(name=>name.endsWith('.ics')),'匯出控制未觸發下載');
-    assert(tool.textContent==='⋯ 行程表匯入與匯出'&&menu.getAttribute('aria-label')==='行程表匯入與匯出','行事曆選單未改名');
+    assert(tool.textContent==='匯入與匯出'&&menu.getAttribute('aria-label')==='行程表匯入與匯出','行事曆選單未改名');
     {page('study');const panel=d.querySelector('[data-panel=study]'),first=[...panel.children].find(x=>x.matches('details,section,div:not(.bt-intro)'));
      assert(first?.matches('.planner-details')&&first.querySelector('summary').textContent==='安排本週（到星期六）的讀書時間','讀書計畫最上方不是排程區');
      const aiTool=$('plan-ai-tools-toggle'),aiMenu=$('plan-ai-tools-menu');assert(aiMenu.hidden&&aiTool.getAttribute('aria-expanded')==='false'&&aiTool.getAttribute('aria-controls')==='plan-ai-tools-menu'&&aiTool.getBoundingClientRect().height>=44&&aiMenu.getAttribute('role')==='group','AI 選單預設狀態錯誤');
@@ -105,15 +105,15 @@
      A.editEvent(saved);assert(!more.open&&inBasic('event-deadline-field'),'既有作業編輯時誤展開更多設定');$('event-dialog').close();
      A.editEvent({...saved,id:'qa-slot',start:'10:00',end:'11:00'});assert(more.open,'作業帶入執行時段時未展開更多設定');$('event-dialog').close();}
     page('study');assert(!$('study-demo').querySelector('ul')&&$('study-demo').textContent.includes('尚未建立'),'仍有範例假章節');
-    assert($('study-statistics').hidden&&!$('study-demo').hidden&&[...$('study-demo').querySelectorAll('button')].map(b=>b.textContent).join('|')==='＋ 新增課程|＋ 加入教材','讀書計畫空狀態仍顯示 0 值統計或缺行動鈕');
+    assert($('study-statistics').hidden&&!$('study-demo').hidden&&[...$('study-demo').querySelectorAll('button')].map(b=>b.textContent).join('|')==='新增課程|加入教材','讀書計畫空狀態仍顯示 0 值統計或缺行動鈕');
     $('study-demo-course').click();assert($('study-course-dialog').open,'空狀態新增課程未開啟視窗');$('study-course-dialog').close();
     $('study-demo-material').click();assert(!d.querySelector('[data-panel=materials]').hidden&&$('material-import-dialog').open,'空狀態加入教材未開啟匯入');$('material-import-dialog').close();
-    page('materials');assert($('learning-add').textContent==='＋ 加入教材'&&$('hub-add').textContent==='＋ 加入教材'&&!$('learning-new-course')&&$('learning-new-course-head'),'側欄按鈕失去用途或仍重複');
+    page('materials');assert($('learning-add').textContent==='加入教材'&&$('hub-add').textContent==='加入教材'&&!$('learning-new-course')&&$('learning-new-course-head'),'側欄按鈕失去用途或仍重複');
     const pkg=await(await fetch('../skills/blanktime-study-coach/examples/chalkboard-package.json')).json();
     pkg.courseId=id;pkg.title='複習測試課程';
     D.importPackage(pkg);
     const chapter=pkg.lessons[0],concept=chapter.concepts[0];
-    page('study');{const before=(a,b)=>!!(a.compareDocumentPosition(b)&w.Node.DOCUMENT_POSITION_FOLLOWING);assert(!$('study-statistics').hidden&&$('study-demo').hidden&&before(d.querySelector('[data-panel=study] .planner-details'),$('study-live'))&&before($('study-live'),$('study-statistics')),'讀書計畫順序應為排程、健康卡、統計');
+    page('study');{const before=(a,b)=>!!(a.compareDocumentPosition(b)&w.Node.DOCUMENT_POSITION_FOLLOWING);assert(!$('study-statistics').hidden&&$('study-demo').hidden&&before(d.querySelector('[data-panel=study] .planner-details'),$('study-live'))&&before($('study-statistics'),$('study-live')),'讀書計畫順序應為排程、進度表頭、各課進度');
      assert(!d.querySelector('.study-health-card[data-course-id="'+id+'"] .study-chapter-list'),'健康卡不應顯示章節細項');
      S.setItem('blanktime:mastery:'+id,JSON.stringify({[chapter.id]:'B'}));w.dispatchEvent(new w.Event('blanktime:study'));
      U.openHub(id);assert(d.querySelector('#hub-chapters select[aria-label$="熟悉度"]').value==='B','課程頁熟悉度未同步');}page('materials');
@@ -138,14 +138,14 @@
       [...body.querySelectorAll('button')].find(b=>b.textContent==='提交考卷').click();await until(()=>prompt(),'答錯後未跳出回看觀念詢問視窗');};
      await answerWrong();const ask=prompt();assert(ask.querySelector('h2').textContent==='有 1 題答錯，要先回看對應觀念嗎？'&&ask.textContent.includes(concept.title)&&[...ask.querySelectorAll('.planner-inline button')].map(b=>b.textContent).join('|')==='先不要|立即回看觀念','詢問視窗文案或按鈕不符');
      assert(!d.querySelector('dialog:not(.bt-confirm)[open]:not(#mock-exam-dialog)'),'詢問時開啟了其他視窗');
-     btn(ask,'先不要').click();await wait();assert(!prompt()&&exam.open&&body.textContent.includes('正確答案')&&btn(body,'前往原觀念複習 →'),'先不要未留在檢討頁');
+     btn(ask,'先不要').click();await wait();assert(!prompt()&&exam.open&&body.textContent.includes('正確答案')&&btn(body,'前往原觀念複習'),'先不要未留在檢討頁');
      $('mock-exam-close').click();
      await answerWrong();exam.close();await wait();assert(!prompt(),'關閉模擬考後詢問視窗殘留');
      await answerWrong();const score=body.querySelector('h3').textContent;exam.scrollTop=60;const kept=exam.scrollTop;btn(prompt(),'立即回看觀念').click();await wait();
      const bar=$('mock-return-bar');assert(!exam.open&&!$('learning-reader').hidden&&!bar.hidden&&bar.getAttribute('role')==='region'&&$('mock-return-text').textContent==='正在複習檢討中（得分 0 / 1）'&&$('lesson-content').querySelector('h1'),'立即回看觀念未顯示觀念與返回條');
      for(const width of [1200,390]){frame.style.width=width+'px';await wait();assert(d.documentElement.scrollWidth<=w.innerWidth&&$('mock-return-resume').getBoundingClientRect().height>=44,'返回條溢出或按鈕過小 '+width);}
      $('mock-return-resume').click();await wait();await wait();assert(exam.open&&bar.hidden&&body.querySelector('h3').textContent===score&&body.textContent.includes('正確答案')&&Math.abs(exam.scrollTop-kept)<=1&&!prompt(),'回到這輪複習未還原檢討頁');
-     btn(body,'前往原觀念複習 →').click();await wait();assert(!exam.open&&!bar.hidden,'檢討卡前往觀念未顯示返回條');$('mock-return-end').click();assert(bar.hidden,'結束返回未隱藏返回條');}
+     btn(body,'前往原觀念複習').click();await wait();assert(!exam.open&&!bar.hidden,'檢討卡前往觀念未顯示返回條');$('mock-return-end').click();assert(bar.hidden,'結束返回未隱藏返回條');}
     U.openConcept(id,concept.id);
     const lesson=$('lesson-content'),actions=lesson.querySelector('.quiz-copy-actions'),mode=actions.querySelector('select');
     assert(actions.querySelectorAll('button').length===1&&mode.options.length===3&&!actions.textContent.includes('考前精簡複習'),'逐課求助仍重複');

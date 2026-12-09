@@ -301,7 +301,7 @@ html.reading-large .learning-reading-area{font-size:1.125rem;}
   --quiz-correct:#4ADE80;--quiz-correct-bg:rgba(74,222,128,.14);--quiz-correct-border:rgba(74,222,128,.58);
   --quiz-wrong:#F87171;--quiz-wrong-bg:rgba(248,113,113,.14);--quiz-wrong-border:rgba(248,113,113,.58);
 }
-html:is([data-theme="paper"],[data-theme="sky"],[data-theme="lilac"]) {
+html:is([data-theme="white"],[data-theme="mist"],[data-theme="paper"],[data-theme="sky"],[data-theme="lilac"]) {
   --quiz-correct:#15803D;--quiz-correct-bg:rgba(21,128,61,.11);--quiz-correct-border:rgba(21,128,61,.48);
   --quiz-wrong:#DC2626;--quiz-wrong-bg:rgba(220,38,38,.11);--quiz-wrong-border:rgba(220,38,38,.48);
 }
@@ -424,8 +424,7 @@ html:is([data-theme="paper"],[data-theme="sky"],[data-theme="lilac"]) {
 #learning-course-hub[data-hub-tab=notes] .hub-header-info>:not(h1,.hub-notes-return),
 #learning-course-hub[data-hub-tab=notes] .hub-header-actions{display:none}
 #learning-course-hub[data-hub-tab=notes] .hub-chapters-panel{display:flex;flex-direction:column;min-height:0}
-#learning-course-hub[data-hub-tab=notes][data-note-focus=true]{grid-template-columns:minmax(0,1fr)}
-#learning-course-hub[data-hub-tab=notes][data-note-focus=true] .learning-home-sidebar,
+/* 專注寫作：保留左側學習空間（返回、加入教材、最近課程），只隱藏筆記清單欄 */
 #learning-course-hub[data-hub-tab=notes][data-note-focus=true] .course-notes-list{display:none}
 #learning-course-hub[data-note-focus=true] .course-notes-layout{grid-template-columns:minmax(0,1fr)}
 #learning-course-hub[data-hub-tab=notes][data-note-focus=true] .hub-notes-return{display:inline-flex}
@@ -455,7 +454,8 @@ html:is([data-theme="paper"],[data-theme="sky"],[data-theme="lilac"]) {
  #learning-course-hub[data-hub-tab=notes] :is(.learning-hub-main,.hub-chapters-panel){height:auto;min-height:calc(100dvh - var(--bt-chrome-height,62px) - 24px);overflow:visible}
  #learning-course-hub[data-hub-tab=notes] .hub-chapters-panel{padding:12px}
  .course-notes-layout{grid-template-columns:minmax(130px,clamp(130px,18vw,228px)) minmax(0,1fr)}
- .course-notes-list{position:sticky;top:calc(var(--bt-chrome-height,62px) + 12px);align-self:start;max-height:calc(100dvh - var(--bt-chrome-height,62px) - 24px)}
+ /* 筆記清單隨頁面一起捲動，不固定在畫面上 */
+ .course-notes-list{position:static;align-self:start}
 }
 @media(max-width:760px){
  #learning-course-hub[data-hub-tab=notes] .learning-home-sidebar{display:none}
@@ -496,3 +496,104 @@ html:is([data-theme="paper"],[data-theme="sky"],[data-theme="lilac"]) {
 .learning-recent button,.learning-course-card .learning-card-heading h2{text-decoration:underline transparent;text-underline-offset:4px;transition:text-decoration-color .15s;}
 .learning-recent button:is(:hover,:focus-visible),.learning-course-card:is(:hover,:focus-visible) .learning-card-heading h2{text-decoration-color:currentColor;}
 .learning-recent button[aria-current="true"]:hover{background:var(--accent-soft);border-color:var(--accent);}
+
+/* ===== Design v2：教材與學習（去卡片，規則見 AGENTS.md「設計語言」）===== */
+.learning-home-sidebar{background:var(--bg);}
+.learning-course-card{background:var(--bg);border-color:var(--line-strong);border-radius:6px;box-shadow:none;}
+.learning-course-card:hover{border-color:var(--ink);background:var(--bg);}
+:is(.hub-panel,.concept-note-panel){background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;padding-inline:0;}
+:is(.study-tool-card,.hub-folder-group){background:transparent;border-color:var(--line);border-radius:6px;}
+.learning-recent button{background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;}
+.learning-recent button:hover{background:var(--surface-2);}
+.hub-search-result{border-radius:0;}
+.learning-context-menu{border-radius:8px;box-shadow:0 12px 32px -12px rgb(0 0 0/.3);}
+
+/* 課名不加底線；可點的課程卡片指過去浮起陰影；最近課程清單以 Worm 選取框標示目前課程（assets/app.js） */
+.learning-recent button,.learning-course-card .learning-card-heading h2,.study-health-title{text-decoration:none;}
+.learning-course-card{transition:box-shadow .15s,border-color .15s;}
+.learning-course-card:is(:hover,:focus-within){border-color:var(--line-strong);box-shadow:0 10px 28px -14px rgb(0 0 0/.35);}
+.learning-recent.has-worm{gap:2px;}
+.learning-recent.has-worm button{border:0;border-radius:var(--r-control,6px);background:transparent;box-shadow:none;transition:box-shadow .15s,background-color .15s;}
+.learning-recent.has-worm button:hover{background:var(--bg);box-shadow:0 6px 18px -10px rgb(0 0 0/.35);}
+.learning-recent.has-worm button[aria-current="true"],.learning-recent.has-worm button[aria-current="true"]:hover{background:transparent;border:0;box-shadow:none;color:var(--ink);}
+@media (prefers-reduced-motion:reduce){.learning-course-card,.learning-recent.has-worm button{transition:none;}}
+/* 最近課程：保留原本的藍色選取樣式（淡藍底＋左側 3px 藍條），由 Worm 框帶著移動 */
+.learning-recent.has-worm>.bt-worm{border:0;border-radius:0;background:var(--accent-soft);box-shadow:inset 3px 0 var(--accent);}
+.learning-recent.has-worm>button{border-radius:0;}
+.learning-recent button:is(:hover,:focus-visible),.learning-recent button[aria-current="true"]{text-decoration:none;}
+
+/* ===== 教材與學習 v2：與今天／行事曆／讀書計畫一致——標題列墨線、單一主要按鈕、去卡片 ===== */
+.learning-home-sidebar .sidebar-label{font-size:var(--fs-meta,.8125rem);letter-spacing:0;color:var(--muted);}
+.learning-home-row{gap:8px;}
+#hub-home{border-color:transparent;background:transparent;color:var(--muted);padding-inline:8px;}
+#hub-home:hover{color:var(--ink);background:var(--surface-2);}
+/* 課程列表 */
+.learning-overview-main>.learning-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:20px;margin-bottom:20px;border-bottom:1px solid var(--ink);}
+.learning-overview-main>.learning-heading h1{margin:0;font-size:1.5rem;}
+.learning-tools{gap:16px;}
+.learning-tools label{color:var(--muted);font-size:var(--fs-meta,.8125rem);}
+#learning-count{font-variant-numeric:tabular-nums;}
+/* 課程頁標題列：左資訊、右動作；只有「閱讀教材」是實心 */
+#learning-hub-header{padding-bottom:20px;margin-bottom:24px;border-bottom:1px solid var(--ink);}
+#learning-hub-header .hub-header-info h1{font-size:1.5rem;margin:0 0 4px;}
+#learning-hub-header .hub-header-info p{margin:2px 0;font-size:var(--fs-meta,.8125rem);color:var(--muted);font-variant-numeric:tabular-nums;}
+#learning-hub-header .hub-header-info progress{height:6px;max-width:420px;accent-color:var(--accent);margin-top:8px;}
+#learning-hub-header .hub-header-actions{gap:8px;}
+#learning-hub-header .hub-header-actions>button{min-height:40px;}
+#learning-hub-header .hub-due-review-btn{border-color:transparent;background:transparent;color:var(--accent);font-weight:600;}
+#learning-hub-header .learning-more-btn{min-width:40px;}
+/* 章節：一章一列，不用灰底卡片 */
+.hub-chapter{background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:14px 0;}
+.hub-chapter progress{height:6px;accent-color:var(--accent);}
+.hub-events-panel .learning-card-heading,.hub-chapters-panel .learning-card-heading{align-items:center;}
+.hub-events-panel .learning-card-heading h2{font-size:var(--fs-section,1rem);}
+/* 實心主要按鈕在教材頁內也維持 accent-ink（白）字；蓋過本檔第 4 行 .bt-learning-panel button{color:inherit} */
+.bt-learning-panel :is(button,a).bt-primary,.bt-learning-panel :is(button,a).bt-primary:hover{color:var(--accent-ink);}
+
+/* ===== 單課閱讀頁 v2：側欄同底、導覽用藍色選取框（Worm）、標題小標不加字距、測驗區去卡片 ===== */
+.bt-learning-panel .sidebar{background:var(--bg);border-right:1px solid var(--line);}
+.bt-learning-panel .nav-home{background:transparent;border-color:transparent;color:var(--muted);padding-inline:8px;}
+.bt-learning-panel .nav-home:hover{background:var(--surface-2);color:var(--ink);}
+.bt-learning-panel .sidebar-label{font-size:var(--fs-meta,.8125rem);letter-spacing:0;}
+.bt-learning-panel .eyebrow{color:var(--muted);letter-spacing:0;font-size:var(--fs-meta,.8125rem);}
+/* 章節／觀念導覽：目前項目沿用「最近課程」的淡藍底＋左側 3px 藍條，由 Worm 框帶著移動 */
+:is(#learning-chapter-nav,#concept-nav).has-worm>.bt-worm{border:0;border-radius:0;background:var(--accent-soft);box-shadow:inset 3px 0 var(--accent);}
+:is(#learning-chapter-nav,#concept-nav).has-worm>:is(button,a){position:relative;z-index:1;border-radius:0;}
+.bt-learning-panel #learning-chapter-nav.has-worm button[aria-current=true],.bt-learning-panel #concept-nav.has-worm a[aria-current]{background:transparent;color:var(--ink);}
+.bt-learning-panel #learning-chapter-nav button:hover,.bt-learning-panel #concept-nav a:hover{background:var(--surface-2);}
+/* 測驗／複習：不用卡片，上緣細線分組 */
+.bt-learning-panel .quiz-panel,.bt-learning-panel .review-panel{background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;padding:24px 0 0;}
+.bt-learning-panel .action-button,.bt-learning-panel .secondary-button{border-radius:var(--r-control,6px);}
+.bt-learning-panel .secondary-button{background:var(--bg);}
+.bt-learning-panel .formula{border-radius:var(--r-control,6px);}
+
+/* 單課閱讀頁版面：標題區塊（小標／標題＋收藏／先備標籤／段落跳轉）置頂；桌面內文加寬到 1000px，手機滿寬 */
+.bt-learning-panel #lesson-content{max-width:min(1000px,100%);}
+.bt-learning-panel #lesson-content .concept-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:16px;padding-bottom:16px;margin-bottom:20px;border-bottom:1px solid var(--line);}
+.bt-learning-panel #lesson-content .concept-head>*{grid-column:1 / -1;}
+.bt-learning-panel #lesson-content .concept-head>.eyebrow{margin:0 0 4px;}
+.bt-learning-panel #lesson-content .concept-head>h1{grid-column:1;margin:0;}
+.bt-learning-panel #lesson-content .concept-head>.concept-bookmark{grid-column:2;grid-row:2;margin:0;align-self:center;}
+.bt-learning-panel #lesson-content .concept-head .prerequisite-chips{margin:12px 0 0;align-items:center;}
+.bt-learning-panel #lesson-content .concept-head .prerequisite-chips::before{content:'先備';font-size:var(--fs-meta,.8125rem);color:var(--muted);}
+.bt-learning-panel #lesson-content .prerequisite-chips span{border-radius:4px;background:transparent;}
+.bt-learning-panel #lesson-content .concept-head .concept-jump-nav{margin:12px 0 0;gap:8px;}
+.concept-jump-pill{border-radius:var(--r-control,6px);background:var(--bg);min-height:36px;}
+@media(max-width:760px){
+  .bt-learning-panel #lesson-content{max-width:100%;}
+  .bt-learning-panel #lesson-content .concept-head{grid-template-columns:minmax(0,1fr);}
+  .bt-learning-panel #lesson-content .concept-head>.concept-bookmark{grid-column:1;grid-row:auto;justify-self:start;margin-top:12px;}
+  .concept-jump-pill{min-height:44px;}
+}
+
+/* ===== 模擬考／速查表視窗 v2：題目與結果一題一列（上緣細線），選項是清楚的點擊區，題號跳轉用墨色框表示目前題 ===== */
+.study-tools-dialog .study-tool-card{background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;padding:16px 0 4px;}
+.study-tools-dialog .study-tool-card:first-of-type{border-top:0;padding-top:4px;}
+.study-tools-dialog .study-tool-card header h3{font-size:var(--fs-section,1rem);}
+.study-tools-dialog .mock-option,.study-tools-dialog .mock-review-option{border:1px solid var(--line);border-radius:var(--r-control,6px);padding:8px 10px;margin:6px 0;cursor:pointer;}
+.study-tools-dialog .mock-option:hover{background:var(--surface-2);}
+.study-tools-dialog .mock-option:has(input:checked){border-color:var(--ink);background:var(--surface-2);}
+.study-tools-dialog .mock-jump [aria-current="true"]{background:var(--surface-2);border-color:var(--ink);color:var(--ink);font-weight:600;}
+.study-tools-dialog .mock-sticky-actions{background:var(--surface);border-top:1px solid var(--line);}
+.study-tools-dialog .is-chalkboard-svg{border-radius:var(--r-control,6px);}
+.mock-return-bar:not([hidden]){border:0;border-left:3px solid var(--accent);border-radius:0;background:var(--accent-soft);}

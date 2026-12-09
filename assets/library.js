@@ -17,19 +17,23 @@
   function currentPromptOptions(){
     const id=$('material-target').value,row=window.BlanktimeLearningUI.catalog().find(r=>r.courseId===id),pkg=data.library().courses[id]||null;
     const base=location.href||(location.origin+location.pathname);
-    return {courseTitle:row?.title||pkg?.title||'',courseId:id,existingPkg:pkg,track:$('prompt-track').value||'stem',hasSource:$('prompt-source').value!=='none',action:$('prompt-action').value||'roadmap',rewriteChapterId:$('prompt-rewrite-chapter').value,goalText:$('prompt-goal').value||'',pace:$('prompt-pace').value||'ask',skillUrl:new URL('skills/blanktime-study-coach/SKILL.md',base).href,exampleUrl:new URL('skills/blanktime-study-coach/examples/chalkboard-package.json',base).href};
+    return {courseTitle:row?.title||pkg?.title||'',courseId:id,existingPkg:pkg,track:$('prompt-track').value||'stem',hasSource:$('prompt-source').value!=='none',source:$('prompt-source').value||'provided',videoUrls:$('prompt-videos').value||'',action:$('prompt-action').value||'roadmap',rewriteChapterId:$('prompt-rewrite-chapter').value,goalText:$('prompt-goal').value||'',pace:$('prompt-pace').value||'auto',skillUrl:new URL('skills/blanktime-study-coach/SKILL.md',base).href,exampleUrl:new URL('skills/blanktime-study-coach/examples/chalkboard-package.json',base).href};
   }
   function refreshPrompt(force=false){
     const core=window.BlanktimeLearningCore,options=currentPromptOptions(),chapters=options.existingPkg?.lessons||[],signature=JSON.stringify([options.courseId,chapters.map(c=>[c.id,c.title])]),action=$('prompt-action');
     if(force||signature!==promptSignature){
       const oldAction=action.value,oldChapter=$('prompt-rewrite-chapter').value;promptSignature=signature;action.replaceChildren();
       let prefix='';try{prefix=core.nextChapterPrefix(options.existingPkg);}catch{prefix='章號已滿，請另建課程';}
-      const choices=chapters.length?[['next','繼續新增下一批章節（從 '+prefix+' 起）'],['rewrite','深化／重寫既有某一章'],['roadmap','擴充後續學習總目錄']]:[['roadmap','規劃整套學習總目錄'],['next','直接從第 1 章開始寫']];
+      const choices=chapters.length?[['next','繼續新增下一批章節（從 '+prefix+' 起）'],['update','更新現有課程（新講義／勘誤，可多章）'],['rewrite','深化／重寫既有某一章'],['roadmap','擴充後續學習總目錄'],['regenerate','教材全部重新生成（保留可沿用的進度）']]:[['roadmap','規劃整套學習總目錄'],['next','直接從第 1 章開始寫']];
       for(const [value,label] of choices){const o=text('option',label);o.value=value;action.append(o);}action.value=!force&&choices.some(c=>c[0]===oldAction)?oldAction:choices[0][0];
       const select=$('prompt-rewrite-chapter');select.replaceChildren();for(const chapter of chapters){const o=text('option',chapter.title);o.value=chapter.id;select.append(o);}select.value=chapters.some(c=>c.id===oldChapter)?oldChapter:chapters[0]?.id||'';
     }
     const count=chapters.length;$('prompt-course-status').textContent=(options.courseTitle?'「'+options.courseTitle+'」・':'')+(count?'已有 '+count+' 章，新教材可安全接續加入。':'目前 0 章，可以先規劃完整學習路線。');
-    $('prompt-rewrite-field').hidden=action.value!=='rewrite';$('prompt-goal').placeholder=({stem:'例：從零理解基本電路與公式應用',language:'例：零基礎學日文五十音與基本問候',skill:'例：零基礎學木吉他基礎和弦與 4/4 拍刷法',general:'例：從零學 Python，能寫出記帳小工具'})[options.track];
+    $('prompt-rewrite-field').hidden=action.value!=='rewrite';
+    // Source-specific tips; video batches run every 20 minutes, one material file each.
+    const source=$('prompt-source').value,hint=({video:'先把影片整理成播放清單，貼一個網址就好；建議用 Gemini 開啟。AI 會先劃分章節，再決定每章看哪幾部影片；讀不到逐字稿時會自己用工具讀。',physical:'原文書只要拍最前面的目錄頁；老師自編教材可以只拍目錄，或一頁一頁拍內容（越完整越貼近老師講法）。用手機「掃描文件」存成一份 PDF 上傳最方便。'})[source]||'';
+    $('prompt-source-hint').textContent=hint;$('prompt-source-hint').hidden=!hint;$('prompt-videos-field').hidden=source!=='video';
+    const autoOption=$('prompt-pace').querySelector?.('option[value="auto"]');if(autoOption)autoOption.textContent='自動排程：每 '+(source==='video'?20:10)+' 分鐘一批';$('prompt-goal').placeholder=({stem:'例：從零理解基本電路與公式應用',language:'例：零基礎學日文五十音與基本問候',skill:'例：零基礎學木吉他基礎和弦與 4/4 拍刷法',general:'例：從零學 Python，能寫出記帳小工具'})[options.track];if(action.value==='regenerate')$('prompt-goal').placeholder='寫下為什麼重做，例：內容太淺、要改成考試導向、換新課本';if(action.value==='update')$('prompt-goal').placeholder='寫下要更新什麼，例：老師改版第3章講義、第5章公式有誤、期中多考第2章後半';
     try{const prompt=core.buildStudyPrompt(currentPromptOptions());$('study-prompt-preview').textContent=prompt;$('copy-prompt').disabled=false;return prompt;}
     catch(e){$('study-prompt-preview').textContent=e.message;$('copy-prompt').disabled=true;return null;}
   }
@@ -164,7 +168,7 @@
     try{await navigator.clipboard.writeText(prompt);$('prompt-status').textContent='已複製專屬指令，貼到AI對話即可；有參考教材時再附上檔案。';return true;}
     catch{$('study-prompt-details').open=true;$('prompt-status').textContent='瀏覽器未允許自動複製，請從下方預覽手動複製指令。';window.BlanktimeLearningUI.toast('請到「加入教材 → 預覽指令與格式參考」手動複製。');return false;}
   };
-  for(const id of ['prompt-track','prompt-source','prompt-action','prompt-pace','prompt-rewrite-chapter'])$(id).addEventListener('change',()=>refreshPrompt());$('prompt-goal').addEventListener('input',()=>refreshPrompt());
+  for(const id of ['prompt-track','prompt-source','prompt-action','prompt-pace','prompt-rewrite-chapter'])$(id).addEventListener('change',()=>refreshPrompt());$('prompt-goal').addEventListener('input',()=>refreshPrompt());$('prompt-videos').addEventListener('input',()=>refreshPrompt());
   window.BlanktimeMaterialWizard=Object.freeze({refreshPrompt,setMode:setWizardMode,mode:()=>wizardMode,useCourse(id=''){
     const select=$('material-target');select.replaceChildren();const first=text('option','獨立教材（不指定課程）');first.value='';select.append(first);const rows=window.BlanktimeLearningUI.catalog();for(const row of rows){const o=text('option',row.title);o.value=row.courseId;select.append(o);}select.value=rows.some(row=>row.courseId===id)?id:'';const mode=$('material-import-mode');mode.value=data.library().courses[select.value]?'merge':'replace';mode.dataset.userChosen='false';select.dispatchEvent(new Event('change'));return refreshPrompt(true);
   }});

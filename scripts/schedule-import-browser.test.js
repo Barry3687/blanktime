@@ -73,7 +73,7 @@
     $('ics-import-close').click();
     for(const width of [1200,390]){
       frame.style.width=width+'px';
-      for(const theme of ['dusk','blue','wine','study','paper','sky','lilac']){
+      for(const theme of ['dusk','ink','white','mist']){
         w.BlanktimeThemes.apply(d,theme);
         for(const [open,dialog,close] of [['planner-import','planner-import-dialog','planner-import-close'],['calendar-ics-import','ics-import-dialog','ics-import-close']]){
           $(open).click();await wait();const box=$(dialog).getBoundingClientRect();
@@ -83,7 +83,7 @@
         }
       }
     }
-    status.textContent='PASS：課表精靈拖放／貼上、停課與教材綁定合併、取代二次確認、ICS 選檔預覽與去重、月曆重繪、7 套佈景桌面與 390px 無溢出。';
+    status.textContent='PASS：課表精靈拖放／貼上、停課與教材綁定合併、取代二次確認、ICS 選檔預覽與去重、月曆重繪、4 套佈景桌面與 390px 無溢出。';
     document.title='PASS · 課表與 ICS 匯入';
   }catch(error){status.textContent='FAIL: '+error.message;document.title='FAIL · 課表與 ICS 匯入';throw error;}
   finally{S.batch(original);}

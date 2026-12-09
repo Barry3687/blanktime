@@ -96,7 +96,7 @@
     const ids=new Set();
     if(state.studyCourses!==undefined&&!Array.isArray(state.studyCourses))throw Error('空白課程格式錯誤');
     for(const c of state.studyCourses||[]){if(typeof c.id!=='string'||!c.id||ids.has(c.id)||typeof c.title!=='string'||!c.title.trim()||c.title.length>200||!Number.isFinite(c.updatedAt))throw Error('課程名稱或版本錯誤');ids.add(c.id);for(const k of ['code','professor','room','linkedCourseId'])if(c[k]!==undefined&&(typeof c[k]!=='string'||c[k].length>(k==='code'?80:200)))throw Error('課程資料錯誤');}
-    if(state.uiPrefs!==undefined){const u=state.uiPrefs;if(!u||typeof u!=='object'||Array.isArray(u))throw Error('外觀同步偏好錯誤');if(!['dusk','blue','wine','study','paper','sky','lilac'].includes(u.theme)||!['standard','large'].includes(u.font)||typeof u.reduced!=='boolean'||!Number.isFinite(u.updatedAt))throw Error('外觀同步偏好錯誤');}
+    if(state.uiPrefs!==undefined){const u=state.uiPrefs;if(!u||typeof u!=='object'||Array.isArray(u))throw Error('外觀同步偏好錯誤');if(!['dusk','blue','wine','study','ink','white','mist','paper','sky','lilac'].includes(u.theme)||!['standard','large'].includes(u.font)||typeof u.reduced!=='boolean'||!Number.isFinite(u.updatedAt))throw Error('外觀同步偏好錯誤');}
     for(const row of [...state.events,...state.courses]){if(typeof row.id!=='string'||!row.id||ids.has(row.id)||typeof row.title!=='string'||!row.title.trim()||row.title.length>200)throw Error('事項名稱或 ID 錯誤');ids.add(row.id);}
     for(const e of state.events){
       day(e.date);if(!TYPES.includes(e.type)||!['user','plan'].includes(e.source))throw Error('事項類別錯誤');

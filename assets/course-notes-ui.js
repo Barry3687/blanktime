@@ -15,7 +15,7 @@
   function setFocus(on){
     hub.dataset.noteFocus=String(on);
     focusButton.setAttribute('aria-pressed',String(on));
-    focusButton.textContent=on?'退出專注寫作':'⛶ 專注寫作';
+    focusButton.textContent=on?'退出專注寫作':'專注寫作';
     syncNoteHeight();
   }
   function exitFocus(){if(hub.dataset.noteFocus==='true')setFocus(false);}

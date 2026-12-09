@@ -20,7 +20,7 @@ const layout=P.timetable([...state.courses,{...state.courses[0],id:'second',star
 const luminance=hex=>{const rgb=hex.match(/\w\w/g).map(x=>parseInt(x,16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722;};
 const ratio=(a,b)=>{a=luminance(a.slice(1));b=luminance(b.slice(1));return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);};
 const fakeDoc=()=>({documentElement:{dataset:{},style:{setProperty(k,v){this[k]=v;}}},querySelectorAll:()=>[]});
-assert.equal(T.themes.length,7);for(const t of T.themes){const parent=fakeDoc(),frame=fakeDoc();T.apply(parent,t.id);T.apply(frame,t.id);assert.equal(JSON.stringify(parent),JSON.stringify(frame));assert.equal(frame.documentElement.style.colorScheme,t.scheme);assert.ok(ratio(t.tokens.ink,t.tokens.bg)>4.5);assert.ok(ratio(t.tokens.muted,t.tokens.surface)>4.5,t.name+' muted contrast');}
+assert.equal(T.themes.length,4);for(const t of T.themes){const parent=fakeDoc(),frame=fakeDoc();T.apply(parent,t.id);T.apply(frame,t.id);assert.equal(JSON.stringify(parent),JSON.stringify(frame));assert.equal(frame.documentElement.style.colorScheme,t.scheme);assert.ok(ratio(t.tokens.ink,t.tokens.bg)>4.5);assert.ok(ratio(t.tokens.muted,t.tokens.surface)>4.5,t.name+' muted contrast');}
 // openConcept must notify the live toolbar before opening a different course.
 const pkg=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/math-package.json'),'utf8')),map=new Map([['blanktime:library:v1',JSON.stringify({courses:{[pkg.courseId]:pkg}})]]),events=[];let toolbar='old';const frame={src:''};
 const scope={BlanktimeStore:{getItem:k=>map.get(k)||null,setItem:(k,v)=>map.set(k,v)},dispatchEvent:e=>{events.push(e.type);if(e.type==='blanktime:course-selected')toolbar=map.get('blanktime:active-course:v1');}};
@@ -30,7 +30,7 @@ scope.BlanktimeData.openConcept(pkg.courseId,'ch01-c01');assert.equal(toolbar,pk
 const lesson=fs.readFileSync(path.join(__dirname,'../modules/learning/assets/js/lesson.js'),'utf8');assert.ok(!/cdn\.|createElement\("script"\)|window\.MathJax\s*=/.test(lesson),'legacy CDN loader returned');assert.match(lesson,/ensureLocalMathJax/);
 for(const file of ['assets/planner.js','assets/library.js','assets/settings.js','modules/learning/assets/js/site.js','modules/learning/assets/js/lesson.js'])assert.ok(!/\bconfirm\s*\(/.test(fs.readFileSync(path.join(__dirname,'..',file),'utf8')),file+' uses a native confirmation');
 const backup={format:'blanktime.backup/v2',library:{courses:{}},schedule:state,timerRecords:[],preferences:{font:'standard',reduced:false,theme:'paper'}};B.validate(backup);assert.equal(B.merge(backup,backup).preferences.theme,'paper');assert.throws(()=>B.validate({...backup,preferences:{...backup.preferences,theme:'invalid'}}),/佈景/);
-console.log('PASS: cancellation/reschedule/undo, manual study states and calm notice data, deadlines in month/full week, timetable lanes, seven theme/iframe palettes and contrast, openConcept toolbar notification, no native confirmation/CDN fallback, v2 theme backup compatibility.');
+console.log('PASS: cancellation/reschedule/undo, manual study states and calm notice data, deadlines in month/full week, timetable lanes, four theme/iframe palettes and contrast, openConcept toolbar notification, no native confirmation/CDN fallback, v2 theme backup compatibility.');
 
 
 assert.equal(P.weekStart('2026-11-28'),'2026-11-22');

@@ -20,19 +20,31 @@
     auto:{top:'【產出方式：自動排程，每10分鐘一批】階段一確認後，用你平台內建的排程／自動化功能真的建立排程，不要只說會自動做。\n- 建立前先列「共k批、第1批HH:MM開始、最快HH:MM完成」給我確認。\n- 每個整10分鐘最多開始一批；上一批還沒做完就跳過該時段，等下一個10分鐘，不並行、不補做。\n- 每批回報多一行「自動排程：下一批 第N批 預計HH:MM開始」。\n- 驗證連續2次失敗、教材讀不到或需要我決定時，暫停並告訴我；全部完成就停用排程。',end:'提醒：本次採自動排程。階段一確認後務必建立每10分鐘一批的排程；上一批未完成就等下一個10分鐘。'},
     manual:{top:'【產出方式：手動逐批】每輪只做下一批，交付後停下，等我回覆「繼續」。',end:''}
   };
-  function buildStudyPrompt({courseTitle='',courseId='',existingPkg=null,track='stem',hasSource=true,action='roadmap',rewriteChapterId='',goalText='',skillUrl='',exampleUrl='',pace='ask'}={}){
-    if(!Object.hasOwn(studyTracks,track))throw Error('請選擇有效的學習領域');if(!Object.hasOwn(studyPaces,pace))throw Error('請選擇產出方式');if(!['roadmap','next','rewrite'].includes(action))throw Error('請選擇這輪想做的事');
+  const studySources={
+    provided:'有參考教材（講義／PDF／考古題）。先實際逐頁核對，pages／pdfPages 只填真實頁次；看不清或未讀的範圍列 warnings，絕不捏造。',
+    video:'講義＋課程影片。\n  ・階段一先依講義與課程內容把章節劃分好，再列「章節 → 對應影片（集數、標題、時間段）」對照表給我確認；之後每批只看該章對應的影片。\n  ・每批只產出一個教材檔（一章）。\n  ・逐字稿讀不到時，要用你的工具想辦法讀出來（例：執行程式抓字幕或自動字幕、下載音訊做語音轉文字、讀影片頁的轉錄稿），並說明用了哪種方法；所有方法都失敗才停下來請我貼逐字稿，絕不假裝看過或憑標題猜內容。\n  ・講義與影片衝突以講義為準，影片補充的例子或口頭提醒要標明出處。影片來源寫 title＝影片標題、section＝時間段（如 12:30–18:40）、url＝影片網址；講義仍填真實頁次。',
+    physical:'實體課本或教材，我會拍照上傳：原文書通常只拍最前面的目錄頁；老師自編教材可能只有目錄，也可能是一頁一頁的內容。先看照片判斷是哪一種，不確定就問我。\n  ・只有目錄：用目錄定章節、標題與印刷頁碼範圍（pages 只填目錄上印的頁碼，不填照片序號）；書名、作者、版次看不清就先問我。內容依目錄主題用你自己的知識編寫，不捏造原句、例題編號或圖表；每章 warnings 註明「內容依目錄主題編寫，未逐頁核對原文」，老師自編教材另提醒我可補拍內容頁。\n  ・有內容頁：逐張核對照片，以教材（尤其老師）的寫法、符號與例題為準；pages 填頁面上印的頁碼，沒有頁碼就填照片序號並註明。\n  ・模糊、缺頁或順序不明的照片列 warnings，絕不補猜。',
+    none:'無參考教材。從零規劃課綱；lesson.sources 仍至少一筆，如 {"id":"plan","title":"自學課綱規劃（無外部 PDF）"}，省略頁碼，不假稱引用課本或考古題。'
+  };
+  function buildStudyPrompt({courseTitle='',courseId='',existingPkg=null,track='stem',hasSource=true,action='roadmap',rewriteChapterId='',goalText='',skillUrl='',exampleUrl='',pace='ask',source=null,videoUrls=''}={}){
+    if(!Object.hasOwn(studyTracks,track))throw Error('請選擇有效的學習領域');if(!Object.hasOwn(studyPaces,pace))throw Error('請選擇產出方式');if(!['roadmap','next','rewrite','update','regenerate'].includes(action))throw Error('請選擇這輪想做的事');
     const chapters=existingPkg?.lessons||[],style=studyTracks[track],id=existingPkg?.courseId||courseId;
+    const src=source||(hasSource?'provided':'none');if(!Object.hasOwn(studySources,src))throw Error('請選擇教材來源');
+    // Video courses take longer per batch (reading transcripts), so automatic runs space batches 20 minutes apart.
+    const every=src==='video'?20:10,paceOf=part=>(studyPaces[pace][part]||'').replaceAll('10分鐘',every+'分鐘');
+    const urls=String(videoUrls||'').split(/\s+/).filter(u=>/^https?:\/\//.test(u)).slice(0,50);
     const settings=['【本次設定】',
       '- 課程：'+(courseTitle||existingPkg?.title||'請先跟我確認課程名稱'),
       '- 領域：'+track+'（'+style.label+'）',
       '- 程度／目標：'+(goalText.trim()||'先問清楚會影響整理的程度與目標，不重問已提供的資訊'),
       '- courseId：'+(/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)?id+'（固定沿用，不改）':'請規劃穩定的英文小寫連字號 ID（網站課程識別碼不是教材包 ID，不要照抄）'),
-      '- 來源：'+(hasSource?'有參考教材（講義／PDF／考古題）。先實際逐頁核對，pages／pdfPages 只填真實頁次；看不清或未讀的範圍列 warnings，絕不捏造。':'無參考教材。從零規劃課綱；lesson.sources 仍至少一筆，如 {"id":"plan","title":"自學課綱規劃（無外部 PDF）"}，省略頁碼，不假稱引用課本或考古題。'),
+      '- 來源：'+studySources[src]+(src==='video'?'\n- 影片網址：'+(urls.length?'\n'+urls.map(u=>'  '+u).join('\n'):'我會另外貼上（播放清單或逐支網址）'):''),
       '- 已有章節：'+(chapters.length?chapters.length+' 章（不要重複）\n'+chapters.map(l=>'  '+l.id+'｜'+l.title).join('\n'):'無')].join('\n');
     let task;
-    if(action==='roadmap')task='【這一輪：只做階段一】'+(chapters.length?'擴充後續總目錄，保留既有章節與 ID。':'規劃完整總目錄。')+'列章號、章名、逐課觀念、來源或規劃依據，附每批≤8課的批次表。\n- 基礎章之後，在最後加「進階難點精講」（通常1章）與「考前模擬考」（1～2章，每課一道實戰綜合題：拆題意 → 四選一附完整 solution 與 examShortcut → 無選項 practice 附 referenceSteps）；非考試自學改為1章「綜合實戰驗收」。\n- 我說的「第1～3章」是來源知識範圍，不是只能有3個 chNN：不為湊章數而塞超過8課或省略收尾章。收尾章名標來源範圍，如「第6章、第1–3章進階難點精講」「第7章、第1–3章綜合模擬考（一）」。\n- 先別輸出JSON，等我核對確認。';
+    if(action==='regenerate'){if(!chapters.length)throw Error('這門課還沒有章節，請先規劃總目錄或從第 1 章開始寫');task='【這一輪：全部重新生成】舊教材整套重做，從階段一開始。\n- 既有觀念：\n'+chapters.map(l=>'  '+l.id+'：'+(l.concepts||[]).map(c=>c.id+'｜'+c.title).join('；')).join('\n')+'\n- 階段一：重新規劃完整總目錄（含收尾章），每課標「沿用舊ID」或「新」：同一觀念沿用原 conceptId、章節範圍相同就沿用原 chapterId，學習紀錄才會保留；不為了沿用而硬套。另列「重做後不再使用的舊章」。先別輸出JSON，等我確認。\n- 階段二：確認後從第1批重寫，每章整章交付；舊內容只當參考，不照抄。\n- 全部完成時，在下載清單後再列一次「請在網站刪除的舊章節」（我匯入時用合併，舊章不會自動消失）。';}
+    else if(action==='roadmap')task='【這一輪：只做階段一】'+(chapters.length?'擴充後續總目錄，保留既有章節與 ID。':'規劃完整總目錄。')+'列章號、章名、逐課觀念、來源或規劃依據，附每批≤8課的批次表。\n- 基礎章之後，在最後加「進階難點精講」（通常1章）與「考前模擬考」（1～2章，每課一道實戰綜合題：拆題意 → 四選一附完整 solution 與 examShortcut → 無選項 practice 附 referenceSteps）；非考試自學改為1章「綜合實戰驗收」。\n- 我說的「第1～3章」是來源知識範圍，不是只能有3個 chNN：不為湊章數而塞超過8課或省略收尾章。收尾章名標來源範圍，如「第6章、第1–3章進階難點精講」「第7章、第1–3章綜合模擬考（一）」。\n- 先別輸出JSON，等我核對確認。';
     else if(action==='next')task='【這一輪：階段二】'+(chapters.length?'從 '+nextChapterPrefix(existingPkg)+' 起編新章節，只輸出本批，不重吐舊章。':'從 ch01 起寫第1批（≤8課），每章完整交付；還沒有總目錄就明說，不猜剩餘量。');
+    else if(action==='update'){if(!chapters.length)throw Error('這門課還沒有章節，請先規劃總目錄或從第 1 章開始寫');task='【這一輪：更新現有課程】依我提供的新講義、勘誤或補充範圍（見程度／目標與附件），逐章比對既有教材後原地更新。\n- 既有觀念：\n'+chapters.map(l=>'  '+l.id+'：'+(l.concepts||[]).map(c=>c.id+'｜'+c.title).join('；')).join('\n')+'\n- 先別輸出JSON：先列「更新清單」，逐章寫要改什麼（修正錯誤／補漏觀念／更新例題、數值或頁次／標出過時內容），沒變的章明列「不動」，等我確認。\n- 確認後只輸出有變動的章，每章整章交付，沿用完整 chapterId 與既有 conceptId，不換 slug；新觀念用新 ID 接在該章，不改舊 ID。刪除或合併既有觀念會影響學習紀錄，必須先問我。\n- 更新後單章超過8課先跟我協商，不偷改章號；若內容其實是全新章節，請我改用「繼續新增下一批章節」。';}
     else{const chapter=chapters.find(l=>l.id===rewriteChapterId);if(!chapter)throw Error('請選擇要深化／重寫的既有章節');task='【這一輪：原地深化重寫】鎖定 chapterId '+chapter.id+'（'+chapter.title+'），沿用完整 chapterId 與穩定 conceptId，不換 slug。\n- 現有觀念：'+chapter.concepts.map(c=>c.id+'｜'+c.title).join('；')+'\n- 只輸出這一整章；若超過8課，先跟我協商 ID 處理，絕不部分覆蓋或偷改章號。';}
     const lines=['你是留白日程的逐觀念教材教練：把這門課做成繁體中文、一次一個觀念的教材包（blanktime.study-package/v1）。本指令是這次的設定與必守規則；完整做法見文末 Skill，衝突時以本指令為準。',
       settings,task,
@@ -40,9 +52,9 @@
       '【分批與章號】\n- 每批最多8課；小章不為湊滿灌水，相鄰小章合計≤8可同批。\n- 單章超過8課：k=ceil(N/8) 均分（9→5/4、12→6/6、16→8/8），每段用獨立遞增 chNN，章名標上／下。\n- chapterId 必含英文小寫 slug（如 ch01-vector-analysis）；同一 chapterId 整章交付，不拆檔。\n- prerequisiteIds 只填本章較早的觀念；跨章先備寫在 concept.prerequisites 文字。',
       '【圖解】每批只畫最需要的1～3課，其餘用 table／list。安全 SVG：黑底白線、必填 alt 與 caption、≤40960 bytes，不用 script／style／事件／外連。複雜3D改畫雙2D投影／剖面。quiz.diagram／practice.diagram 只畫已知條件，不可洩漏正解。',
       '【每批交付】\n- 直接寫檔「第N章、標題.json」（UTF-8 精簡；lesson.title 與檔名一致），交付前跑 validate-package.cjs --strict；不先印草稿再印JSON。沒有檔案工具就輸出單行JSON。\n- 只用4～6行回報：觀念數、來源頁次、驗證結果、warnings、下載連結，加進度行「進度：已完成X/Y章（第b/k批），還剩N個章節（M批）；下一批…」。沒有總目錄就寫「尚未建立整學期總目錄，無法計算剩餘章節數」，不猜數字。\n- 全部完成時，緊接著列出下載清單：依章號列 批次｜章號｜檔名｜觀念數｜驗證結果｜下載連結（有合併檔另列；可寫檔時附 zip）。沒有檔案工具就改列每章JSON在第幾則回覆，不編造連結。我說「合併」才用程式合併，不重寫全文。',
-      ...(action==='rewrite'||!studyPaces[pace].end?[]:[studyPaces[pace].end]),
+      ...(['rewrite','update'].includes(action)||!paceOf('end')?[]:[paceOf('end')]),
       '完整Skill：'+skillUrl+'\n完整微課範例（照這份的深度寫）：'+exampleUrl];
-    if(action!=='rewrite')lines.splice(1,0,studyPaces[pace].top);
+    if(!['rewrite','update'].includes(action))lines.splice(1,0,paceOf('top'));
     return lines.join('\n\n');
   }
   function extractPackageJson(raw){

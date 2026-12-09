@@ -3,7 +3,7 @@
   const D=BlanktimeData,C=BlanktimeLearningCore,S=BlanktimeStore;
   const $=id=>document.getElementById(id);
   const exam=$('mock-exam-dialog'),examBody=$('mock-exam-body'),cheat=$('cheat-sheet-dialog'),cheatBody=$('cheat-sheet-body');
-  const modeLabels={neighbors:'鄰近 2～3 章聚焦模擬考',mistakes:'錯題本特訓',due:'今日待複習模擬考',bookmarks:'★ 收藏重點模擬考',folder:'📂 指定資料夾模擬考'};
+  const modeLabels={neighbors:'鄰近 2～3 章聚焦模擬考',mistakes:'錯題本特訓',due:'今日待複習模擬考',bookmarks:'收藏重點模擬考',folder:'指定資料夾模擬考'};
   const mastery=id=>JSON.parse(S.getItem('blanktime:mastery:'+id)||'{}');
   const node=(tag,text='')=>{const el=document.createElement(tag);el.textContent=text;return el;};
   const rich=(tag,text)=>BlanktimeStudyTools.inline(node(tag),text);
@@ -63,7 +63,7 @@
     for(const c of wrong){
       const card=node('section');card.className='study-tool-card';
       card.append(rich('h3',c.title),node('p','畢業進度 '+Math.min(1,meta.mistakes[c.id].recoveryStreak||0)+'/2'),actions(
-        button('前往原觀念 →',()=>readConcept(exam,id,c.id)),
+        button('前往原觀念',()=>readConcept(exam,id,c.id)),
         button('手動移出',async()=>{
           if(!await BlanktimeDialogs.ask('將這道題移出錯題本？',{accept:'移出'}))return;
           if(session?.id!==id||session.owner!==S.owner)return;
@@ -71,7 +71,7 @@
         })));
       details.append(card);
     }
-    paint(examBody,[node('p','已看過 '+rows.filter(c=>seen.has(c.id)).length+' / '+rows.length+' 課 · 錯題本 '+wrong.length+' 題（連對 2 次移出） · 今日待複習 '+due+' 題 · ★ 收藏 '+stars+' 題'),actions(label('模式',mode),anchorLabel,folderLabel,label('題數',count),start),message,details]);
+    paint(examBody,[node('p','已看過 '+rows.filter(c=>seen.has(c.id)).length+' / '+rows.length+' 課，錯題本 '+wrong.length+' 題（連對 2 次移出），今日待複習 '+due+' 題，收藏 '+stars+' 題'),actions(label('模式',mode),anchorLabel,folderLabel,label('題數',count),start),message,details]);
   }
   function startQuestions(questions){Object.assign(session,{questions,index:0,choices:{},drafts:{},submitted:false});question();}
   function question(){
@@ -155,20 +155,20 @@
   function results(correct,result){
     const {id,questions,choices,drafts}=session;session.review={correct,result};
     const {examDaysLeft}=reviewWindow(id);
-    const nodes=[node('h3','得分 '+correct.filter(Boolean).length+' / '+questions.length+' · 錯題畢業 '+result.graduated+' 題')];
-    for(const change of result.changes)nodes.push(rich('p',change.title+' · '+(change.from||'未評估')+' → '+(change.grade||'未評估')+' · '+change.nextHint));
+    const nodes=[node('h3','得分 '+correct.filter(Boolean).length+' / '+questions.length+'，錯題畢業 '+result.graduated+' 題')];
+    for(const change of result.changes)nodes.push(rich('p',change.title+'，'+(change.from||'未評估')+' → '+(change.grade||'未評估')+'，'+change.nextHint));
     const wrong=questions.filter((_,i)=>!correct[i]);
     if(wrong.length)nodes.push(button('只重考本次錯題',()=>startQuestions(wrong.map(q=>({...q,optionOrder:reshuffle(q.optionOrder)})))));
     nodes.push(button('回開考設定',setup));
     for(const [i,q] of questions.entries()){
       const quiz=q.concept.quiz,card=node('section');card.className='study-tool-card';
-      const heading=rich('h3','第 '+(i+1)+' 題 · '+q.concept.title);
+      const heading=rich('h3','第 '+(i+1)+' 題，'+q.concept.title);
       const badge=node('span',correct[i]?'✓':'✕');badge.className='quiz-result-badge '+(correct[i]?'is-correct':'is-wrong');
       badge.setAttribute('role','img');badge.setAttribute('aria-label',correct[i]?'答對':'答錯或未作答');heading.prepend(badge);
       card.append(heading,rich('p',quiz.prompt));
       if(quiz.diagram)card.append(LectureFigures.figure(quiz.diagram));
       if(q.reviewReason){const why=node('p',q.reviewReason);why.className='mock-review-reason';card.append(why);}
-      card.append(node('p','你的答案 '+labelOption(choices[i]??-1)+' · 正確答案 '+labelOption(q.optionOrder.indexOf(quiz.answer))));
+      card.append(node('p','你的答案 '+labelOption(choices[i]??-1)+'，正確答案 '+labelOption(q.optionOrder.indexOf(quiz.answer))));
       const review=result.meta.reviews?.[q.conceptId];
       if(review){
         const days=C.reviewIntervalDays(review,examDaysLeft);
@@ -180,11 +180,11 @@
         const right=original===quiz.answer,wrong=!right&&choices[i]===j;
         const row=node('div'),mark=node('span',right?'✓':wrong?'✕':'');
         row.className='mock-review-option'+(right?' is-correct':wrong?' is-wrong':'');mark.className='option-mark';mark.setAttribute('aria-hidden','true');
-        row.append(mark,rich('p',labelOption(j)+'. '+quiz.options[original]+' · '+quiz.explanations[original]));card.append(row);
+        row.append(mark,rich('p',labelOption(j)+'. '+quiz.options[original]+'，'+quiz.explanations[original]));card.append(row);
       });
       if(quiz.solution)card.append(rich('p',quiz.solution));
-      if(quiz.examShortcut)card.append(rich('p','考場速解 · '+quiz.examShortcut));
-      card.append(actions(button('前往原觀念複習 →',()=>revisit(q.conceptId)),button('複製本題給 AI 批改',async()=>{
+      if(quiz.examShortcut)card.append(rich('p','考場速解：'+quiz.examShortcut));
+      card.append(actions(button('前往原觀念複習',()=>revisit(q.conceptId)),button('複製本題給 AI 批改',async()=>{
         const prompt=['請逐步批改我的答案與推導。',quiz.prompt,...q.optionOrder.map((original,j)=>labelOption(j)+'. '+quiz.options[original]),'我的答案 '+labelOption(choices[i]??-1),'我的推導 '+(drafts[i]||'未填寫'),q.concept.sourceSummary].filter(Boolean).join('\n');
         try{await navigator.clipboard.writeText(prompt);BlanktimeLearningUI.toast('已複製題目與推導。');}
         catch{const input=node('textarea');input.readOnly=true;input.value=prompt;input.setAttribute('aria-label','可手動複製的批改指令');card.append(input);input.select();}
@@ -213,8 +213,8 @@
     if(!data.length)nodes.push(node('p','沒有符合條件的觀念。'));
     for(const row of data){
       const card=node('article');card.className='study-tool-card cheat-sheet-card';
-      const head=node('header');head.append(rich('h4',row.title),button('前往此觀念 →',()=>readConcept(cheat,cheatId,row.conceptId)));card.append(head);
-      card.append(rich('p',[row.chapterTitle,row.mastery||'未評估',row.mistake&&'錯題',row.starred&&'★ 收藏'].filter(Boolean).join(' · ')));
+      const head=node('header');head.append(rich('h4',row.title),button('前往此觀念',()=>readConcept(cheat,cheatId,row.conceptId)));card.append(head);
+      card.append(rich('p',[row.chapterTitle,row.mastery||'未評估',row.mistake&&'錯題',row.starred&&'★ 收藏'].filter(Boolean).join('，')));
       if(row.takeaway)card.append(rich('p',row.takeaway));
       for(const formula of row.formulas){const box=rich('div',formula);box.className='formula';card.append(box);}
       for(const [title,values] of [['核心重點',row.keys],['考場速解',row.shortcuts],['避雷提醒',row.alerts],['我的筆記',row.personalNote?[row.personalNote]:[]]]){

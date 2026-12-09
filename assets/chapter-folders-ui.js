@@ -169,7 +169,7 @@
       const progress=node('progress');progress.max=count||1;progress.value=done;progress.setAttribute('aria-label',group.name+'進度 '+done+' / '+count);
       head.append(fold,node('h3',group.name+'（'+members.length+' 章）'),progress);
       const actions=node('div',undefined,'dialog-actions hub-folder-actions');
-      actions.append(button('⚡ 只考這資料夾',()=>window.BlanktimeStudySession.openExam(context.id,'folder',{folderId:group.id})),button('📋 速查表',()=>window.BlanktimeStudySession.openCheat(context.id,{folderId:group.id})));
+      actions.append(button('只考這資料夾',()=>window.BlanktimeStudySession.openExam(context.id,'folder',{folderId:group.id})),button('速查表',()=>window.BlanktimeStudySession.openCheat(context.id,{folderId:group.id})));
       if(group.id!==unassigned&&members.length)actions.append(button('🎯 整資料夾題目複習',()=>window.BlanktimeLearningUI.copyChapterReview(context.id,group.name,group.chapterIds,true)));
       if(group.id!==unassigned){
         const index=folders.findIndex(r=>r.id===group.id),up=button('上移',()=>reorder(group.id,-1)),down=button('下移',()=>reorder(group.id,1));
