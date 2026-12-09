@@ -770,3 +770,24 @@ html.focus-pseudo-fullscreen .focus-fullscreen-btn{background:var(--surface);box
   .calendar-v2 #week-more-toggle::after{margin-left:4px;}
   .calendar-v2 .weekly-more-tools{top:100%;inset-inline:0;width:auto;}
 }
+/* 設定：備份分頁對齊、分頁列手機 2×2 */
+.settings-subhead{font-size:.875rem;font-weight:600;color:var(--muted);margin:22px 0 0;padding-top:14px;border-top:1px solid var(--line);}
+.settings-section>p:first-child+.settings-subhead{border-top:0;padding-top:0;}
+.settings-row{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;margin:12px 0;}
+.settings-section .settings-row>label{margin:0;}
+.settings-row select,.settings-row button{min-height:44px;box-sizing:border-box;}
+@media(max-width:760px){.settings-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));}.settings-tabs button{min-height:44px;}.settings-row>*{flex:1 1 100%;}.settings-row select{width:100%;}}
+/* 手機頂列：番茄鐘獨立一列，完整顯示專注項目 */
+@media(max-width:760px){
+  .bt-header{grid-template-columns:auto minmax(0,1fr) auto auto;grid-template-areas:'brand . sync settings' 'focus focus focus focus' 'nav nav nav nav';row-gap:6px;}
+  .bt-header-tools{display:contents;}
+  .bt-sync-status{grid-area:sync;}
+  .bt-settings-button{grid-area:settings;}
+  .bt-focus-hub{grid-area:focus;min-width:0;}
+  .bt-focus-hub .bt-focus-tab{flex:1;min-width:0;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:4px 10px;font-size:.875rem;}
+  .bt-focus-copy{display:flex;align-items:baseline;gap:8px;min-width:0;}
+  .bt-focus-copy [data-focus-target]{max-width:none;flex:0 1 auto;min-width:0;font-weight:600;}
+  .bt-focus-copy [data-timer-state]{flex:none;color:var(--muted);font-size:.75rem;white-space:nowrap;}
+  .bt-focus-tab [data-timer-value]{font-size:1rem;}
+  .bt-quick-actions button{white-space:nowrap;padding:4px 10px;font-size:.75rem;}
+}

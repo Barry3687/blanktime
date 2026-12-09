@@ -10,7 +10,7 @@
     for(const type of ['pointerup','pointercancel','pointerleave'])card.addEventListener(type,cancel);
     card.addEventListener('touchend',e=>{if(Date.now()<suppressUntil)e.preventDefault();cancel();},{passive:false});
     card.addEventListener('contextmenu',e=>{if(['touch','pen'].includes(pointer))e.preventDefault();});
-    card.addEventListener('click',e=>{if(action(e))return;if(Date.now()<suppressUntil||['touch','pen'].includes(pointer)){e.preventDefault();e.stopPropagation();return;}open();});
+    card.addEventListener('click',e=>{if(action(e))return;if(Date.now()<suppressUntil){e.preventDefault();e.stopPropagation();return;}open();});
     card.addEventListener('keydown',e=>{if(e.target===card&&['Enter',' '].includes(e.key)){e.preventDefault();open();}});
     return {cancel};
   }

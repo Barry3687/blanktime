@@ -22,7 +22,7 @@ let gestureClock=100,gestureTasks=new Map(),gestureSerial=0,opened=0;const gestu
 vm.runInNewContext(fs.readFileSync('assets/event-interactions.js','utf8'),{window:gestureWindow,Date:{now:()=>gestureClock},setTimeout:(fn,ms)=>{assert.equal(ms,480);gestureTasks.set(++gestureSerial,fn);return gestureSerial;},clearTimeout:id=>gestureTasks.delete(id)});
 const card=new GestureCard();gestureWindow.BlanktimeEventInteractions.bind(card,()=>opened++);const g={target:card,button:0,pointerType:'touch',clientX:20,clientY:20,preventDefault(){},stopPropagation(){}};
 card.emit('pointerdown',g);card.emit('pointermove',{...g,clientX:31});assert.equal(gestureTasks.size,0);assert.equal(opened,0);
-card.emit('pointerdown',g);card.emit('pointerup',g);card.emit('click',g);assert.equal(opened,0,'touch tap must not open detail');
-card.emit('pointerdown',g);{const [id,fn]=[...gestureTasks.entries()][0];gestureTasks.delete(id);fn();}assert.equal(opened,1);card.emit('touchend',g);card.emit('click',g);assert.equal(opened,1,'hold synthetic click must be suppressed');
-gestureClock+=1200;card.emit('pointerdown',{...g,pointerType:'mouse'});card.emit('click',g);assert.equal(opened,2);card.emit('keydown',{...g,key:'Enter'});assert.equal(opened,3);card.emit('pointerdown',{...g,pointerType:'pen'});card.emit('pointercancel',g);assert.equal(gestureTasks.size,0);
-console.log('PASS: event detail mouse/keyboard, 480ms touch/pen hold, movement cancellation, short-tap and synthetic-click suppression.');
+card.emit('pointerdown',g);card.emit('pointerup',g);card.emit('click',g);assert.equal(opened,1,'touch tap opens detail');
+card.emit('pointerdown',g);{const [id,fn]=[...gestureTasks.entries()][0];gestureTasks.delete(id);fn();}assert.equal(opened,2);card.emit('touchend',g);card.emit('click',g);assert.equal(opened,2,'hold synthetic click must be suppressed');
+gestureClock+=1200;card.emit('pointerdown',{...g,pointerType:'mouse'});card.emit('click',g);assert.equal(opened,3);card.emit('keydown',{...g,key:'Enter'});assert.equal(opened,4);card.emit('pointerdown',{...g,pointerType:'pen'});card.emit('pointercancel',g);assert.equal(gestureTasks.size,0);
+console.log('PASS: event detail mouse/keyboard, 480ms touch/pen hold, movement cancellation, touch tap opens, hold synthetic-click suppression.');
