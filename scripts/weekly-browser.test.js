@@ -24,7 +24,7 @@ tog.click();assert(tog.getAttribute('aria-expanded')==='true'&&w.getComputedStyl
 tog.click();d.getElementById('week-full').click();await wait();assert(d.getElementById('week-full').getAttribute('aria-pressed')==='true'&&shut(),'切回完整工作表後未收合');
 tog.click();d.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));assert(shut(),'Esc 未收合更多工具');
 const list=d.getElementById('course-list');assert(d.querySelector('.timetable.is-single-day')&&list.scrollWidth<=list.clientWidth+1&&d.documentElement.scrollWidth<=w.innerWidth,'手機單日工作表橫向溢出');
-{const frameTick=()=>new Promise(r=>w.requestAnimationFrame(()=>setTimeout(r,30)));w.scrollTo(0,0);d.getElementById('week-today').click();await frameTick();
+{const frameTick=()=>new Promise(r=>w.requestAnimationFrame(()=>setTimeout(r,30)));d.getElementById('weekly-copy-area').hidden=true;w.scrollTo(0,0);d.getElementById('week-today').click();await frameTick();
 assert(list.classList.contains('is-single-day-scroll')&&w.getComputedStyle(list).overflowY==='auto'&&list.scrollHeight>list.clientHeight+20,'手機單日工作表未改為內部垂直捲動');
 assert(['.tt-corner','.tt-heading'].every(s=>w.getComputedStyle(d.querySelector('.weekly-grid.is-single-day>'+s)).position==='sticky'),'單日欄首未固定於捲動區頂部');
 const mNow=new Date().getHours()*60+new Date().getMinutes(),jump=d.getElementById('week-jump-now');

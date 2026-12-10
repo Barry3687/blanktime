@@ -152,7 +152,7 @@ html.reading-large .learning-reading-area{font-size:1.125rem;}
 .hub-panel h2{font-size:1.15rem;margin:0 0 18px;}.hub-panel h3{font-size:1rem;margin-top:22px;}
 .hub-panel .learning-card-heading{flex-wrap:wrap;gap:8px;margin-bottom:18px;}.hub-panel .learning-card-heading h2{margin:0;}
 .hub-panel .bt-event{margin:12px 0;}.hub-panel .bt-event p{margin:4px 0;font-size:.875rem;}
-.hub-chapter{padding:16px 0;border-top:1px solid var(--line);}.hub-chapter>button{background:transparent;border:0;padding-left:0;text-align:left;font-weight:650;}.hub-chapter p{font-size:.875rem;color:var(--muted);}.hub-chapter label{display:flex;align-items:center;gap:12px;margin-top:14px;}.hub-chapter select{width:auto;min-width:120px;}
+.hub-chapter>button{background:transparent;border:0;padding-left:0;text-align:left;font-weight:650;}.hub-chapter p{font-size:.875rem;color:var(--muted);}.hub-chapter label{display:flex;align-items:center;gap:12px;margin-top:14px;}.hub-chapter select{width:auto;min-width:120px;}
 .hub-study-suggestion{border-left:3px solid var(--accent);background:var(--accent-soft);padding:12px;border-radius:0 8px 8px 0;}
 .learning-course-card{border-left:3px solid var(--accent);}.learning-card-deadline.is-urgent{color:var(--warn-ink);}
 #hub-plan-apply{margin-top:18px;}#hub-recent-toggle{font-size:.875rem;color:var(--muted);text-align:left;background:transparent;border:0;padding-left:0;}
@@ -197,7 +197,7 @@ html.reading-large .learning-reading-area{font-size:1.125rem;}
 .learning-hub-columns{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;}.hub-events-panel{padding-block:16px;}.hub-events-panel .learning-card-heading{margin-bottom:10px;}
 #hub-events{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:12px;}#hub-events>.bt-event{margin:0;}#hub-events>p{margin:0;color:var(--muted);font-size:.875rem;}
 .hub-chapters-panel{container-type:inline-size;}#hub-chapters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
-.hub-chapter{min-width:0;border:1px solid var(--line);padding:14px;border-radius:10px;background:var(--surface-2);}.hub-chapter-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;}.hub-chapter-heading>button{flex:1;text-align:left;background:transparent;border:0;padding:4px 0;font-weight:650;}.hub-chapter-heading label{margin:0;flex:0 0 auto;font-size:.8rem;display:block;}.hub-chapter-heading select{min-width:80px;max-width:110px;}.hub-chapter p{margin:10px 0;font-size:.8125rem;}.hub-chapter progress{height:5px;}
+.hub-chapter{min-width:0;}.hub-chapter-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;}.hub-chapter-heading>button{flex:1;min-width:0;overflow-wrap:anywhere;text-align:left;background:transparent;border:0;padding:4px 0;font-weight:650;}.hub-chapter-heading label{margin:0;flex:0 0 auto;font-size:.8rem;display:block;}.hub-chapter-heading select{min-width:80px;max-width:110px;}.hub-chapter p{margin:10px 0;font-size:.8125rem;}.hub-chapter progress{height:5px;}
 @container(max-width:660px){#hub-chapters{grid-template-columns:minmax(0,1fr);}}
 @media(max-width:760px){.learning-hub-main #learning-hub-header{flex-direction:column;gap:16px;}.hub-header-actions.dialog-actions{width:100%;}.hub-header-actions .bt-primary{flex:1;}#hub-chapters{grid-template-columns:minmax(0,1fr);}}
 
@@ -542,8 +542,10 @@ html:is([data-theme="white"],[data-theme="mist"],[data-theme="paper"],[data-them
 #learning-hub-header .hub-header-actions>button{min-height:40px;}
 #learning-hub-header .hub-due-review-btn{border-color:transparent;background:transparent;color:var(--accent);font-weight:600;}
 #learning-hub-header .learning-more-btn{min-width:40px;}
-/* 章節：一章一列，不用灰底卡片 */
-.hub-chapter{background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:14px 0;}
+/* 章節：每章細線框起，不用灰底 */
+.hub-chapter{background:transparent;border:1px solid var(--line-strong);border-radius:6px;padding:14px 16px;}
+/* 資料夾不再加框，只留上方細線與標題，避免框中框 */
+.hub-folder-group{border:0;border-top:1px solid var(--line);border-radius:0;padding:12px 0 0;}
 .hub-chapter progress{height:6px;accent-color:var(--accent);}
 .hub-events-panel .learning-card-heading,.hub-chapters-panel .learning-card-heading{align-items:center;}
 .hub-events-panel .learning-card-heading h2{font-size:var(--fs-section,1rem);}
