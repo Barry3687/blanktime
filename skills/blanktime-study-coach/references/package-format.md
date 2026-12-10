@@ -25,6 +25,7 @@
 - `sections` 每筆含 `title`、`blocks`；`origin` 選填（非空字串，勿每節重複）；`collapsible` 只有 `true` 才收合。正文嚴格依陣列順序。
 - `quiz`：`prompt`、`options`（四個不重複字串）、`answer`（0–3）、`hint`、`explanations`（四個字串）；選填 `solution`、`examShortcut`（作答後顯示）、`derivationPrompt`（不洩漏正解）、`diagram`。網站確定性判分，不因答對自動升級熟悉度；推導只有實際批改後才能標記已批改。
 - `practice`（選填）：`{"prompt":"短題","referenceSteps":["步驟1"],"examShortcut":"精簡寫法","diagram":{…}}`；referenceSteps 也可為非空字串。
+- 題目需看圖才能無歧義作答時，`quiz.diagram`／`practice.diagram` **必填**（格式同下方 SVG 區塊，欄位不變）；規則與範例見 [需圖題目必附 SVG](diagram-required.md)。
 - 四種 track 共用格式，不新增必填欄位。
 
 ## 區塊

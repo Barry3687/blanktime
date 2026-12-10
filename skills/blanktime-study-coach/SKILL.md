@@ -13,7 +13,7 @@ description: 將參考教材或從零自學目標整理為留白日程繁體中�
 4. **每批交付**：跑驗證 → 寫檔 → 用 4～6 行回報＋進度行。
 5. **全部完成**：列出完整下載清單；使用者說「合併」才用程式合併。
 
-格式與合併細節：[教材包格式](references/package-format.md)；匯入與驗收：[同步與驗收](references/sync.md)。
+格式與合併細節：[教材包格式](references/package-format.md)；需圖題目規則與範例：[需圖題目必附 SVG](references/diagram-required.md)；匯入與驗收：[同步與驗收](references/sync.md)。
 
 ## 來源
 
@@ -104,13 +104,27 @@ description: 將參考教材或從零自學目標整理為留白日程繁體中�
 
 ## 圖解
 
-電路、場線、幾何、波形、分布、指板、鍵盤、節奏格與流程適合 SVG：黑底 `#0D0E12` 或透明，主線 `#F4F4F6`、輔助 `#8C92A4`、方向藍 `#58A6FF`；色塊須有文字標籤。附清楚 alt 與 caption。每批只畫最需要的 1～3 課。複雜 3D（球座標、空間微元）改畫雙 2D 投影／剖面（如 $xy$ 俯視看 $\phi$＋$rz$ 剖面看 $\theta$），標籤不壓線，caption 說明各軸與箭頭。`quiz.diagram`／`practice.diagram` 只畫已知條件，不洩漏答案。
+電路、場線、幾何、波形、分布、指板、鍵盤、節奏格與流程適合 SVG：黑底 `#0D0E12` 或透明，主線 `#F4F4F6`、輔助 `#8C92A4`、方向藍 `#58A6FF`；色塊須有文字標籤。附清楚 alt 與 caption。正文圖解每批挑最需要的 1～3 課；需圖題目不受此限。複雜 3D（球座標、空間微元）改畫雙 2D 投影／剖面（如 $xy$ 俯視看 $\phi$＋$rz$ 剖面看 $\theta$），標籤不壓線，caption 說明各軸與箭頭。`quiz.diagram`／`practice.diagram` 只畫已知條件，不洩漏答案。
+
+**硬性規則：凡題目或情境需要看圖才能無歧義作答，一律必須附 SVG 圖解，不得只用文字描述。** 電路（分壓、戴維寧／諾頓、串並聯、運算放大器、RC／RL）、幾何、向量、受力、斜面、滑輪、光路、函數圖形、數線、座標、機率樹、流程圖、狀態圖、時序圖、資料結構圖等皆適用（不限於此）。
+
+- 沿用既有欄位：四選一放 `quiz.diagram`、「換你試試看」放 `practice.diagram`、正文放 `{"type":"diagram","kind":"svg"}` 區塊；不新增欄位。
+- 題幹文字仍完整，但用圖上標號（$V_{in}$、節點 N、端子 A、B）取代「上方／下方」等空間描述；元件值、節點名、端子、參考方向與極性都標在圖上，explanations 依這些標號指出對錯。
+- 所求量寫成式子（「$V_{th} = V_A - V_B$」），不寫「以 A 對 B 為正」。
+- 刻意放的干擾元件（如開路端子上的串聯電阻）要在 solution 與對應 explanation 講明為何不影響答案。
+- 細則、自查方式與正確範例（10 V 分壓經 4 kΩ 到開路端子 A，$V_{th} = 6\ \mathrm{V}$）見 [需圖題目必附 SVG](references/diagram-required.md)。
 
 嚴守 [SVG 安全白名單](scripts/svg-safety.js)（≤ 40960 bytes、無腳本／style／事件／外連）。照 [chalkboard-package.json](examples/chalkboard-package.json) 的深度寫；minimal-package.json 只是舊格式範例，不要模仿。
 
 ## 驗證
 
 `node skills/blanktime-study-coach/scripts/validate-package.cjs --strict <教材包.json>`（領域判斷不準時加 `--track=language` 等）。抓段落過淺、解析敷衍、hint 洩題、詳解與速解互抄、理工章後半段縮水。
+
+**交付前產出檢查清單**（驗證器不檢查「該不該有圖」，須人工逐項做）：
+
+- [ ] 驗證器 `--strict` 通過，所有 SVG 過 `diagram-validation.js`／`svg-safety.js`。
+- [ ] **逐題自查：這題少了圖會不會有人看不懂？會就補圖。** quiz 與 practice 都要查；缺圖視為不合格，不得交付。
+- [ ] 題幹、選項與解析用到的標號都在圖上；所求量以式子定義；干擾元件已說明。
 
 門檻是下限不是目標：沒過就補實質內容（例題步驟、陷阱、比較），不准用客套話灌字數；修 2 次仍不過就縮小本批重寫，不准砍內容。通過不代表內容與頁次已核對。
 
