@@ -22,6 +22,8 @@ class OfflineHandler(SimpleHTTPRequestHandler):
         super().end_headers()
 
 if __name__ == '__main__':
+    # Windows refuses connections past the listen backlog (default 5); a page loading dozens of assets at once then loses random files.
+    ThreadingHTTPServer.request_queue_size = 128
     root = Path(__file__).resolve().parents[1]
     print('Offline-resource QA: http://127.0.0.1:8766/ (external resources blocked)', flush=True)
     ThreadingHTTPServer(('127.0.0.1', 8766), partial(OfflineHandler, directory=str(root))).serve_forever()

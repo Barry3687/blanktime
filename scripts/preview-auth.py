@@ -57,6 +57,8 @@ class AuthPreview(SimpleHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    # Windows refuses connections past the listen backlog (default 5); a page loading dozens of assets at once then loses random files.
+    ThreadingHTTPServer.request_queue_size = 128
     server = ThreadingHTTPServer(("127.0.0.1", 8765), partial(AuthPreview, directory=str(ROOT)))
     print("Local Auth QA: " + ORIGIN, flush=True)
     print("Real Google sign-in; production config remains unchanged.", flush=True)
