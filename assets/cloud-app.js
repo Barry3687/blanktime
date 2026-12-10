@@ -82,6 +82,8 @@
     // Clearing completed IDs and the last lesson are separate storage events.
     // Keep the reset intent until its write is acknowledged.
     if(kind==='progress'&&old?.reset)pending[key].reset=true;
+    // 進度用三方合併：記下排入時看到的雲端版本，推送時才分得出「對方刪掉」與「我新增」。
+    if(kind==='progress')pending[key].basePayload=old?old.basePayload??null:remote?.payload??null;
     savePending();note('保存中');void flush();
   }
   async function flush(){
@@ -104,7 +106,9 @@ return C.resolve(remote,item.payload,item.baseCourse);
               return {...cleanProgress(item.id,payload),generation:item.version};
             }
             if((remote?.generation||'initial')!==item.baseGeneration&&!item.metaOnly)throw Error('另一台裝置重設過進度，請核對本機紀錄後重試。');
-            return {...cleanProgress(item.id,api.mergeProgress(item.metaOnly&&(remote?.generation||'initial')!==item.baseGeneration?{studyMeta:{notes:item.payload.studyMeta?.notes,bookmarks:item.payload.studyMeta?.bookmarks,folders:item.payload.studyMeta?.folders,chapterFolders:item.payload.studyMeta?.chapterFolders,courseNotes:item.payload.studyMeta?.courseNotes}}:item.payload,remote)),generation:remote?.generation||'initial'};
+            // 只同步筆記的局部推送沒有完整理解清單，不能拿基準判斷刪除。
+            const partial=item.metaOnly&&(remote?.generation||'initial')!==item.baseGeneration;
+            return {...cleanProgress(item.id,api.mergeProgress(partial?{studyMeta:{notes:item.payload.studyMeta?.notes,bookmarks:item.payload.studyMeta?.bookmarks,folders:item.payload.studyMeta?.folders,chapterFolders:item.payload.studyMeta?.chapterFolders,courseNotes:item.payload.studyMeta?.courseNotes}}:item.payload,remote,partial?null:item.basePayload)),generation:remote?.generation||'initial'};
           }
           if(item.kind==='mastery') {
             if(item.purge||purged(item.id)||C?.status(repository().snapshot('course',item.id)?.payload)==='purged')return {_coursePurged:item.payload._coursePurged||'purged'};
@@ -166,7 +170,7 @@ return C.resolve(remote,item.payload,item.baseCourse);
       }
       if(key==='blanktime:planner:v1'&&newValue){
         const previous=pending['schedule:shared'],state=JSON.parse(newValue),before=JSON.parse(oldValue||'null')||window.BlanktimePlannerCore.blank();
-        const protectPlanDeletes=[...new Set([...(previous?.protectPlanDeletes||[]),...(['chapter-delete','chapter-merge'].includes(source)?before.events.filter(e=>e.type==='study'&&e.source==='plan'&&state.tombstones.includes(e.id)&&!before.tombstones.includes(e.id)).map(e=>e.id):[])])];
+        const protectPlanDeletes=[...new Set([...(previous?.protectPlanDeletes||[]),...(['chapter-delete','chapter-merge','chapter-merge-reset'].includes(source)?before.events.filter(e=>e.type==='study'&&e.source==='plan'&&state.tombstones.includes(e.id)&&!before.tombstones.includes(e.id)).map(e=>e.id):[])])];
         const changed=new Set(state.events.filter(e=>!window.BlanktimeValue.equal(e,before.events.find(row=>row.id===e.id))).map(e=>e.id));
         const autoExamIds=source==='exam-auto'?[...new Set([...(previous?.autoExamIds||[]),...changed])]: (previous?.autoExamIds||[]).filter(id=>!changed.has(id));
         queue('schedule','shared',state,{baseState:previous?.baseState||before,protectPlanDeletes,autoExamIds});
@@ -175,7 +179,7 @@ return C.resolve(remote,item.payload,item.baseCourse);
       const metaId=key.match(/^blanktime:study-meta:([a-z0-9][a-z0-9:-]{0,159})$/)?.[1];
       if(progress||metaId){const id=progress?.[1]||metaId,completed=JSON.parse(store.getItem(pk(id))||'[]'),studyMeta=JSON.parse(store.getItem(sm(id))||'{}'),payload={completed,lastId:store.getItem(pk(id)+':last')};
         if(Object.keys(studyMeta).length)payload.studyMeta=studyMeta;
-        queue('progress',id,payload,{metaOnly:!!metaId&&(!pending['progress:'+id]||pending['progress:'+id].metaOnly===true),reset:source==='study-reset'||!!progress&&!progress[2]&&completed.length===0&&!['chapter-delete','chapter-merge'].includes(source)});
+        queue('progress',id,payload,{metaOnly:!!metaId&&(!pending['progress:'+id]||pending['progress:'+id].metaOnly===true),reset:source==='study-reset'||!!progress&&!progress[2]&&completed.length===0&&!['chapter-delete','chapter-merge','chapter-merge-reset'].includes(source)});
       }
       const mastery=key.match(/^blanktime:mastery:([a-z0-9-]+)$/);
       if(mastery){const current=JSON.parse(newValue||'{}'),base=JSON.parse(oldValue||'{}'),patch={};for(const id of new Set([...Object.keys(base),...Object.keys(current)]))if(base[id]!==current[id])patch[id]=Object.hasOwn(current,id)?current[id]:null;const prior=pending['mastery:'+mastery[1]];queue('mastery',mastery[1],current,{patch:{...(prior?.patch||{}),...patch},base:prior?.base||base});}

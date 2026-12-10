@@ -104,6 +104,7 @@ dialog{color:var(--ink);background:var(--surface);border:1px solid var(--line-st
 .prompt-chapter-tools>span{margin-right:auto;font-variant-numeric:tabular-nums;}
 .prompt-chapter-tools button{min-height:36px;padding:4px 12px;}
 .prompt-chapter-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 16px;max-height:260px;overflow-y:auto;overscroll-behavior:contain;}
+#material-import-dialog .prompt-chapter-option{margin:0;}
 .material-wizard .prompt-chapter-option{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;min-height:40px;padding:0 8px;border-radius:var(--r-control);cursor:pointer;}
 .material-wizard .prompt-chapter-option:hover{background:var(--surface-2);}
 .prompt-chapter-option input{width:18px;height:18px;margin:0;accent-color:var(--accent);}

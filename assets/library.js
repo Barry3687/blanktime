@@ -103,7 +103,7 @@
     if(target.mode==='merge'){
       const summary=core.mergeChapters(target.existing,pkg,{validatePackage:window.BlanktimeValidate}),clean=core.removeConceptPlans(schedule,targetId,summary.removedConceptIds);
       const removed=new Set(summary.removedConceptIds);
-      return {pkg:summary.mergedPkg,incoming:pkg,input,counts:window.BlanktimeValidate(summary.mergedPkg),targetId,mode:'merge',baseRevision:target.existing.revision,basePackage:target.existing,summary,removedPlans:clean.removedEventIds.length,removedProgress:data.progress(targetId).filter(id=>removed.has(id)).length};
+      return {pkg:summary.mergedPkg,incoming:pkg,input,counts:window.BlanktimeValidate(summary.mergedPkg),targetId,mode:'merge',baseRevision:target.existing.revision,basePackage:target.existing,summary,removedPlans:clean.removedEventIds.length,removedProgress:data.progress(targetId).filter(id=>removed.has(id)).length,resetProgress:data.progress(targetId).filter(id=>summary.resetConceptIds.includes(id)).length,resetReviews:Object.keys(data.studyMeta(targetId).reviews||{}).filter(id=>summary.resetConceptIds.includes(id)).length};
     }
     const result=core.prepareMaterialImport(pkg,lib,schedule,targetId);if(result.pkg.courseId!==pkg.courseId)window.BlanktimeValidate(result.pkg);
     const base=target.existing||lib.courses[result.pkg.courseId]||null,incomingLessonIds=new Set(result.pkg.lessons.map(l=>l.id));
@@ -126,10 +126,12 @@
       host.append(text('h3',row?.title||pkg.title),text('p',`${counts.chapters} 章 · ${counts.concepts} 個觀念`));
       if(result.mode!=='merge')host.append(text('p','即將為「'+(row?.title||pkg.title)+'」加入 '+counts.chapters+' 章（共 '+counts.concepts+' 個觀念）。'+(result.basePackage?'本輪為整份取代，請先核對章節清單與上方警告。':'確認前不會變更其他課程；加入後即可開始學習。')));
       if(result.mode==='merge'){
-        const kept=result.summary.removedConceptIds.length===0?'原有章節與學習進度完整保留。':'其他章節與仍存在觀念的進度保留；本章移除內容會依下方摘要清理。';host.append(text('p','即將為「'+(row?.title||pkg.title)+'」新增 '+result.summary.addedChapters.length+' 章／更新 '+result.summary.updatedChapters.length+' 章（本批共 '+result.incoming.lessons.reduce((n,l)=>n+l.concepts.length,0)+' 個觀念）。'+kept));
+        const kept=result.summary.resetChapters.length?'內容有變的章要重新學，其他章節與熟悉度保留。':result.summary.removedConceptIds.length===0?'原有章節與學習進度完整保留。':'其他章節與仍存在觀念的進度保留；本章移除內容會依下方摘要清理。';host.append(text('p','即將為「'+(row?.title||pkg.title)+'」新增 '+result.summary.addedChapters.length+' 章／更新 '+result.summary.updatedChapters.length+' 章（本批共 '+result.incoming.lessons.reduce((n,l)=>n+l.concepts.length,0)+' 個觀念）。'+kept));
         host.append(text('p',`合併至「${row?.title||pkg.title}」・保留識別碼 ${pkg.courseId}`));
         const names=ids=>ids.map(id=>pkg.lessons.find(l=>l.id===id).title).join('、')||'無';
         host.append(text('p','新增章節：'+names(result.summary.addedChapters)),text('p','原地更新：'+names(result.summary.updatedChapters)),text('p',`保留其他 ${result.summary.retainedChapters} 章；移除 ${result.summary.removedConceptIds.length} 個舊觀念，清理 ${result.removedProgress} 筆理解紀錄、${result.removedPlans} 筆未開始自動排程；其餘進度與熟悉度保留。`));
+        if(result.summary.resetChapters.length){const r=result.summary.resetChapters.map(id=>{const l=pkg.lessons.find(x=>x.id===id);return l.title+'（'+l.concepts.length+' 課）';}).join('、');host.append(text('p',`將重置理解進度：${r}。清除 ${result.resetProgress} 筆理解紀錄與 ${result.resetReviews} 筆複習排程；熟悉度、錯題本與已完成的讀書紀錄保留。`));}
+        else if(result.summary.updatedChapters.length)host.append(text('p','更新的章節內容與原本相同，理解進度不重置。'));
       }
       if(result.reason==='removed')host.append(text('p','原教材識別碼（'+result.originalId+'）曾永久清除，為避免與舊裝置紀錄衝突，本次匯入將自動改用新識別碼 '+pkg.courseId+'（課程名稱與全部章節不變）。原始 JSON 文字不會被改寫。'));
       if(result.reason==='trash'){

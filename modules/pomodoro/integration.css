@@ -14,9 +14,17 @@ header .top-right{position:static;}.settings-head small{display:none;}
 @media(max-width:760px){.timer .screen-top,.timer .progress-info{font-size:11px!important;}.timer .key{font-size:12px!important;}}
 
 @media (max-width:760px) {
-  .app {--mobile-prop-bottom:calc(var(--work-width,60vw) / 1.5 + 8px)}
-  .app .timer {right:8px!important;bottom:var(--mobile-prop-bottom)!important;width:min(56%,290px)!important;height:auto!important}
-  .app .journal {left:8px!important;bottom:var(--mobile-prop-bottom)!important;width:min(37%,185px)!important;height:auto!important}
+  /* 手機版不畫手：寫字與筆電前景都收起，計時器與日誌直接放在桌面上。 */
+  .app .workspace {display:none!important}
+  .app {--mobile-prop-bottom:var(--prop-bottom,18px)}
+  .app .timer {right:8px!important;bottom:var(--mobile-prop-bottom)!important;width:min(52%,290px)!important;height:auto!important}
+  .app .journal {left:8px!important;bottom:var(--mobile-prop-bottom)!important;width:min(43%,210px)!important;height:auto!important}
+  /* 手機立牌：字級不低於可讀大小，收起日期行，讓標題與三個數字完整放進牌面。 */
+  .app .journal .sign-content {top:22%!important;height:54%!important;gap:4px!important}
+  .app .journal h3 {font-size:12px!important;line-height:1.25!important}
+  .app .journal .stat strong {font-size:20px!important}
+  .app .journal .stat span {font-size:11px!important;margin-top:2px!important}
+  .app .journal footer {display:none!important}
   .timer .time {font-size:clamp(27px,14cqw,40px)!important}
   .timer .key {font-size:clamp(8px,4cqw,12px)!important}
   .timer .screen-top,.timer .progress-info {font-size:clamp(7px,3.4cqw,11px)!important}

@@ -54,7 +54,12 @@
     const pk='blanktime:learning:progress:'+targetCourseId,sk='blanktime:planner:v1',removed=new Set(result.removedConceptIds),last=store.getItem(pk+':last');
     const schedule=JSON.parse(store.getItem(sk)||'null')||window.BlanktimePlannerCore.blank(),clean=window.BlanktimeLearningCore.removeConceptPlans(schedule,targetCourseId,result.removedConceptIds,now);
     next.courses[targetCourseId]=result.mergedPkg;if(next.states[targetCourseId])next.states[targetCourseId].package=result.mergedPkg;
-    store.batch([[KEY,JSON.stringify(next)],[pk,JSON.stringify(progress(targetCourseId).filter(id=>!removed.has(id)))],[pk+':last',removed.has(last)?null:last],[sk,JSON.stringify(clean.schedule)],...(store.getItem(metaKey(targetCourseId))!==null?[metaEntry(targetCourseId,result.mergedPkg)]:[])],'chapter-merge');
+    // 內容有變的章：清掉理解進度、上次位置、舊版答題快取與 SM-2 複習排程；熟悉度與錯題本保留。
+    const reset=new Set(result.resetConceptIds),drop=id=>removed.has(id)||reset.has(id),qk='blanktime:quiz-state:'+targetCourseId;
+    const meta=studyMeta(targetCourseId);if(reset.size&&meta.reviews)for(const id of reset)delete meta.reviews[id];
+    let quiz=null;try{quiz=JSON.parse(store.getItem(qk)||'null');}catch{}
+    const quizEntry=reset.size&&quiz&&typeof quiz==='object'?[[qk,JSON.stringify(Object.fromEntries(Object.entries(quiz).filter(([id])=>!reset.has(id))))]]:[];
+    store.batch([[KEY,JSON.stringify(next)],[pk,JSON.stringify(progress(targetCourseId).filter(id=>!drop(id)))],[pk+':last',drop(last)?null:last],[sk,JSON.stringify(clean.schedule)],...quizEntry,...(store.getItem(metaKey(targetCourseId))!==null?[metaEntry(targetCourseId,result.mergedPkg,meta)]:[])],reset.size?'chapter-merge-reset':'chapter-merge');
     window.dispatchEvent(new Event('blanktime:library-refresh'));return {...result,removedEventIds:clean.removedEventIds};
   }
   function deleteChapter(courseId,chapterId,now=Date.now()){

@@ -56,10 +56,19 @@
       const next=this.queue.then(task);this.queue=next.catch(()=>{});return next;
     }
   }
-  function mergeProgress(local,remote) {
-    const ids=[...new Set([...(remote?.completed || []),...(local?.completed || [])])];
+  // base is the remote payload this device last saw. With it, an item present in base but missing on
+  // one side was removed there (e.g. a chapter update reset its progress) and is not merged back.
+  function mergeProgress(local,remote,base=null) {
+    const has=(doc,id)=>(doc?.completed||[]).includes(id),removed=id=>base&&has(base,id)&&(!has(local,id)||!has(remote,id));
+    const ids=[...new Set([...(remote?.completed || []),...(local?.completed || [])])].filter(id=>!removed(id));
     const result={completed:ids,lastId:local?.lastId || remote?.lastId || null};
-    if(local?.studyMeta||remote?.studyMeta){const M=scope.BlanktimeStudyMeta||(typeof module!=='undefined'?require('../assets/study-meta.js'):null);const meta=M.merge(local?.studyMeta,remote?.studyMeta);if(Object.keys(meta).length)result.studyMeta=meta;}
+    if(local?.studyMeta||remote?.studyMeta){const M=scope.BlanktimeStudyMeta||(typeof module!=='undefined'?require('../assets/study-meta.js'):null);const meta=M.merge(local?.studyMeta,remote?.studyMeta);
+      const old=base?.studyMeta?.reviews;
+      if(old&&meta.reviews){for(const [id,row] of Object.entries(old)){const l=local?.studyMeta?.reviews?.[id],r=remote?.studyMeta?.reviews?.[id];
+        // Removed on one side and not reviewed again on the other since base: drop it.
+        const kept=l||r;if((!l||!r)&&!(kept&&kept.updatedAt>row.updatedAt))delete meta.reviews[id];}
+        if(!Object.keys(meta.reviews).length)delete meta.reviews;}
+      if(Object.keys(meta).length)result.studyMeta=meta;}
     return result;
   }
   function mergeRecords(a=[],b=[]) {

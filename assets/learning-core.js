@@ -278,9 +278,11 @@
     validate(existing);validate(incoming); // Incoming prerequisites must be valid without help from the old package.
     const prefixes=new Map(),prefix=id=>id.match(/^ch(\d{2})-/)?.[1];
     for(const chapter of [...existing.lessons,...incoming.lessons]){const key=prefix(chapter.id),used=prefixes.get(key);if(used&&used!==chapter.id)throw Error('章號 ch'+key+' 已使用章節 ID「'+used+'」；請沿用相同章節 ID 原地更新，或改用未使用的章號（本次為「'+chapter.id+'」）。');prefixes.set(key,chapter.id);}
-    const lessons=new Map(existing.lessons.map(l=>[l.id,l])),study=new Map(existing.study.map(c=>[c.chapterId,c])),addedChapters=[],updatedChapters=[],removedConceptIds=[];
+    const lessons=new Map(existing.lessons.map(l=>[l.id,l])),study=new Map(existing.study.map(c=>[c.chapterId,c])),addedChapters=[],updatedChapters=[],removedConceptIds=[],resetChapters=[],resetConceptIds=[];
     const changed=new Set(incoming.lessons.map(l=>l.id));
-    for(const chapter of incoming.lessons){const old=lessons.get(chapter.id);if(old){updatedChapters.push(chapter.id);const kept=new Set(chapter.concepts.map(c=>c.id));removedConceptIds.push(...old.concepts.filter(c=>!kept.has(c.id)).map(c=>c.id));}else addedChapters.push(chapter.id);lessons.set(chapter.id,chapter);}
+    for(const chapter of incoming.lessons){const old=lessons.get(chapter.id);if(old){updatedChapters.push(chapter.id);const kept=new Set(chapter.concepts.map(c=>c.id));removedConceptIds.push(...old.concepts.filter(c=>!kept.has(c.id)).map(c=>c.id));
+        // 內容有變的章：仍存在的觀念要重新學（理解進度與複習排程重置，熟悉度保留）；內容完全相同就不動。
+        if(!samePackage(old,chapter)){resetChapters.push(chapter.id);resetConceptIds.push(...old.concepts.filter(c=>kept.has(c.id)).map(c=>c.id));}}else addedChapters.push(chapter.id);lessons.set(chapter.id,chapter);}
     for(const chapter of incoming.study)study.set(chapter.chapterId,chapter);
     let mergedPkg={...existing};mergedPkg.lessons=[...lessons.values()].sort((a,b)=>Number(prefix(a.id))-Number(prefix(b.id)));mergedPkg.study=mergedPkg.lessons.map(l=>study.get(l.id));
     const order=new Map(mergedPkg.lessons.flatMap(l=>l.concepts).map((c,i)=>[c.id,i]));
@@ -288,7 +290,7 @@
     mergedPkg.warnings=[...new Set([...existing.warnings,...incoming.warnings])];mergedPkg.revision=incoming.revision;
     mergedPkg=automaticRevision(existing,mergedPkg);
     validate(mergedPkg);
-    return {mergedPkg,addedChapters,updatedChapters,removedConceptIds,retainedChapters:existing.lessons.length-updatedChapters.length};
+    return {mergedPkg,addedChapters,updatedChapters,removedConceptIds,resetChapters,resetConceptIds,retainedChapters:existing.lessons.length-updatedChapters.length};
   }
   function removeConceptPlans(schedule,courseId,conceptIds,now=Date.now()){
     if(!Number.isFinite(now))throw Error('排程檢查時間錯誤');const removedIds=new Set(conceptIds),out=JSON.parse(JSON.stringify(schedule));
