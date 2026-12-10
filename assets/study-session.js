@@ -185,7 +185,7 @@
       if(quiz.solution)card.append(rich('p',quiz.solution));
       if(quiz.examShortcut)card.append(rich('p','考場速解：'+quiz.examShortcut));
       card.append(actions(button('前往原觀念複習',()=>revisit(q.conceptId)),button('複製本題給 AI 批改',async()=>{
-        const prompt=['請逐步批改我的答案與推導。',quiz.prompt,...q.optionOrder.map((original,j)=>labelOption(j)+'. '+quiz.options[original]),'我的答案 '+labelOption(choices[i]??-1),'我的推導 '+(drafts[i]||'未填寫'),q.concept.sourceSummary].filter(Boolean).join('\n');
+        const prompt=['請用繁體中文批改我這題模擬考：先判斷答案對錯，再逐步檢查推導，指出正確處與第一個錯誤並補上缺少的步驟，不要只給答案。','觀念：'+q.concept.title,'題目：'+quiz.prompt,...q.optionOrder.map((original,j)=>labelOption(j)+'. '+quiz.options[original]),'我的答案：'+labelOption(choices[i]??-1),'我的推導：'+(drafts[i]||'未填寫'),q.concept.sourceSummary&&'來源：'+q.concept.sourceSummary].filter(Boolean).join('\n');
         try{await navigator.clipboard.writeText(prompt);BlanktimeLearningUI.toast('已複製題目與推導。');}
         catch{const input=node('textarea');input.readOnly=true;input.value=prompt;input.setAttribute('aria-label','可手動複製的批改指令');card.append(input);input.select();}
       })));

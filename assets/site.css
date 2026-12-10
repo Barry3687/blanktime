@@ -96,7 +96,20 @@ dialog{color:var(--ink);background:var(--surface);border:1px solid var(--line-st
 .material-wizard-tabs button[aria-selected=true]{border-color:var(--accent);background:var(--accent-soft);color:var(--ink);}
 .material-wizard .material-go-import-row{justify-content:flex-end;}
 .material-step h3{display:flex;align-items:center;gap:10px;margin:0;font-size:1.1rem;}.material-step-number{display:inline-grid;place-items:center;flex:0 0 30px;width:30px;height:30px;border-radius:50%;background:var(--accent-soft);color:var(--ink);font-variant-numeric:tabular-nums;}
-.material-wizard label{display:grid;gap:8px;min-width:0;}.material-prompt-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;}
+.material-wizard label{display:grid;gap:8px;min-width:0;}
+/* 更新現有課程：勾一章或多章（細線分隔，不加卡片框） */
+.prompt-chapter-picker{margin:0;padding:12px 0 0;border:0;border-top:1px solid var(--line);min-width:0;}
+.prompt-chapter-picker>legend{padding:0;font-weight:600;}
+.prompt-chapter-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0 8px;}
+.prompt-chapter-tools>span{margin-right:auto;font-variant-numeric:tabular-nums;}
+.prompt-chapter-tools button{min-height:36px;padding:4px 12px;}
+.prompt-chapter-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 16px;max-height:260px;overflow-y:auto;overscroll-behavior:contain;}
+.material-wizard .prompt-chapter-option{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;min-height:40px;padding:0 8px;border-radius:var(--r-control);cursor:pointer;}
+.material-wizard .prompt-chapter-option:hover{background:var(--surface-2);}
+.prompt-chapter-option input{width:18px;height:18px;margin:0;accent-color:var(--accent);}
+.prompt-chapter-option>span:nth-child(2){overflow-wrap:anywhere;}
+.prompt-chapter-option>span:last-child{color:var(--muted);font-size:.8125rem;font-variant-numeric:tabular-nums;}
+@media(max-width:600px){.prompt-chapter-list{grid-template-columns:minmax(0,1fr);}}.material-prompt-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;}
 .material-wizard input,.material-wizard select,.material-wizard textarea{box-sizing:border-box;width:100%;min-width:0;max-width:100%;min-height:44px;}.material-wizard [hidden]{display:none!important;}.material-wizard p{margin:0;overflow-wrap:anywhere;}
 .material-wizard button,.material-wizard a,.material-wizard summary{overflow-wrap:anywhere;white-space:normal;}.material-wizard .dialog-actions{margin:0;gap:10px;}.material-ai-actions a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 14px;border:1px solid var(--line-strong);border-radius:9px;background:var(--surface-2);color:var(--ink);text-decoration:none;box-sizing:border-box;}.material-ai-actions a:hover{background:var(--surface-3);}
 .package-dropzone{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;width:100%;min-height:145px;padding:22px;border:2px dashed var(--line-strong);border-radius:12px;background:var(--surface-2);color:var(--ink);text-align:center;}.package-dropzone span{color:var(--muted);}.package-dropzone:hover,.package-dropzone.is-dragover{border-color:var(--accent);background:var(--accent-soft);}.package-dropzone:focus-visible,.material-ai-actions a:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}

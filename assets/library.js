@@ -13,11 +13,17 @@
   }
   function reloadLearning() { window.BlanktimeLearningUI.home(); }
   function invalidate() { $('package-use-filename-field').hidden=true; pending = null; pendingContext = null; $('package-confirm').hidden = true; $('package-preview').replaceChildren(); }
-  let transferId=0,promptSignature='';
+  let transferId=0,promptSignature='',updateCourse='';const updatePicked=new Set();
   function currentPromptOptions(){
     const id=$('material-target').value,row=window.BlanktimeLearningUI.catalog().find(r=>r.courseId===id),pkg=data.library().courses[id]||null;
     const base=location.href||(location.origin+location.pathname);
-    return {courseTitle:row?.title||pkg?.title||'',courseId:id,existingPkg:pkg,track:$('prompt-track').value||'stem',hasSource:$('prompt-source').value!=='none',source:$('prompt-source').value||'provided',videoUrls:$('prompt-videos').value||'',action:$('prompt-action').value||'roadmap',rewriteChapterId:$('prompt-rewrite-chapter').value,goalText:$('prompt-goal').value||'',pace:$('prompt-pace').value||'auto',skillUrl:new URL('skills/blanktime-study-coach/SKILL.md',base).href,exampleUrl:new URL('skills/blanktime-study-coach/examples/chalkboard-package.json',base).href};
+    return {courseTitle:row?.title||pkg?.title||'',courseId:id,existingPkg:pkg,track:$('prompt-track').value||'stem',hasSource:$('prompt-source').value!=='none',source:$('prompt-source').value||'provided',videoUrls:$('prompt-videos').value||'',action:$('prompt-action').value||'roadmap',rewriteChapterId:$('prompt-rewrite-chapter').value,goalText:$('prompt-goal').value||'',pace:$('prompt-pace').value||'auto',updateChapterIds:[...updatePicked],skillUrl:new URL('skills/blanktime-study-coach/SKILL.md',base).href,exampleUrl:new URL('skills/blanktime-study-coach/examples/chalkboard-package.json',base).href};
+  }
+  function renderUpdateChapters(chapters){
+    const list=$('prompt-update-chapters');list.replaceChildren();
+    for(const chapter of chapters){const label=text('label',''),box=document.createElement('input');label.className='prompt-chapter-option';box.type='checkbox';box.value=chapter.id;box.checked=updatePicked.has(chapter.id);
+      box.addEventListener('change',()=>{if(box.checked)updatePicked.add(chapter.id);else updatePicked.delete(chapter.id);refreshPrompt();});
+      label.append(box,text('span',chapter.title),text('span',(chapter.concepts||[]).length+' 課'));list.append(label);}
   }
   function refreshPrompt(force=false){
     const core=window.BlanktimeLearningCore,options=currentPromptOptions(),chapters=options.existingPkg?.lessons||[],signature=JSON.stringify([options.courseId,chapters.map(c=>[c.id,c.title])]),action=$('prompt-action');
@@ -27,9 +33,16 @@
       const choices=chapters.length?[['next','繼續新增下一批章節（從 '+prefix+' 起）'],['update','更新現有課程（新講義／勘誤，可多章）'],['rewrite','深化／重寫既有某一章'],['roadmap','擴充後續學習總目錄'],['regenerate','教材全部重新生成（保留可沿用的進度）']]:[['roadmap','規劃整套學習總目錄'],['next','直接從第 1 章開始寫']];
       for(const [value,label] of choices){const o=text('option',label);o.value=value;action.append(o);}action.value=!force&&choices.some(c=>c[0]===oldAction)?oldAction:choices[0][0];
       const select=$('prompt-rewrite-chapter');select.replaceChildren();for(const chapter of chapters){const o=text('option',chapter.title);o.value=chapter.id;select.append(o);}select.value=chapters.some(c=>c.id===oldChapter)?oldChapter:chapters[0]?.id||'';
+      // 更新範圍可勾一章或多章；換課程就清空，同課程重畫只保留仍存在的章。
+      if(updateCourse!==options.courseId){updatePicked.clear();updateCourse=options.courseId;}
+      for(const id of [...updatePicked])if(!chapters.some(c=>c.id===id))updatePicked.delete(id);
+      renderUpdateChapters(chapters);
     }
     const count=chapters.length;$('prompt-course-status').textContent=(options.courseTitle?'「'+options.courseTitle+'」・':'')+(count?'已有 '+count+' 章，新教材可安全接續加入。':'目前 0 章，可以先規劃完整學習路線。');
     $('prompt-rewrite-field').hidden=action.value!=='rewrite';
+    const updating=action.value==='update';$('prompt-update-field').hidden=!updating;$('prompt-update-summary').textContent='已選 '+updatePicked.size+' / '+count+' 章';
+    // 單章重寫或只更新一章不分批，產出方式用不到就收起來。
+    $('prompt-pace-field').hidden=action.value==='rewrite'||updating&&updatePicked.size<=1;
     // Source-specific tips; video batches run every 20 minutes, one material file each.
     const source=$('prompt-source').value,hint=({video:'先把影片整理成播放清單，貼一個網址就好；建議用 Gemini 開啟。AI 會先劃分章節，再決定每章看哪幾部影片；讀不到逐字稿時會自己用工具讀。',physical:'原文書只要拍最前面的目錄頁；老師自編教材可以只拍目錄，或一頁一頁拍內容（越完整越貼近老師講法）。用手機「掃描文件」存成一份 PDF 上傳最方便。'})[source]||'';
     $('prompt-source-hint').textContent=hint;$('prompt-source-hint').hidden=!hint;$('prompt-videos-field').hidden=source!=='video';
@@ -168,6 +181,8 @@
     try{await navigator.clipboard.writeText(prompt);$('prompt-status').textContent='已複製專屬指令，貼到AI對話即可；有參考教材時再附上檔案。';return true;}
     catch{$('study-prompt-details').open=true;$('prompt-status').textContent='瀏覽器未允許自動複製，請從下方預覽手動複製指令。';window.BlanktimeLearningUI.toast('請到「加入教材 → 預覽指令與格式參考」手動複製。');return false;}
   };
+  const pickAll=on=>{updatePicked.clear();if(on)for(const c of currentPromptOptions().existingPkg?.lessons||[])updatePicked.add(c.id);renderUpdateChapters(currentPromptOptions().existingPkg?.lessons||[]);refreshPrompt();};
+  $('prompt-update-all').addEventListener('click',()=>pickAll(true));$('prompt-update-none').addEventListener('click',()=>pickAll(false));
   for(const id of ['prompt-track','prompt-source','prompt-action','prompt-pace','prompt-rewrite-chapter'])$(id).addEventListener('change',()=>refreshPrompt());$('prompt-goal').addEventListener('input',()=>refreshPrompt());$('prompt-videos').addEventListener('input',()=>refreshPrompt());
   window.BlanktimeMaterialWizard=Object.freeze({refreshPrompt,setMode:setWizardMode,mode:()=>wizardMode,useCourse(id=''){
     const select=$('material-target');select.replaceChildren();const first=text('option','獨立教材（不指定課程）');first.value='';select.append(first);const rows=window.BlanktimeLearningUI.catalog();for(const row of rows){const o=text('option',row.title);o.value=row.courseId;select.append(o);}select.value=rows.some(row=>row.courseId===id)?id:'';const mode=$('material-import-mode');mode.value=data.library().courses[select.value]?'merge':'replace';mode.dataset.userChosen='false';select.dispatchEvent(new Event('change'));return refreshPrompt(true);

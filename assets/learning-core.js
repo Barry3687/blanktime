@@ -26,12 +26,18 @@
     physical:'實體課本或教材，我會拍照上傳：原文書通常只拍最前面的目錄頁；老師自編教材可能只有目錄，也可能是一頁一頁的內容。先看照片判斷是哪一種，不確定就問我。\n  ・只有目錄：用目錄定章節、標題與印刷頁碼範圍（pages 只填目錄上印的頁碼，不填照片序號）；書名、作者、版次看不清就先問我。內容依目錄主題用你自己的知識編寫，不捏造原句、例題編號或圖表；每章 warnings 註明「內容依目錄主題編寫，未逐頁核對原文」，老師自編教材另提醒我可補拍內容頁。\n  ・有內容頁：逐張核對照片，以教材（尤其老師）的寫法、符號與例題為準；pages 填頁面上印的頁碼，沒有頁碼就填照片序號並註明。\n  ・模糊、缺頁或順序不明的照片列 warnings，絕不補猜。',
     none:'無參考教材。從零規劃課綱；lesson.sources 仍至少一筆，如 {"id":"plan","title":"自學課綱規劃（無外部 PDF）"}，省略頁碼，不假稱引用課本或考古題。'
   };
-  function buildStudyPrompt({courseTitle='',courseId='',existingPkg=null,track='stem',hasSource=true,action='roadmap',rewriteChapterId='',goalText='',skillUrl='',exampleUrl='',pace='ask',source=null,videoUrls=''}={}){
+  function buildStudyPrompt({courseTitle='',courseId='',existingPkg=null,track='stem',hasSource=true,action='roadmap',rewriteChapterId='',goalText='',skillUrl='',exampleUrl='',pace='ask',source=null,videoUrls='',updateChapterIds=null}={}){
     if(!Object.hasOwn(studyTracks,track))throw Error('請選擇有效的學習領域');if(!Object.hasOwn(studyPaces,pace))throw Error('請選擇產出方式');if(!['roadmap','next','rewrite','update','regenerate'].includes(action))throw Error('請選擇這輪想做的事');
     const chapters=existingPkg?.lessons||[],style=studyTracks[track],id=existingPkg?.courseId||courseId;
+    const conceptList=list=>list.map(l=>'  '+l.id+'｜'+l.title+'：'+(l.concepts||[]).map(c=>c.id+'｜'+c.title).join('；')).join('\n');
+    // 更新範圍：沒指定就是全部章；指定了就只列勾選的章，其餘章交代不動。
+    const picked=action==='update'&&Array.isArray(updateChapterIds)?chapters.filter(l=>updateChapterIds.includes(l.id)):chapters;
+    if(action==='update'&&chapters.length&&!picked.length)throw Error('請至少勾選一章要更新的章節');
+    const listsConcepts=['update','regenerate','rewrite'].includes(action)&&chapters.length;
+    const withPace=!['rewrite','update'].includes(action)||action==='update'&&picked.length>1;
     const src=source||(hasSource?'provided':'none');if(!Object.hasOwn(studySources,src))throw Error('請選擇教材來源');
     // Video courses take longer per batch (reading transcripts), so automatic runs space batches 20 minutes apart.
-    const every=src==='video'?20:10,paceOf=part=>(studyPaces[pace][part]||'').replaceAll('10分鐘',every+'分鐘');
+    const every=src==='video'?20:10,paceOf=part=>(studyPaces[pace][part]||'').replaceAll('10分鐘',every+'分鐘').replaceAll('階段一確認後',action==='update'?'更新清單確認後':'階段一確認後');
     const urls=String(videoUrls||'').split(/\s+/).filter(u=>/^https?:\/\//.test(u)).slice(0,50);
     const settings=['【本次設定】',
       '- 課程：'+(courseTitle||existingPkg?.title||'請先跟我確認課程名稱'),
@@ -39,22 +45,22 @@
       '- 程度／目標：'+(goalText.trim()||'先問清楚會影響整理的程度與目標，不重問已提供的資訊'),
       '- courseId：'+(/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)?id+'（固定沿用，不改）':'請規劃穩定的英文小寫連字號 ID（網站課程識別碼不是教材包 ID，不要照抄）'),
       '- 來源：'+studySources[src]+(src==='video'?'\n- 影片網址：'+(urls.length?'\n'+urls.map(u=>'  '+u).join('\n'):'我會另外貼上（播放清單或逐支網址）'):''),
-      '- 已有章節：'+(chapters.length?chapters.length+' 章（不要重複）\n'+chapters.map(l=>'  '+l.id+'｜'+l.title).join('\n'):'無')].join('\n');
+      '- 已有章節：'+(!chapters.length?'無':listsConcepts?chapters.length+' 章'+(action==='regenerate'?'（觀念見下方）':''):chapters.length+' 章（不要重複）\n'+chapters.map(l=>'  '+l.id+'｜'+l.title).join('\n'))].join('\n');
     let task;
-    if(action==='regenerate'){if(!chapters.length)throw Error('這門課還沒有章節，請先規劃總目錄或從第 1 章開始寫');task='【這一輪：全部重新生成】舊教材整套重做，從階段一開始。\n- 既有觀念：\n'+chapters.map(l=>'  '+l.id+'：'+(l.concepts||[]).map(c=>c.id+'｜'+c.title).join('；')).join('\n')+'\n- 階段一：重新規劃完整總目錄（含收尾章），每課標「沿用舊ID」或「新」：同一觀念沿用原 conceptId、章節範圍相同就沿用原 chapterId，學習紀錄才會保留；不為了沿用而硬套。另列「重做後不再使用的舊章」。先別輸出JSON，等我確認。\n- 階段二：確認後從第1批重寫，每章整章交付；舊內容只當參考，不照抄。\n- 全部完成時，在下載清單後再列一次「請在網站刪除的舊章節」（我匯入時用合併，舊章不會自動消失）。';}
+    if(action==='regenerate'){if(!chapters.length)throw Error('這門課還沒有章節，請先規劃總目錄或從第 1 章開始寫');task='【這一輪：全部重新生成】舊教材整套重做，從階段一開始。\n- 既有章節與觀念：\n'+conceptList(chapters)+'\n- 階段一：重新規劃完整總目錄（含收尾章），每課標「沿用舊ID」或「新」：同一觀念沿用原 conceptId、章節範圍相同就沿用原 chapterId，學習紀錄才會保留；不為了沿用而硬套。另列「重做後不再使用的舊章」。先別輸出JSON，等我確認。\n- 階段二：確認後從第1批重寫，每章整章交付；舊內容只當參考，不照抄。\n- 全部完成時，在下載清單後再列一次「請在網站刪除的舊章節」（我匯入時用合併，舊章不會自動消失）。';}
     else if(action==='roadmap')task='【這一輪：只做階段一】'+(chapters.length?'擴充後續總目錄，保留既有章節與 ID。':'規劃完整總目錄。')+'列章號、章名、逐課觀念、來源或規劃依據，附每批≤8課的批次表。\n- 基礎章之後，在最後加「進階難點精講」（通常1章）與「考前模擬考」（1～2章，每課一道實戰綜合題：拆題意 → 四選一附完整 solution 與 examShortcut → 無選項 practice 附 referenceSteps）；非考試自學改為1章「綜合實戰驗收」。\n- 我說的「第1～3章」是來源知識範圍，不是只能有3個 chNN：不為湊章數而塞超過8課或省略收尾章。收尾章名標來源範圍，如「第6章、第1–3章進階難點精講」「第7章、第1–3章綜合模擬考（一）」。\n- 先別輸出JSON，等我核對確認。';
     else if(action==='next')task='【這一輪：階段二】'+(chapters.length?'從 '+nextChapterPrefix(existingPkg)+' 起編新章節，只輸出本批，不重吐舊章。':'從 ch01 起寫第1批（≤8課），每章完整交付；還沒有總目錄就明說，不猜剩餘量。');
-    else if(action==='update'){if(!chapters.length)throw Error('這門課還沒有章節，請先規劃總目錄或從第 1 章開始寫');task='【這一輪：更新現有課程】依我提供的新講義、勘誤或補充範圍（見程度／目標與附件），逐章比對既有教材後原地更新。\n- 既有觀念：\n'+chapters.map(l=>'  '+l.id+'：'+(l.concepts||[]).map(c=>c.id+'｜'+c.title).join('；')).join('\n')+'\n- 先別輸出JSON：先列「更新清單」，逐章寫要改什麼（修正錯誤／補漏觀念／更新例題、數值或頁次／標出過時內容），沒變的章明列「不動」，等我確認。\n- 確認後只輸出有變動的章，每章整章交付，沿用完整 chapterId 與既有 conceptId，不換 slug；新觀念用新 ID 接在該章，不改舊 ID。刪除或合併既有觀念會影響學習紀錄，必須先問我。\n- 更新後單章超過8課先跟我協商，不偷改章號；若內容其實是全新章節，請我改用「繼續新增下一批章節」。';}
-    else{const chapter=chapters.find(l=>l.id===rewriteChapterId);if(!chapter)throw Error('請選擇要深化／重寫的既有章節');task='【這一輪：原地深化重寫】鎖定 chapterId '+chapter.id+'（'+chapter.title+'），沿用完整 chapterId 與穩定 conceptId，不換 slug。\n- 現有觀念：'+chapter.concepts.map(c=>c.id+'｜'+c.title).join('；')+'\n- 只輸出這一整章；若超過8課，先跟我協商 ID 處理，絕不部分覆蓋或偷改章號。';}
+    else if(action==='update'){if(!chapters.length)throw Error('這門課還沒有章節，請先規劃總目錄或從第 1 章開始寫');const rest=chapters.filter(l=>!picked.includes(l));task='【這一輪：更新現有課程】'+(rest.length?'只更新以下 '+picked.length+' 章，其餘 '+rest.length+' 章不動、不輸出':'範圍：全部 '+picked.length+' 章')+'。依我提供的新講義、勘誤或補充（見程度／目標與附件）逐章比對後原地更新。\n- 本次範圍的章節與觀念：\n'+conceptList(picked)+(rest.length?'\n- 不在範圍（只供避開 ID）：'+rest.map(l=>l.id).join('、'):'')+'\n- 先別輸出JSON：先列「更新清單」，逐章寫要改什麼（修正錯誤／補漏觀念／更新例題、數值或頁次／標出過時內容），範圍內沒變的章寫「不動」，等我確認。\n- 確認後只輸出有變動的章，每章整章交付，沿用完整 chapterId 與既有 conceptId，不換 slug；新觀念用新 ID 接在該章。刪除或合併既有觀念會影響學習紀錄，必須先問我。\n- 更新後單章超過8課先跟我協商，不偷改章號；若內容其實是全新章節，請我改用「繼續新增下一批章節」。';}
+    else{const chapter=chapters.find(l=>l.id===rewriteChapterId);if(!chapter)throw Error('請選擇要深化／重寫的既有章節');task='【這一輪：原地深化重寫】只改這一章，沿用完整 chapterId 與穩定 conceptId，不換 slug：\n'+conceptList([chapter])+'\n- 只輸出這一整章；若超過8課，先跟我協商 ID 處理，絕不部分覆蓋或偷改章號。';}
     const lines=['你是留白日程的逐觀念教材教練：把這門課做成繁體中文、一次一個觀念的教材包（blanktime.study-package/v1）。本指令是這次的設定與必守規則；完整做法見文末 Skill，衝突時以本指令為準。',
       settings,task,
       '【每課怎麼教】'+style.steps+'。\n- '+style.practice+'\n- 一課一個觀念，零基礎看得懂，白話減壓；不把段落壓成口號，不重複模板。\n- 四選一唯一正解，四項解析都說明為何對或錯在哪；quiz.solution 寫完整步驟，不可複製 examShortcut。基礎課不硬塞高難度題或必附 practice。\n- 有執行環境就用程式驗算例題與選項數值；沒有就在回報註明「數值未經程式驗算」。',
       '【分批與章號】\n- 每批最多8課；小章不為湊滿灌水，相鄰小章合計≤8可同批。\n- 單章超過8課：k=ceil(N/8) 均分（9→5/4、12→6/6、16→8/8），每段用獨立遞增 chNN，章名標上／下。\n- chapterId 必含英文小寫 slug（如 ch01-vector-analysis）；同一 chapterId 整章交付，不拆檔。\n- prerequisiteIds 只填本章較早的觀念；跨章先備寫在 concept.prerequisites 文字。',
-      '【圖解】每批只畫最需要的1～3課，其餘用 table／list。安全 SVG：黑底白線、必填 alt 與 caption、≤40960 bytes，不用 script／style／事件／外連。複雜3D改畫雙2D投影／剖面。quiz.diagram／practice.diagram 只畫已知條件，不可洩漏正解。',
-      '【每批交付】\n- 直接寫檔「第N章、標題.json」（UTF-8 精簡；lesson.title 與檔名一致），交付前跑 validate-package.cjs --strict；不先印草稿再印JSON。沒有檔案工具就輸出單行JSON。\n- 只用4～6行回報：觀念數、來源頁次、驗證結果、warnings、下載連結，加進度行「進度：已完成X/Y章（第b/k批），還剩N個章節（M批）；下一批…」。沒有總目錄就寫「尚未建立整學期總目錄，無法計算剩餘章節數」，不猜數字。\n- 全部完成時，緊接著列出下載清單：依章號列 批次｜章號｜檔名｜觀念數｜驗證結果｜下載連結（有合併檔另列；可寫檔時附 zip）。沒有檔案工具就改列每章JSON在第幾則回覆，不編造連結。我說「合併」才用程式合併，不重寫全文。',
-      ...(['rewrite','update'].includes(action)||!paceOf('end')?[]:[paceOf('end')]),
+      '【圖解】\n- 硬性規則：題目需看圖才能無歧義作答（電路、幾何、受力、光路、函數圖、機率樹、流程／狀態圖等）就在 quiz.diagram／practice.diagram 附 SVG，不可只用文字。交付前逐題自查「少了圖會不會看不懂？」，會就補圖，缺圖不得交付。\n- 題幹用圖上標號（如節點 N、端子 A、B），不用「上方／下方」；所求量寫成式子（如 Vth = V_A − V_B）；干擾元件要在解析說明為何不影響答案。圖只畫已知條件，不可洩漏正解。\n- 正文圖解每批挑最需要的1～3課，其餘用 table／list；複雜3D改畫雙2D投影。SVG 黑底白線、必填 alt 與 caption、≤40960 bytes，不用 script／style／事件／外連。',
+      '【每批交付】\n- 直接寫檔「第N章、標題.json」（UTF-8 精簡單行，lesson.title 與檔名一致），交付前跑 validate-package.cjs --strict；沒有檔案工具就輸出單行JSON，不先印草稿。\n- 回報4～6行：觀念數、來源頁次、驗證結果、warnings、下載連結，加進度行「進度：已完成X/Y章（第b/k批），還剩N個章節（M批）；下一批…」；沒有總目錄就寫「尚未建立整學期總目錄，無法計算剩餘章節數」。\n- 全部完成後列下載清單：批次｜章號｜檔名｜觀念數｜驗證結果｜下載連結（可寫檔就附 zip）；沒有檔案工具就改列每章JSON在第幾則回覆，不編造連結。我說「合併」才用程式合併，不重寫全文。',
+      ...(withPace&&paceOf('end')?[paceOf('end')]:[]),
       '完整Skill：'+skillUrl+'\n完整微課範例（照這份的深度寫）：'+exampleUrl];
-    if(!['rewrite','update'].includes(action))lines.splice(1,0,paceOf('top'));
+    if(withPace)lines.splice(1,0,paceOf('top'));
     return lines.join('\n\n');
   }
   function extractPackageJson(raw){
@@ -231,14 +237,13 @@
       freeSlots,laterWeeks,existingSchedule,examsAndDeadlines,courses};
   }
   function buildAiSchedulePrompt(payload,skillUrl){
-    const r=payload.rules;
+    const r=payload.rules,run=r.maxSameCourseRunMinutes/60;
     return ['請使用留白日程每週排程 Skill：'+skillUrl,
-      '以繁體中文規劃 '+payload.planWindow.from+' 至 '+payload.planWindow.to+'，目前台北時間為 '+payload.generatedAt+'。過去時段不可安排。',
-      '第一步：先做「考前完成可行性評估」。逐科核對總課數、剩餘課數與工時（依 remainingConceptList 的分鐘數加總，兩個 30 分鐘單元可合排 1 小時，estimatedRemainingHours 已進位為整數小時）、考試時間與考前可用空檔（freeSlots、laterWeeks），明確回答：考試前能不能把全部章節完成？共需幾小時、考前可用幾小時？若來不及，具體建議如何調整每日讀書上限或取捨（例如先聚焦弱章），不可壓縮休息或默默漏排。',
-      '第二步：依下列規則排出本週時間表：讀書一律整數小時（'+r.studyUnitMinutes+' 分鐘的倍數，不排 30 分鐘或 1.5 小時），優先從整點開始；1 小時可合排最多 '+r.lessonsPerHourMax+' 個連貫的 30 分鐘單元（同一事件以 conceptIds 陣列依序列出，conceptId 填第一個；跨章時可把前章最後一課與下一章第一課合排），60 分鐘單元獨立佔 1 小時；依課程與章節連貫度排 1–2 小時區塊，並把區塊適度分散在早上／下午／晚上；同一科每次連續最多 '+r.maxSameCourseRunMinutes/60+' 小時、每日最多 '+r.maxSameCourseDailyMinutes/60+' 小時；全天讀書不超過使用者上限 '+r.prefs.maxStudyMinutes+' 分鐘；同科'+(r.order==='weak'?'弱章（F／C）優先，但同章內照課次推進':'照章節與課次順序推進，前章未排完不得先排後章')+'；同科連讀滿 2 小時後若無他科可接，留 1 小時空白再排；不輸出「讀書後休息」或「彈性時間」卡片（番茄鐘每小時已內建休息），每日至少一段連續 '+r.minFlexMinutes+' 分鐘彈性時間直接留空並在文字回覆中明列；每天保留午餐（約 12:00，可於 11:00–14:00 內移動）與晚餐（約 18:00，課程占用時順延，可於 17:00–20:30 內移動）各 1 小時休息，不可因固定課表而取消；只用 freeSlots 的空檔，不覆蓋 existingSchedule，跨凌晨依實際日期分開存並避開 23:55–00:00。',
-      '第三步：輸出可貼回「匯入 AI 排好的行程表」逐筆預覽的 events-only JSON：{"format":"blanktime.schedule/v1","courses":[],"events":[{"id":"本次唯一新ID","title":"課名・觀念","type":"study","date":"YYYY-MM-DD","start":"HH:MM","end":"HH:MM","courseId":"沿用提供的ID","conceptId":"沿用提供的ID","conceptIds":["選填：同一小時合排的觀念ID，依序最多 2 個"],"note":"安排理由","includeCalendar":false,"includeMatrix":false}]}。只輸出讀書（type=study）與必要的午晚餐休息（type=rest），不要輸出 type=flex 彈性卡片或讀書後休息卡片。沿用提供的 courseId／conceptId／conceptIds，不得偽造；不要輸出既有行程。',
-      '章節的 included 為 false 代表使用者這次取消勾選，不可排入，也不計入可行性工時；estimatedRemainingHours 只計算已勾選章節。',
-      '以下是排程資料包（JSON）：',JSON.stringify(payload,null,2)].join('\n');
+      '以繁體中文規劃 '+payload.planWindow.from+' 至 '+payload.planWindow.to+'（現在台北時間 '+payload.generatedAt+'），過去時段不可安排。',
+      '第一步｜考前完成可行性評估：逐科核對剩餘課數與工時（remainingConceptList 分鐘數加總，兩個 30 分鐘單元可合排 1 小時；estimatedRemainingHours 已進位為整數小時），對照考試時間與考前空檔（freeSlots、laterWeeks），明確回答：考前能不能讀完全部章節？共需幾小時、可用幾小時？來不及就具體建議調整每日上限或取捨（例如先讀弱章），不可壓縮休息或默默漏排。',
+      '第二步｜排本週時間表：\n- 讀書一律整數小時（'+r.studyUnitMinutes+' 分鐘的倍數，不排 30 分鐘或 1.5 小時），優先從整點開始。\n- 1 小時可合排最多 '+r.lessonsPerHourMax+' 個連貫的 30 分鐘單元（conceptIds 依序列出、conceptId 填第一個，可把前章最後一課接下一章第一課）；60 分鐘單元獨立佔 1 小時。\n- 依課程與章節連貫度排 1–2 小時區塊，分散在早上／下午／晚上；同科每次最多 '+run+' 小時、每日最多 '+r.maxSameCourseDailyMinutes/60+' 小時；全天讀書 ≤ '+r.prefs.maxStudyMinutes+' 分鐘。\n- '+(r.order==='weak'?'同科弱章（F／C）優先，但同章內照課次推進。':'同科照章節與課次順序推進，前章未排完不得先排後章。')+'\n- 同科連讀滿 '+run+' 小時後若無他科可接，留 1 小時空白再排。\n- 不輸出「讀書後休息」或「彈性時間」卡片（番茄鐘每小時已內建休息）；每天留一段連續 ≥ '+r.minFlexMinutes+' 分鐘的空白彈性時間，並在文字回覆中列出。\n- 午餐（約 12:00，可在 11:00–14:00 內移動）與晚餐（約 18:00，課程占用時順延，可在 17:00–20:30 內移動）各 1 小時，不可因固定課表取消。\n- 只用 freeSlots 的空檔，不覆蓋 existingSchedule；跨凌晨依實際日期分開存，避開 23:55–00:00。\n- 章節的 included 為 false 代表使用者這次取消勾選：不可排入，也不計入工時（estimatedRemainingHours 只算已勾選章節）。',
+      '第三步｜輸出可貼回「匯入 AI 排好的行程表」的 events-only JSON：'+JSON.stringify({format:'blanktime.schedule/v1',courses:[],events:[{id:'本次唯一新ID',title:'課名・觀念',type:'study',date:'YYYY-MM-DD',start:'HH:MM',end:'HH:MM',courseId:'沿用提供的ID',conceptId:'沿用提供的ID',conceptIds:['選填：同一小時合排的觀念ID，依序最多 '+r.lessonsPerHourMax+' 個'],note:'安排理由',includeCalendar:false,includeMatrix:false}]})+'\n只輸出讀書（type=study）與必要的午晚餐休息（type=rest）；沿用提供的 courseId／conceptId／conceptIds，不得偽造；不要輸出既有行程。',
+      '排程資料包（JSON）：\n'+JSON.stringify(payload)].join('\n\n');
   }
   function catalog(schedule={},packages={}){
     const groups=new Map(),hash=value=>{let n=14695981039346656037n;for(const ch of value)n=BigInt.asUintN(64,(n^BigInt(ch.codePointAt(0)))*1099511628211n);return n.toString(16);};

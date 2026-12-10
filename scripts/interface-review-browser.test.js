@@ -59,7 +59,7 @@
      aiTool.click();assert(!aiMenu.hidden&&aiTool.getAttribute('aria-expanded')==='true'&&[...aiMenu.querySelectorAll('button')].map(b=>b.id).join()==='plan-ai-copy,plan-ai-export,plan-ai-import','AI 選單未展開');
      aiTool.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));assert(aiMenu.hidden&&d.activeElement===aiTool,'AI 選單 Esc 未收合');
      aiTool.click();panel.querySelector('h2').click();assert(aiMenu.hidden,'AI 選單點外部未收合');
-     aiTool.click();$('plan-ai-copy').click();await until(()=>copied.includes('考前完成可行性評估'),'未複製 AI 考前排程指令');assert(aiMenu.hidden&&copied.includes('blanktime-weekly-planner/SKILL.md')&&copied.includes('"maxSameCourseDailyMinutes": 180'),'AI 指令內容不完整');
+     aiTool.click();$('plan-ai-copy').click();await until(()=>copied.includes('考前完成可行性評估'),'未複製 AI 考前排程指令');assert(aiMenu.hidden&&copied.includes('blanktime-weekly-planner/SKILL.md')&&copied.includes('"maxSameCourseDailyMinutes":180'),'AI 指令內容不完整');
      copyFails=true;aiTool.click();$('plan-ai-copy').click();await until(()=>!$('plan-ai-copy-area').hidden,'剪貼簿受限時未顯示手動複製');assert($('plan-ai-copy-text').value.includes('考前完成可行性評估'),'手動複製框無內容');copyFails=false;
      const blobs=[],originalUrl=w.URL.createObjectURL;w.URL.createObjectURL=blob=>{blobs.push(blob);return originalUrl.call(w.URL,blob);};w.HTMLAnchorElement.prototype.click=function(){downloads.push(this.download);};
      aiTool.click();$('plan-ai-export').click();w.HTMLAnchorElement.prototype.click=originalClick;w.URL.createObjectURL=originalUrl;
