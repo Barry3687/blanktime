@@ -8,10 +8,10 @@
     return 'ch'+String(max+1).padStart(2,'0');
   }
   const studyTracks={
-    stem:{label:'理工計算與考試',steps:'直覺比喻 → 必要的關鍵黑底白線 SVG → 原理與適用條件 → 核心公式（符號、來源、單位）→ 帶數字分步例題＋考場速解法',practice:'四選一概念／計算題與7分制推導核對；教授筆記／投影片 ＞ 歷屆考古題 ＞ 原文書。'},
-    language:{label:'語言學習（日文／英文／韓文等）',steps:'使用情境與語氣直覺 → 句型結構拆解 → 易混淆文法 table（如 は vs が、禮貌體／普通體）→ 帶讀音／假名／翻譯的拆解例句 → 常見誤用 box note＋速記口訣 box shortcut',practice:'四選一採情境選句／語氣辨析；practice 為造句或翻譯實作，附批改重點；不強塞理工公式。'},
-    skill:{label:'樂器與實作技能（吉他／鋼琴／繪畫／剪輯等）',steps:'聽覺或手感目標 → 必要的黑底白線靜態 SVG（吉他指板和弦圖／鋼琴鍵盤音程圖／4/4拍節奏格子）→ 正確姿勢與分解步驟 list → 常見手型或節奏錯誤 box note → 今日5–10分鐘分速練習菜單 box shortcut',practice:'四選一採指法／節奏／樂理或操作判讀；practice 為實際彈奏／操作自我檢核清單。不宣稱網站聽過或驗證了彈奏。'},
-    general:{label:'通識、商管、程式與通用知識',steps:'生活直覺與核心問題 → 必要的模型／流程架構圖 → 關鍵概念比較 table → 真實案例或程式碼拆解 → 實戰判斷口訣 box shortcut',practice:'四選一採案例判斷／除錯辨識；practice 為開放式情境分析短題，附檢核重點。'}
+    stem:{label:'理工計算與考試',steps:'依觀念挑需要的步驟，不必每課填滿：今天只學什麼（一句白話）→ 它是什麼（比喻或已學知識）→ 為什麼會這樣（逐步因果，看圖較清楚就配黑底白線 SVG）→ 怎麼用（本課需要的公式、符號、單位與條件，帶數字短例題）→ 考場速解法；純觀念課可以沒有公式或數值例題',practice:'四選一概念／計算題與7分制推導核對；教授筆記／投影片 ＞ 歷屆考古題 ＞ 原文書。'},
+    language:{label:'語言學習（日文／英文／韓文等）',steps:'依觀念挑需要的步驟：使用情境與語氣直覺 → 句型結構拆解 → 真有易混才用 table 比較（如 は vs が）→ 帶讀音／假名／翻譯的拆解例句 → 常見誤用 box note＋速記口訣 box shortcut',practice:'四選一採情境選句／語氣辨析；practice 為造句或翻譯實作，附批改重點；不強塞理工公式。'},
+    skill:{label:'樂器與實作技能（吉他／鋼琴／繪畫／剪輯等）',steps:'依觀念挑需要的步驟：聽覺或手感目標 → 看圖較清楚就畫黑底白線靜態 SVG（吉他指板／鋼琴鍵盤／4/4拍節奏格子）→ 正確姿勢與分解步驟 list → 常見手型或節奏錯誤 box note → 今日5–10分鐘練習菜單 box shortcut',practice:'四選一採指法／節奏／樂理或操作判讀；practice 為實際彈奏／操作自我檢核清單。不宣稱網站聽過或驗證了彈奏。'},
+    general:{label:'通識、商管、程式與通用知識',steps:'依觀念挑需要的步驟：生活直覺與核心問題 → 看圖較清楚就畫流程或架構圖 → 需要比較才用 table → 真實案例或程式碼拆解 → 實戰判斷口訣 box shortcut',practice:'四選一採案例判斷／除錯辨識；practice 為開放式情境分析短題，附檢核重點。'}
   };
   // The prompt carries this session's settings plus the rules agents most often drop; the Skill holds the full method.
   // Pace is stated as the 2nd paragraph and repeated near the end, because copied prompts that mention it once tend to lose it.
@@ -54,12 +54,12 @@
     else{const chapter=chapters.find(l=>l.id===rewriteChapterId);if(!chapter)throw Error('請選擇要深化／重寫的既有章節');task='【這一輪：原地深化重寫】只改這一章，沿用完整 chapterId 與穩定 conceptId，不換 slug：\n'+conceptList([chapter])+'\n- 只輸出這一整章；若超過8課，先跟我協商 ID 處理，絕不部分覆蓋或偷改章號。';}
     const lines=['你是留白日程的逐觀念教材教練：把這門課做成繁體中文、一次一個觀念的教材包（blanktime.study-package/v1）。本指令是這次的設定與必守規則；完整做法見文末 Skill，衝突時以本指令為準。',
       settings,task,
-      '【每課怎麼教】'+style.steps+'。\n- '+style.practice+'\n- 一課一個觀念，零基礎看得懂，白話減壓；不把段落壓成口號，不重複模板。\n- 四選一唯一正解，四項解析都說明為何對或錯在哪；quiz.solution 寫完整步驟，不可複製 examShortcut。基礎課不硬塞高難度題或必附 practice。\n- 有執行環境就用程式驗算例題與選項數值；沒有就在回報註明「數值未經程式驗算」。',
-      '【分批與章號】\n- 每批最多8課；小章不為湊滿灌水，相鄰小章合計≤8可同批。\n- 單章超過8課：k=ceil(N/8) 均分（9→5/4、12→6/6、16→8/8），每段用獨立遞增 chNN，章名標上／下。\n- chapterId 必含英文小寫 slug（如 ch01-vector-analysis）；同一 chapterId 整章交付，不拆檔。\n- prerequisiteIds 只填本章較早的觀念；跨章先備寫在 concept.prerequisites 文字。',
-      '【圖解】\n- 硬性規則：題目需看圖才能無歧義作答（電路、幾何、受力、光路、函數圖、機率樹、流程／狀態圖等）就在 quiz.diagram／practice.diagram 附 SVG，不可只用文字。交付前逐題自查「少了圖會不會看不懂？」，會就補圖，缺圖不得交付。\n- 題幹用圖上標號（如節點 N、端子 A、B），不用「上方／下方」；所求量寫成式子（如 Vth = V_A − V_B）；干擾元件要在解析說明為何不影響答案。圖只畫已知條件，不可洩漏正解。\n- 正文圖解每批挑最需要的1～3課，其餘用 table／list；複雜3D改畫雙2D投影。SVG 黑底白線、必填 alt 與 caption、≤40960 bytes，不用 script／style／事件／外連。',
+      '【每課怎麼教】'+style.steps+'。\n- '+style.practice+'\n- 像家教一對一上課：一課只教一個核心觀念，goal 用一句白話說今天只學什麼；依學生程度起步，零基礎先講它是什麼、有什麼用，再講原理，最後才引入公式。\n- 降低單課密度不是縮減解釋：不得只寫一句定義＋一條公式＋一道題；學生想不通的中間步驟完整解釋，已學過的簡短回顧。\n- 自然的繁體中文家教口吻，短句、短段落，每段只解釋一件事；先用白話說它在做什麼，再給正式術語（可附英文），解釋時不再帶出新的陌生名詞；不把需要好幾句的因果壓成一句，不寫學術摘要式文字。\n- 小節標題依內容自然命名，優先用引導思考的問句或動作（如「這條公式是怎麼來的？」「我們實際算一次」），不套「原理與適用條件」這類制式標題。\n- 需要尚未教過的先備觀念時，先拆成獨立的課排在前面（程度已會或一兩句能補的就不拆）；可能考的公式與必要推導都要教，太長就拆成連續數課，不省略步驟。\n- 同一句話不在 goal、takeaway、正文、box 重複；有比較才用 table、有順序才用 list、重要結論才用 box；簡單的課不為字數灌水。\n- 四選一唯一正解，四項解析都說明為何對或錯在哪；quiz.solution 寫完整步驟，不可複製 examShortcut。基礎課不硬塞高難度題或必附 practice。\n- 有執行環境就用程式驗算例題與選項數值；沒有就在回報註明「數值未經程式驗算」。',
+      '【分批與章號】\n- 每批最多8課；小章不為湊滿灌水，相鄰小章合計≤8可同批。\n- 單章超過8課：k=ceil(N/8) 均分（9→5/4、12→6/6、16→8/8），每段用獨立遞增 chNN，章名標上／下。\n- chapterId 必含英文小寫 slug（如 ch01-vector-analysis）；同一 chapterId 整章交付，不拆檔。\n- prerequisiteIds 只填本章較早的觀念；跨章先備寫在 concept.prerequisites 文字。\n- 規劃總目錄時對照教授筆記與考古題，確認重要觀念、公式、推導與題型都有對應的課；為降低單課難度暫時不教的必要內容排到後續課，不得省略。',
+      '【圖解】\n- 硬性規則：題目需看圖才能無歧義作答（電路、幾何、受力、光路、函數圖、機率樹、流程／狀態圖等）就在 quiz.diagram／practice.diagram 附 SVG，不可只用文字。交付前逐題自查「少了圖會不會看不懂？」，會就補圖，缺圖不得交付。\n- 題幹用圖上標號（如節點 N、端子 A、B），不用「上方／下方」；所求量寫成式子（如 Vth = V_A − V_B）；干擾元件要在解析說明為何不影響答案。圖只畫已知條件，不可洩漏正解。\n- 正文：看圖能明顯降低理解難度就畫，不限每批幾課；圖放在對應解說旁，只畫本課內容。複雜3D改畫雙2D投影。SVG 黑底白線、必填 alt 與 caption、≤40960 bytes，不用 script／style／事件／外連。',
       '【每批交付】\n- 直接寫檔「第N章、標題.json」（UTF-8 精簡單行，lesson.title 與檔名一致），交付前跑 validate-package.cjs --strict；沒有檔案工具就輸出單行JSON，不先印草稿。\n- 回報4～6行：觀念數、來源頁次、驗證結果、warnings、下載連結，加進度行「進度：已完成X/Y章（第b/k批），還剩N個章節（M批）；下一批…」；沒有總目錄就寫「尚未建立整學期總目錄，無法計算剩餘章節數」。\n- 全部完成後列下載清單：批次｜章號｜檔名｜觀念數｜驗證結果｜下載連結（可寫檔就附 zip）；沒有檔案工具就改列每章JSON在第幾則回覆，不編造連結。我說「合併」才用程式合併，不重寫全文。',
       ...(withPace&&paceOf('end')?[paceOf('end')]:[]),
-      '完整Skill：'+skillUrl+'\n完整微課範例（照這份的深度寫）：'+exampleUrl];
+      '完整Skill：'+skillUrl+'\n教學風格範例（零基礎觀念課、公式推導課、電路計算課，照這份的口吻與拆課方式寫）：'+exampleUrl];
     if(withPace)lines.splice(1,0,paceOf('top'));
     return lines.join('\n\n');
   }

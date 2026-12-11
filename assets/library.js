@@ -17,7 +17,7 @@
   function currentPromptOptions(){
     const id=$('material-target').value,row=window.BlanktimeLearningUI.catalog().find(r=>r.courseId===id),pkg=data.library().courses[id]||null;
     const base=location.href||(location.origin+location.pathname);
-    return {courseTitle:row?.title||pkg?.title||'',courseId:id,existingPkg:pkg,track:$('prompt-track').value||'stem',hasSource:$('prompt-source').value!=='none',source:$('prompt-source').value||'provided',videoUrls:$('prompt-videos').value||'',action:$('prompt-action').value||'roadmap',rewriteChapterId:$('prompt-rewrite-chapter').value,goalText:$('prompt-goal').value||'',pace:$('prompt-pace').value||'auto',updateChapterIds:[...updatePicked],skillUrl:new URL('skills/blanktime-study-coach/SKILL.md',base).href,exampleUrl:new URL('skills/blanktime-study-coach/examples/chalkboard-package.json',base).href};
+    return {courseTitle:row?.title||pkg?.title||'',courseId:id,existingPkg:pkg,track:$('prompt-track').value||'stem',hasSource:$('prompt-source').value!=='none',source:$('prompt-source').value||'provided',videoUrls:$('prompt-videos').value||'',action:$('prompt-action').value||'roadmap',rewriteChapterId:$('prompt-rewrite-chapter').value,goalText:$('prompt-goal').value||'',pace:$('prompt-pace').value||'auto',updateChapterIds:[...updatePicked],skillUrl:new URL('skills/blanktime-study-coach/SKILL.md',base).href,exampleUrl:new URL('skills/blanktime-study-coach/examples/teaching-style-package.json',base).href};
   }
   function renderUpdateChapters(chapters){
     const list=$('prompt-update-chapters');list.replaceChildren();

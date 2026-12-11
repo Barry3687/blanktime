@@ -1,0 +1,440 @@
+{
+  "format": "blanktime.study-package/v1",
+  "courseId": "teaching-style-example",
+  "title": "電路學",
+  "revision": 1,
+  "warnings": [
+    "本教材為自編教學風格範例（零基礎觀念課、公式推導課、電路計算課），不代表使用者課堂教材。"
+  ],
+  "lessons": [
+    {
+      "id": "ch01-voltage-basics",
+      "title": "第1章、電壓是什麼",
+      "sources": [
+        {
+          "id": "plan",
+          "title": "自學課綱規劃（無外部 PDF）"
+        }
+      ],
+      "concepts": [
+        {
+          "id": "ch01-c01",
+          "title": "電壓：讓電流流動的高低差",
+          "goal": "今天只學一件事：電壓是兩個點之間「電的高低差」，有高低差，電流才會流。",
+          "prerequisites": [],
+          "sources": [
+            "plan"
+          ],
+          "sections": [
+            {
+              "title": "電壓到底是什麼？",
+              "blocks": [
+                {
+                  "type": "text",
+                  "text": "先想像一座溜滑梯。\n小朋友會從高的地方滑到低的地方，不會自己往上爬。\n\n電也有類似的「高低」。電池的一端比較高，另一端比較低。這個高低差，就叫做**電壓**（voltage）。"
+                },
+                {
+                  "type": "text",
+                  "text": "電壓的單位是**伏特**，寫成 V。電池上印的 1.5 V、9 V，說的就是它兩端的高低差有多大。"
+                }
+              ]
+            },
+            {
+              "title": "看圖理解電流方向",
+              "blocks": [
+                {
+                  "type": "diagram",
+                  "kind": "svg",
+                  "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 420 220\" role=\"img\" aria-label=\"電池正端經導線、燈泡回到負端，藍色箭頭表示電流方向\"><rect x=\"0\" y=\"0\" width=\"420\" height=\"220\" fill=\"#0D0E12\"/><g stroke=\"#F4F4F6\" stroke-width=\"2\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><line x1=\"110\" y1=\"96\" x2=\"110\" y2=\"50\"/><line x1=\"110\" y1=\"50\" x2=\"330\" y2=\"50\"/><line x1=\"330\" y1=\"50\" x2=\"330\" y2=\"98\"/><line x1=\"330\" y1=\"142\" x2=\"330\" y2=\"190\"/><line x1=\"330\" y1=\"190\" x2=\"110\" y2=\"190\"/><line x1=\"110\" y1=\"190\" x2=\"110\" y2=\"144\"/><circle cx=\"110\" cy=\"120\" r=\"24\"/><circle cx=\"330\" cy=\"120\" r=\"22\"/><line x1=\"315\" y1=\"105\" x2=\"345\" y2=\"135\"/><line x1=\"345\" y1=\"105\" x2=\"315\" y2=\"135\"/></g><g fill=\"#58A6FF\"><polygon points=\"228,50 212,42 212,58\"/><polygon points=\"330,166 322,152 338,152\"/><polygon points=\"212,190 228,182 228,198\"/></g><text x=\"110\" y=\"116\" fill=\"#F4F4F6\" font-size=\"16\" text-anchor=\"middle\">+</text><text x=\"110\" y=\"136\" fill=\"#F4F4F6\" font-size=\"16\" text-anchor=\"middle\">−</text><text x=\"78\" y=\"116\" fill=\"#F4F4F6\" font-size=\"13\" text-anchor=\"end\">高電位端 +</text><text x=\"78\" y=\"136\" fill=\"#F4F4F6\" font-size=\"13\" text-anchor=\"end\">低電位端 −</text><text x=\"98\" y=\"178\" fill=\"#8C92A4\" font-size=\"13\" text-anchor=\"end\">電池 9 V</text><text x=\"362\" y=\"125\" fill=\"#F4F4F6\" font-size=\"14\">燈泡</text><text x=\"220\" y=\"34\" fill=\"#58A6FF\" font-size=\"13\" text-anchor=\"middle\">電流</text></svg>",
+                  "alt": "電池上端標 +（高電位端）、下端標 −（低電位端）。導線從 + 端往上、向右接到燈泡，再從燈泡往下、向左回到 − 端。藍色箭頭沿著這個方向表示電流。",
+                  "caption": "自編示意。藍色箭頭是電流方向：從 + 端出發，經過燈泡，回到 − 端。"
+                },
+                {
+                  "type": "text",
+                  "text": "看圖的左邊：電池上面標 +，是高的那一端；下面標 −，是低的那一端。\n\n電流從 + 端出發，沿著藍色箭頭走過燈泡，再回到 − 端。燈泡就是在電流經過時發亮。"
+                },
+                {
+                  "type": "text",
+                  "text": "如果把燈泡右邊的線剪斷，路就斷了。高低差還在，但電流沒有路可走，燈泡就不亮。"
+                },
+                {
+                  "type": "box",
+                  "variant": "key",
+                  "text": "有高低差，還要有一條完整的路，電流才會流。"
+                }
+              ]
+            },
+            {
+              "title": "為什麼一定要說「兩點之間」？",
+              "blocks": [
+                {
+                  "type": "text",
+                  "text": "高低一定是比較出來的。你說一座山「高 3000 公尺」，其實是跟海平面比。\n\n電壓也一樣。說「這裡的電壓是 5 V」時，一定有一個被當成 0 V 的參考點。電路裡常把這個參考點叫做**接地**（ground）。"
+                },
+                {
+                  "type": "text",
+                  "text": "所以看到電壓，先問自己：是哪一點跟哪一點比？這個習慣，後面算電路時會一直用到。"
+                }
+              ]
+            }
+          ],
+          "quiz": {
+            "prompt": "一顆電池上印著「9 V」。這個數字最接近哪一個意思？",
+            "options": [
+              "電池裡裝了 9 安培的電流",
+              "電池正、負兩端之間的高低差是 9 V",
+              "不管接上什麼，都會有 9 V 的電流流出來",
+              "只有 + 端有 9 V，和 − 端沒有關係"
+            ],
+            "answer": 1,
+            "hint": "電壓一定是在比較兩個點。電池上有哪兩個點？",
+            "explanations": [
+              "電流的單位是安培，不是伏特；9 V 說的是高低差，不是電流有多少。",
+              "正確。電池 + 端比 − 端高 9 V，這個高低差推動電流流過外面的電路。",
+              "電壓不會「流出來」，會流的是電流；伏特是高低差的單位，不是電流的單位。",
+              "電壓一定是兩點相比，− 端正是被比較的那一點；少了它，9 V 就沒有意義。"
+            ],
+            "solution": "① 9 V 的單位是伏特，表示電壓。\n② 電壓是兩點之間的高低差。\n③ 電池上的兩個點就是 + 端與 − 端，所以 9 V 是這兩端的高低差。",
+            "examShortcut": "伏特（V）＝兩點高低差；9 V 電池：+ 端比 − 端高 9 V。"
+          },
+          "takeaway": "學完這課，你能用一句話說出電壓是什麼，並且知道看到電壓時要先問「哪兩點」。",
+          "nextPreview": "下一章會用這個高低差，看兩顆電阻怎麼把電壓分掉。"
+        }
+      ]
+    },
+    {
+      "id": "ch02-voltage-divider",
+      "title": "第2章、分壓電路",
+      "sources": [
+        {
+          "id": "plan",
+          "title": "自學課綱規劃（無外部 PDF）"
+        }
+      ],
+      "concepts": [
+        {
+          "id": "ch02-c01",
+          "title": "分壓公式怎麼來",
+          "goal": "今天只學一件事：兩顆電阻串聯時，電源電壓會照電阻大小的比例分給它們。",
+          "prerequisites": [
+            "電壓是兩點之間的高低差（第 1 章）",
+            "歐姆定律 $V = IR$：電阻兩端電壓＝電流×電阻",
+            "串聯（沒有岔路）時，每顆電阻流過同一個電流"
+          ],
+          "sources": [
+            "plan"
+          ],
+          "sections": [
+            {
+              "title": "為什麼電壓會被「分掉」？",
+              "blocks": [
+                {
+                  "type": "text",
+                  "text": "還記得溜滑梯嗎？現在把一段溜滑梯分成上下兩段。\n\n整段的高低差是固定的。上面那段比較長，就佔掉比較多的高度；下面那段比較短，就分到比較少。\n\n電阻串聯也是這樣。電源給的電壓是總高度，兩顆電阻把它分掉，**電阻越大，分到的電壓越多**。"
+                }
+              ]
+            },
+            {
+              "title": "看圖找出我們要的電壓",
+              "blocks": [
+                {
+                  "type": "diagram",
+                  "kind": "svg",
+                  "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 420 262\" role=\"img\" aria-label=\"電源 VS 經 R1 到節點 N，N 經 R2 接地，輸出端取 N 對地電壓\"><rect x=\"0\" y=\"0\" width=\"420\" height=\"262\" fill=\"#0D0E12\"/><g stroke=\"#F4F4F6\" stroke-width=\"2\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><line x1=\"60\" y1=\"106\" x2=\"60\" y2=\"50\"/><line x1=\"60\" y1=\"50\" x2=\"100\" y2=\"50\"/><polyline points=\"100,50 105.8,42 117.5,58 129.2,42 140.8,58 152.5,42 164.2,58 170,50\"/><line x1=\"170\" y1=\"50\" x2=\"350\" y2=\"50\"/><line x1=\"240\" y1=\"50\" x2=\"240\" y2=\"95\"/><polyline points=\"240,95 232,100.8 248,112.5 232,124.2 248,135.8 232,147.5 248,159.2 240,165\"/><line x1=\"240\" y1=\"165\" x2=\"240\" y2=\"210\"/><line x1=\"60\" y1=\"154\" x2=\"60\" y2=\"210\"/><line x1=\"60\" y1=\"210\" x2=\"350\" y2=\"210\"/><circle cx=\"60\" cy=\"130\" r=\"24\"/><line x1=\"150\" y1=\"210\" x2=\"150\" y2=\"222\"/><line x1=\"136\" y1=\"222\" x2=\"164\" y2=\"222\"/><line x1=\"141\" y1=\"228\" x2=\"159\" y2=\"228\"/><line x1=\"146\" y1=\"234\" x2=\"154\" y2=\"234\"/><circle cx=\"356\" cy=\"50\" r=\"5\"/><circle cx=\"356\" cy=\"210\" r=\"5\"/></g><circle cx=\"240\" cy=\"50\" r=\"4\" fill=\"#F4F4F6\"/><line x1=\"356\" y1=\"62\" x2=\"356\" y2=\"198\" stroke=\"#8C92A4\" stroke-width=\"1.5\" stroke-dasharray=\"5 5\"/><text x=\"370\" y=\"55\" fill=\"#F4F4F6\" font-size=\"15\">+</text><text x=\"370\" y=\"215\" fill=\"#F4F4F6\" font-size=\"15\">−</text><text x=\"370\" y=\"135\" fill=\"#58A6FF\" font-size=\"14\">V<tspan dy=\"4\" font-size=\"11\">out</tspan></text><text x=\"60\" y=\"125\" fill=\"#F4F4F6\" font-size=\"15\" text-anchor=\"middle\">+</text><text x=\"60\" y=\"145\" fill=\"#F4F4F6\" font-size=\"15\" text-anchor=\"middle\">−</text><text x=\"30\" y=\"126\" fill=\"#F4F4F6\" font-size=\"14\" text-anchor=\"end\">V<tspan dy=\"4\" font-size=\"11\">S</tspan></text><text x=\"135\" y=\"30\" fill=\"#F4F4F6\" font-size=\"14\" text-anchor=\"middle\">R₁</text><text x=\"256\" y=\"135\" fill=\"#F4F4F6\" font-size=\"14\">R₂</text><text x=\"240\" y=\"32\" fill=\"#F4F4F6\" font-size=\"14\" text-anchor=\"middle\">N</text><text x=\"150\" y=\"252\" fill=\"#8C92A4\" font-size=\"12\" text-anchor=\"middle\">接地（0 V）</text></svg>",
+                  "alt": "電源 V_S 的正端經 R1 到節點 N，N 經 R2 接地。N 沒有接其他東西，V_out 是 N 對接地的電壓，也就是 R2 兩端的電壓。",
+                  "caption": "自編示意。藍色的 V_out 是本課要找的電壓：節點 N 對接地。"
+                },
+                {
+                  "type": "text",
+                  "text": "圖中 $V_S$ 是電源電壓。電流從 + 端出發，先經過 $R_1$，到節點 N，再經過 $R_2$ 回到接地。\n\n我們想知道的是 $V_{out}$，也就是節點 N 對接地的電壓。它剛好就是 $R_2$ 兩端的電壓。"
+                }
+              ]
+            },
+            {
+              "title": "這條公式是怎麼來的？",
+              "blocks": [
+                {
+                  "type": "text",
+                  "text": "每一步只做一件事。如果某一步卡住，回頭看上面列的先備觀念。"
+                },
+                {
+                  "type": "list",
+                  "ordered": true,
+                  "items": [
+                    "**先找電流**：中間沒有岔路，所以 $R_1$、$R_2$ 流的是同一個電流 $I$。",
+                    "**算出這個電流**：整條路的總電阻是 $R_1 + R_2$，用歐姆定律得到 $I = \\dfrac{V_S}{R_1 + R_2}$。",
+                    "**再看 $R_2$**：$R_2$ 兩端的電壓是 $V_{out} = I R_2$。",
+                    "**把第 2 步代進第 3 步**：就得到下面的分壓公式。"
+                  ]
+                },
+                {
+                  "type": "formula",
+                  "text": "V_{out} = V_S \\cdot \\frac{R_2}{R_1 + R_2}"
+                },
+                {
+                  "type": "text",
+                  "text": "讀法很直白：$R_2$ 佔總電阻幾成，就分到電源電壓的幾成。"
+                }
+              ]
+            },
+            {
+              "title": "什麼時候不能直接用？",
+              "blocks": [
+                {
+                  "type": "text",
+                  "text": "推導第 1 步說「同一個電流」。這只在 N 點沒有再接出別的路時才成立。\n\n如果 N 點又接了一個東西，一部分電流會從那裡分走，公式就不能直接用。下一課會專門處理這種情況。"
+                },
+                {
+                  "type": "box",
+                  "variant": "key",
+                  "text": "分壓公式只能用在：兩顆電阻串聯，而且 N 點沒有接出其他路。"
+                }
+              ]
+            },
+            {
+              "title": "算出來怎麼知道對不對？",
+              "blocks": [
+                {
+                  "type": "list",
+                  "ordered": false,
+                  "items": [
+                    "若 $R_1 = R_2$：比例是 $\\frac{1}{2}$，剛好對半分。",
+                    "若 $R_2$ 遠大於 $R_1$：比例接近 1，$V_{out}$ 接近 $V_S$。",
+                    "若 $R_2 = 0$：$V_{out} = 0$，沒有電阻就分不到電壓。"
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": "算完分壓，用這三個情況快速檢查，可以抓到很多分母寫錯的錯誤。"
+                }
+              ]
+            },
+            {
+              "title": "考試最精簡寫法",
+              "blocks": [
+                {
+                  "type": "box",
+                  "variant": "shortcut",
+                  "title": "考場速解法",
+                  "text": "先確認 N 點沒有負載",
+                  "formula": "V_{out} = V_S \\cdot \\frac{R_2}{R_1 + R_2}",
+                  "items": [
+                    "分子放「你要的那顆」電阻。",
+                    "答案寫上單位 V。"
+                  ]
+                }
+              ]
+            }
+          ],
+          "quiz": {
+            "prompt": "如圖，$V_S = 12\\ \\mathrm{V}$，$R_1 = 1\\ \\mathrm{k\\Omega}$ 與 $R_2 = 2\\ \\mathrm{k\\Omega}$ 串聯，節點 N 沒有接其他東西。求 $V_{out}$（N 對接地的電壓）。",
+            "options": [
+              "$8\\ \\mathrm{V}$",
+              "$4\\ \\mathrm{V}$",
+              "$6\\ \\mathrm{V}$",
+              "$24\\ \\mathrm{V}$"
+            ],
+            "answer": 0,
+            "hint": "$R_2$ 佔總電阻的幾成？",
+            "explanations": [
+              "正確。$R_2$ 佔總電阻 $\\frac{2}{1+2} = \\frac{2}{3}$，所以 $V_{out} = 12 \\times \\frac{2}{3} = 8\\ \\mathrm{V}$。",
+              "$4\\ \\mathrm{V}$ 是 $R_1$ 兩端的電壓（$12 \\times \\frac{1}{3}$）；分子放錯電阻了，題目要的是 $R_2$ 兩端。",
+              "$6\\ \\mathrm{V}$ 是直接對半分，只有 $R_1 = R_2$ 時才對；這題 $R_2$ 是 $R_1$ 的兩倍。",
+              "$24\\ \\mathrm{V}$ 比電源 12 V 還大，不可能；這是把比例寫成 $\\frac{R_2}{R_1}$，分母少加了 $R_2$。"
+            ],
+            "solution": "① N 點沒有接其他東西，$R_1$、$R_2$ 串聯，可以用分壓公式。\n② 總電阻 $R_1 + R_2 = 3\\ \\mathrm{k\\Omega}$，電流 $I = \\frac{12\\ \\mathrm{V}}{3\\ \\mathrm{k\\Omega}} = 4\\ \\mathrm{mA}$。\n③ $V_{out} = I R_2 = 4\\ \\mathrm{mA} \\times 2\\ \\mathrm{k\\Omega} = 8\\ \\mathrm{V}$。\n④ 檢查：$R_1$ 分到 $4\\ \\mathrm{V}$，$4 + 8 = 12\\ \\mathrm{V}$，等於電源電壓。",
+            "examShortcut": "$V_{out} = 12 \\times \\frac{2}{1+2} = 8\\ \\mathrm{V}$",
+            "derivationPrompt": "先寫出你用的公式和能用它的理由，再代入數字…",
+            "diagram": {
+              "kind": "svg",
+              "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 420 262\" role=\"img\" aria-label=\"電源 12 V 經 R1 到節點 N，N 經 R2 接地，輸出端取 N 對地電壓\"><rect x=\"0\" y=\"0\" width=\"420\" height=\"262\" fill=\"#0D0E12\"/><g stroke=\"#F4F4F6\" stroke-width=\"2\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><line x1=\"60\" y1=\"106\" x2=\"60\" y2=\"50\"/><line x1=\"60\" y1=\"50\" x2=\"100\" y2=\"50\"/><polyline points=\"100,50 105.8,42 117.5,58 129.2,42 140.8,58 152.5,42 164.2,58 170,50\"/><line x1=\"170\" y1=\"50\" x2=\"350\" y2=\"50\"/><line x1=\"240\" y1=\"50\" x2=\"240\" y2=\"95\"/><polyline points=\"240,95 232,100.8 248,112.5 232,124.2 248,135.8 232,147.5 248,159.2 240,165\"/><line x1=\"240\" y1=\"165\" x2=\"240\" y2=\"210\"/><line x1=\"60\" y1=\"154\" x2=\"60\" y2=\"210\"/><line x1=\"60\" y1=\"210\" x2=\"350\" y2=\"210\"/><circle cx=\"60\" cy=\"130\" r=\"24\"/><line x1=\"150\" y1=\"210\" x2=\"150\" y2=\"222\"/><line x1=\"136\" y1=\"222\" x2=\"164\" y2=\"222\"/><line x1=\"141\" y1=\"228\" x2=\"159\" y2=\"228\"/><line x1=\"146\" y1=\"234\" x2=\"154\" y2=\"234\"/><circle cx=\"356\" cy=\"50\" r=\"5\"/><circle cx=\"356\" cy=\"210\" r=\"5\"/></g><circle cx=\"240\" cy=\"50\" r=\"4\" fill=\"#F4F4F6\"/><line x1=\"356\" y1=\"62\" x2=\"356\" y2=\"198\" stroke=\"#8C92A4\" stroke-width=\"1.5\" stroke-dasharray=\"5 5\"/><text x=\"370\" y=\"55\" fill=\"#F4F4F6\" font-size=\"15\">+</text><text x=\"370\" y=\"215\" fill=\"#F4F4F6\" font-size=\"15\">−</text><text x=\"370\" y=\"135\" fill=\"#58A6FF\" font-size=\"14\">V<tspan dy=\"4\" font-size=\"11\">out</tspan></text><text x=\"60\" y=\"125\" fill=\"#F4F4F6\" font-size=\"15\" text-anchor=\"middle\">+</text><text x=\"60\" y=\"145\" fill=\"#F4F4F6\" font-size=\"15\" text-anchor=\"middle\">−</text><text x=\"30\" y=\"126\" fill=\"#F4F4F6\" font-size=\"14\" text-anchor=\"end\">V<tspan dy=\"4\" font-size=\"11\">S</tspan></text><text x=\"30\" y=\"146\" fill=\"#F4F4F6\" font-size=\"13\" text-anchor=\"end\">12 V</text><text x=\"135\" y=\"30\" fill=\"#F4F4F6\" font-size=\"14\" text-anchor=\"middle\">R₁ = 1 kΩ</text><text x=\"256\" y=\"135\" fill=\"#F4F4F6\" font-size=\"14\">R₂ = 2 kΩ</text><text x=\"240\" y=\"32\" fill=\"#F4F4F6\" font-size=\"14\" text-anchor=\"middle\">N</text><text x=\"150\" y=\"252\" fill=\"#8C92A4\" font-size=\"12\" text-anchor=\"middle\">接地（0 V）</text></svg>",
+              "alt": "電源 V_S = 12 V 的正端經 R1 = 1 kΩ 到節點 N；N 經 R2 = 2 kΩ 接地；N 沒有接其他東西，輸出 V_out 是 N 對接地的電壓。",
+              "caption": "自編示意。求 V_out：節點 N 對接地的電壓。"
+            }
+          },
+          "practice": {
+            "prompt": "如圖，$V_S = 10\\ \\mathrm{V}$，$R_1 = 3\\ \\mathrm{k\\Omega}$、$R_2 = 2\\ \\mathrm{k\\Omega}$ 串聯，N 點沒有接其他東西。不看選項，求 $V_{out}$。",
+            "referenceSteps": [
+              "確認 N 點沒有接其他東西，可以用分壓公式。",
+              "$R_2$ 佔總電阻 $\\frac{2}{3+2} = \\frac{2}{5}$。",
+              "$V_{out} = 10 \\times \\frac{2}{5} = 4\\ \\mathrm{V}$；檢查：$R_1$ 分到 $6\\ \\mathrm{V}$，合計 $10\\ \\mathrm{V}$。"
+            ],
+            "examShortcut": "$V_{out} = 10 \\times \\frac{2}{5} = 4\\ \\mathrm{V}$",
+            "diagram": {
+              "kind": "svg",
+              "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 420 262\" role=\"img\" aria-label=\"電源 10 V 經 R1 到節點 N，N 經 R2 接地，輸出端取 N 對地電壓\"><rect x=\"0\" y=\"0\" width=\"420\" height=\"262\" fill=\"#0D0E12\"/><g stroke=\"#F4F4F6\" stroke-width=\"2\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><line x1=\"60\" y1=\"106\" x2=\"60\" y2=\"50\"/><line x1=\"60\" y1=\"50\" x2=\"100\" y2=\"50\"/><polyline points=\"100,50 105.8,42 117.5,58 129.2,42 140.8,58 152.5,42 164.2,58 170,50\"/><line x1=\"170\" y1=\"50\" x2=\"350\" y2=\"50\"/><line x1=\"240\" y1=\"50\" x2=\"240\" y2=\"95\"/><polyline points=\"240,95 232,100.8 248,112.5 232,124.2 248,135.8 232,147.5 248,159.2 240,165\"/><line x1=\"240\" y1=\"165\" x2=\"240\" y2=\"210\"/><line x1=\"60\" y1=\"154\" x2=\"60\" y2=\"210\"/><line x1=\"60\" y1=\"210\" x2=\"350\" y2=\"210\"/><circle cx=\"60\" cy=\"130\" r=\"24\"/><line x1=\"150\" y1=\"210\" x2=\"150\" y2=\"222\"/><line x1=\"136\" y1=\"222\" x2=\"164\" y2=\"222\"/><line x1=\"141\" y1=\"228\" x2=\"159\" y2=\"228\"/><line x1=\"146\" y1=\"234\" x2=\"154\" y2=\"234\"/><circle cx=\"356\" cy=\"50\" r=\"5\"/><circle cx=\"356\" cy=\"210\" r=\"5\"/></g><circle cx=\"240\" cy=\"50\" r=\"4\" fill=\"#F4F4F6\"/><line x1=\"356\" y1=\"62\" x2=\"356\" y2=\"198\" stroke=\"#8C92A4\" stroke-width=\"1.5\" stroke-dasharray=\"5 5\"/><text x=\"370\" y=\"55\" fill=\"#F4F4F6\" font-size=\"15\">+</text><text x=\"370\" y=\"215\" fill=\"#F4F4F6\" font-size=\"15\">−</text><text x=\"370\" y=\"135\" fill=\"#58A6FF\" font-size=\"14\">V<tspan dy=\"4\" font-size=\"11\">out</tspan></text><text x=\"60\" y=\"125\" fill=\"#F4F4F6\" font-size=\"15\" text-anchor=\"middle\">+</text><text x=\"60\" y=\"145\" fill=\"#F4F4F6\" font-size=\"15\" text-anchor=\"middle\">−</text><text x=\"30\" y=\"126\" fill=\"#F4F4F6\" font-size=\"14\" text-anchor=\"end\">V<tspan dy=\"4\" font-size=\"11\">S</tspan></text><text x=\"30\" y=\"146\" fill=\"#F4F4F6\" font-size=\"13\" text-anchor=\"end\">10 V</text><text x=\"135\" y=\"30\" fill=\"#F4F4F6\" font-size=\"14\" text-anchor=\"middle\">R₁ = 3 kΩ</text><text x=\"256\" y=\"135\" fill=\"#F4F4F6\" font-size=\"14\">R₂ = 2 kΩ</text><text x=\"240\" y=\"32\" fill=\"#F4F4F6\" font-size=\"14\" text-anchor=\"middle\">N</text><text x=\"150\" y=\"252\" fill=\"#8C92A4\" font-size=\"12\" text-anchor=\"middle\">接地（0 V）</text></svg>",
+              "alt": "電源 V_S = 10 V 的正端經 R1 = 3 kΩ 到節點 N；N 經 R2 = 2 kΩ 接地；N 沒有接其他東西，輸出 V_out 是 N 對接地的電壓。",
+              "caption": "自編示意。求 V_out：節點 N 對接地的電壓。"
+            }
+          },
+          "takeaway": "學完這課，你能自己從歐姆定律推出分壓公式，也知道它只能用在 N 點沒有接出其他路時。",
+          "nextPreview": "N 點接上一個要用電的東西後會怎樣？下一課算給你看。"
+        },
+        {
+          "id": "ch02-c02",
+          "title": "接上負載，分壓會變小",
+          "goal": "今天只學一件事：N 點接上負載後，要先把 $R_2$ 和負載合併成一顆，再用分壓公式。",
+          "prerequisites": [
+            "分壓公式與它的使用條件（上一課）",
+            "兩顆電阻並聯的等效電阻 $R_a \\parallel R_b = \\frac{R_a R_b}{R_a + R_b}$"
+          ],
+          "sources": [
+            "plan"
+          ],
+          "sections": [
+            {
+              "title": "接上負載會發生什麼事？",
+              "blocks": [
+                {
+                  "type": "text",
+                  "text": "上一課說，分壓公式要求 N 點沒有接出別的路。\n\n可是真實電路裡，我們分出電壓，就是為了拿去用，例如接一顆感測器或一個燈泡。這個被接上去、要用電的東西，叫做**負載**（load），常寫成 $R_L$。\n\n接上負載，就像在溜滑梯下半段旁邊多開一條滑道。下面變得更好走，分到的高度就變少了。"
+                }
+              ]
+            },
+            {
+              "title": "看圖找出負載接在哪裡",
+              "blocks": [
+                {
+                  "type": "diagram",
+                  "kind": "svg",
+                  "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 470 262\" role=\"img\" aria-label=\"電源 12 V 經 R1 到節點 N，N 經 R2 接地，負載 RL 也接在 N 與接地之間\"><rect x=\"0\" y=\"0\" width=\"470\" height=\"262\" fill=\"#0D0E12\"/><g stroke=\"#F4F4F6\" stroke-width=\"2\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><line x1=\"60\" y1=\"106\" x2=\"60\" y2=\"50\"/><line x1=\"60\" y1=\"50\" x2=\"100\" y2=\"50\"/><polyline points=\"100,50 105.8,42 117.5,58 129.2,42 140.8,58 152.5,42 164.2,58 170,50\"/><line x1=\"170\" y1=\"50\" x2=\"350\" y2=\"50\"/><line x1=\"240\" y1=\"50\" x2=\"240\" y2=\"95\"/><polyline points=\"240,95 232,100.8 248,112.5 232,124.2 248,135.8 232,147.5 248,159.2 240,165\"/><line x1=\"240\" y1=\"165\" x2=\"240\" y2=\"210\"/><line x1=\"60\" y1=\"154\" x2=\"60\" y2=\"210\"/><line x1=\"60\" y1=\"210\" x2=\"350\" y2=\"210\"/><circle cx=\"60\" cy=\"130\" r=\"24\"/><line x1=\"150\" y1=\"210\" x2=\"150\" y2=\"222\"/><line x1=\"136\" y1=\"222\" x2=\"164\" y2=\"222\"/><line x1=\"141\" y1=\"228\" x2=\"159\" y2=\"228\"/><line x1=\"146\" y1=\"234\" x2=\"154\" y2=\"234\"/><line x1=\"350\" y1=\"50\" x2=\"350\" y2=\"95\"/><polyline points=\"350,95 342,100.8 358,112.5 342,124.2 358,135.8 342,147.5 358,159.2 350,165\"/><line x1=\"350\" y1=\"165\" x2=\"350\" y2=\"210\"/></g><circle cx=\"240\" cy=\"50\" r=\"4\" fill=\"#F4F4F6\"/><text x=\"362\" y=\"135\" fill=\"#F4F4F6\" font-size=\"14\">R<tspan dy=\"4\" font-size=\"11\">L</tspan><tspan dy=\"-4\"> = 4 kΩ</tspan></text><text x=\"60\" y=\"125\" fill=\"#F4F4F6\" font-size=\"15\" text-anchor=\"middle\">+</text><text x=\"60\" y=\"145\" fill=\"#F4F4F6\" font-size=\"15\" text-anchor=\"middle\">−</text><text x=\"30\" y=\"126\" fill=\"#F4F4F6\" font-size=\"14\" text-anchor=\"end\">V<tspan dy=\"4\" font-size=\"11\">S</tspan></text><text x=\"30\" y=\"146\" fill=\"#F4F4F6\" font-size=\"13\" text-anchor=\"end\">12 V</text><text x=\"135\" y=\"30\" fill=\"#F4F4F6\" font-size=\"14\" text-anchor=\"middle\">R₁ = 4 kΩ</text><text x=\"256\" y=\"135\" fill=\"#F4F4F6\" font-size=\"14\">R₂ = 4 kΩ</text><text x=\"240\" y=\"32\" fill=\"#F4F4F6\" font-size=\"14\" text-anchor=\"middle\">N</text><text x=\"150\" y=\"252\" fill=\"#8C92A4\" font-size=\"12\" text-anchor=\"middle\">接地（0 V）</text></svg>",
+                  "alt": "電源 V_S = 12 V 的正端經 R1 = 4 kΩ 到節點 N；N 經 R2 = 4 kΩ 接地；負載 RL = 4 kΩ 上端接 N、下端接地，與 R2 並聯。",
+                  "caption": "自編示意。R_L 上端接 N、下端接地，和 R₂ 接在同樣兩個點上。"
+                },
+                {
+                  "type": "text",
+                  "text": "觀察 $R_L$ 的兩端：上端接 N，下端接地。$R_2$ 的兩端也剛好是 N 和接地。\n\n**兩顆電阻的兩端接在同樣兩個點上，就是並聯。** 這是整題的關鍵判斷。"
+                }
+              ]
+            },
+            {
+              "title": "我們實際算一次",
+              "blocks": [
+                {
+                  "type": "text",
+                  "text": "用圖中的數字走一次：$V_S = 12\\ \\mathrm{V}$，$R_1 = R_2 = R_L = 4\\ \\mathrm{k\\Omega}$。"
+                },
+                {
+                  "type": "list",
+                  "ordered": true,
+                  "items": [
+                    "**判斷並聯**：$R_2$ 和 $R_L$ 都接在 N 與接地之間。",
+                    "**合併成一顆**：$R_2 \\parallel R_L = \\frac{4 \\times 4}{4 + 4} = 2\\ \\mathrm{k\\Omega}$。",
+                    "**現在又是單純的串聯**：$R_1 = 4\\ \\mathrm{k\\Omega}$ 和合併後的 $2\\ \\mathrm{k\\Omega}$ 串聯，N 點不再接出別的路。",
+                    "**用分壓公式**：$V_{out} = 12 \\times \\frac{2}{4 + 2} = 4\\ \\mathrm{V}$。"
+                  ]
+                },
+                {
+                  "type": "formula",
+                  "text": "V_{out} = V_S \\cdot \\frac{R_2 \\parallel R_L}{R_1 + R_2 \\parallel R_L}"
+                },
+                {
+                  "type": "text",
+                  "text": "對照一下：沒接負載時，$V_{out} = 12 \\times \\frac{4}{8} = 6\\ \\mathrm{V}$。接上 $R_L$ 後掉到 $4\\ \\mathrm{V}$。\n\n為什麼會掉？並聯後的電阻（$2\\ \\mathrm{k\\Omega}$）一定比 $R_2$ 本身（$4\\ \\mathrm{k\\Omega}$）小。下半段電阻變小，分到的比例就變小。"
+                }
+              ]
+            },
+            {
+              "title": "最容易犯的錯",
+              "blocks": [
+                {
+                  "type": "box",
+                  "variant": "note",
+                  "text": "直接把 $R_2$ 代進分壓公式，算出沒接負載的 6 V。只要 N 點接了東西，就要先合併並聯。"
+                }
+              ]
+            },
+            {
+              "title": "考試最精簡寫法",
+              "blocks": [
+                {
+                  "type": "box",
+                  "variant": "shortcut",
+                  "title": "考場速解法",
+                  "items": [
+                    "先算 $R_2 \\parallel R_L$。",
+                    "代入分壓：$V_{out} = V_S \\cdot \\frac{R_2 \\parallel R_L}{R_1 + R_2 \\parallel R_L}$。",
+                    "檢查：答案應小於沒接負載時的值。"
+                  ]
+                }
+              ]
+            }
+          ],
+          "quiz": {
+            "prompt": "如圖，$V_S = 10\\ \\mathrm{V}$，$R_1 = 2\\ \\mathrm{k\\Omega}$，$R_2 = 3\\ \\mathrm{k\\Omega}$；負載 $R_L = 6\\ \\mathrm{k\\Omega}$ 上端接節點 N、下端接地。求 $V_{out}$（N 對接地的電壓）。",
+            "options": [
+              "$6\\ \\mathrm{V}$",
+              "$5\\ \\mathrm{V}$",
+              "約 $2.73\\ \\mathrm{V}$",
+              "約 $8.18\\ \\mathrm{V}$"
+            ],
+            "answer": 1,
+            "hint": "$R_L$ 的兩端接在哪兩個點？先處理它和 $R_2$ 的關係。",
+            "explanations": [
+              "$6\\ \\mathrm{V}$ 是沒接負載時的 $10 \\times \\frac{3}{5}$；忽略了 $R_L$ 從 N 點分走電流。",
+              "正確。$R_2 \\parallel R_L = \\frac{3 \\times 6}{3+6} = 2\\ \\mathrm{k\\Omega}$，$V_{out} = 10 \\times \\frac{2}{2+2} = 5\\ \\mathrm{V}$。",
+              "約 $2.73\\ \\mathrm{V}$ 是把 $R_L$ 當成串聯（$10 \\times \\frac{3}{2+3+6}$）；但 $R_L$ 兩端接在 N 與接地，和 $R_2$ 是並聯。",
+              "約 $8.18\\ \\mathrm{V}$ 是把並聯算成相加（$3 + 6 = 9\\ \\mathrm{k\\Omega}$）；並聯後電阻應該變小，不會變大。"
+            ],
+            "solution": "① $R_L$ 上端接 N、下端接地，與 $R_2$ 並聯。\n② $R_2 \\parallel R_L = \\frac{3 \\times 6}{3 + 6} = 2\\ \\mathrm{k\\Omega}$。\n③ 合併後 $R_1 = 2\\ \\mathrm{k\\Omega}$ 與 $2\\ \\mathrm{k\\Omega}$ 串聯，N 點不再分流，可用分壓公式。\n④ $V_{out} = 10 \\times \\frac{2}{2 + 2} = 5\\ \\mathrm{V}$。\n⑤ 檢查：沒接負載時是 $6\\ \\mathrm{V}$，接上後變小，合理。",
+            "examShortcut": "$R_2 \\parallel R_L = 2\\ \\mathrm{k\\Omega}$；$V_{out} = 10 \\times \\frac{2}{4} = 5\\ \\mathrm{V}$",
+            "derivationPrompt": "先寫出 $R_L$ 和 $R_2$ 是什麼關係，再寫第一條算式…",
+            "diagram": {
+              "kind": "svg",
+              "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 470 262\" role=\"img\" aria-label=\"電源 10 V 經 R1 到節點 N，N 經 R2 接地，負載 RL 也接在 N 與接地之間\"><rect x=\"0\" y=\"0\" width=\"470\" height=\"262\" fill=\"#0D0E12\"/><g stroke=\"#F4F4F6\" stroke-width=\"2\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><line x1=\"60\" y1=\"106\" x2=\"60\" y2=\"50\"/><line x1=\"60\" y1=\"50\" x2=\"100\" y2=\"50\"/><polyline points=\"100,50 105.8,42 117.5,58 129.2,42 140.8,58 152.5,42 164.2,58 170,50\"/><line x1=\"170\" y1=\"50\" x2=\"350\" y2=\"50\"/><line x1=\"240\" y1=\"50\" x2=\"240\" y2=\"95\"/><polyline points=\"240,95 232,100.8 248,112.5 232,124.2 248,135.8 232,147.5 248,159.2 240,165\"/><line x1=\"240\" y1=\"165\" x2=\"240\" y2=\"210\"/><line x1=\"60\" y1=\"154\" x2=\"60\" y2=\"210\"/><line x1=\"60\" y1=\"210\" x2=\"350\" y2=\"210\"/><circle cx=\"60\" cy=\"130\" r=\"24\"/><line x1=\"150\" y1=\"210\" x2=\"150\" y2=\"222\"/><line x1=\"136\" y1=\"222\" x2=\"164\" y2=\"222\"/><line x1=\"141\" y1=\"228\" x2=\"159\" y2=\"228\"/><line x1=\"146\" y1=\"234\" x2=\"154\" y2=\"234\"/><line x1=\"350\" y1=\"50\" x2=\"350\" y2=\"95\"/><polyline points=\"350,95 342,100.8 358,112.5 342,124.2 358,135.8 342,147.5 358,159.2 350,165\"/><line x1=\"350\" y1=\"165\" x2=\"350\" y2=\"210\"/></g><circle cx=\"240\" cy=\"50\" r=\"4\" fill=\"#F4F4F6\"/><text x=\"362\" y=\"135\" fill=\"#F4F4F6\" font-size=\"14\">R<tspan dy=\"4\" font-size=\"11\">L</tspan><tspan dy=\"-4\"> = 6 kΩ</tspan></text><text x=\"60\" y=\"125\" fill=\"#F4F4F6\" font-size=\"15\" text-anchor=\"middle\">+</text><text x=\"60\" y=\"145\" fill=\"#F4F4F6\" font-size=\"15\" text-anchor=\"middle\">−</text><text x=\"30\" y=\"126\" fill=\"#F4F4F6\" font-size=\"14\" text-anchor=\"end\">V<tspan dy=\"4\" font-size=\"11\">S</tspan></text><text x=\"30\" y=\"146\" fill=\"#F4F4F6\" font-size=\"13\" text-anchor=\"end\">10 V</text><text x=\"135\" y=\"30\" fill=\"#F4F4F6\" font-size=\"14\" text-anchor=\"middle\">R₁ = 2 kΩ</text><text x=\"256\" y=\"135\" fill=\"#F4F4F6\" font-size=\"14\">R₂ = 3 kΩ</text><text x=\"240\" y=\"32\" fill=\"#F4F4F6\" font-size=\"14\" text-anchor=\"middle\">N</text><text x=\"150\" y=\"252\" fill=\"#8C92A4\" font-size=\"12\" text-anchor=\"middle\">接地（0 V）</text></svg>",
+              "alt": "電源 V_S = 10 V 的正端經 R1 = 2 kΩ 到節點 N；N 經 R2 = 3 kΩ 接地；負載 RL = 6 kΩ 上端接 N、下端接地，與 R2 並聯。",
+              "caption": "自編示意。求 V_out：節點 N 對接地的電壓。"
+            }
+          },
+          "practice": {
+            "prompt": "如圖，$V_S = 9\\ \\mathrm{V}$，$R_1 = 3\\ \\mathrm{k\\Omega}$，$R_2 = 6\\ \\mathrm{k\\Omega}$，負載 $R_L = 6\\ \\mathrm{k\\Omega}$ 接在 N 與接地之間。不看選項，求 $V_{out}$。",
+            "referenceSteps": [
+              "$R_L$ 與 $R_2$ 都接在 N 與接地之間，是並聯。",
+              "$R_2 \\parallel R_L = \\frac{6 \\times 6}{6 + 6} = 3\\ \\mathrm{k\\Omega}$。",
+              "$V_{out} = 9 \\times \\frac{3}{3 + 3} = 4.5\\ \\mathrm{V}$；沒接負載時是 $6\\ \\mathrm{V}$，變小合理。"
+            ],
+            "examShortcut": "$V_{out} = 9 \\times \\frac{3}{6} = 4.5\\ \\mathrm{V}$",
+            "diagram": {
+              "kind": "svg",
+              "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 470 262\" role=\"img\" aria-label=\"電源 9 V 經 R1 到節點 N，N 經 R2 接地，負載 RL 也接在 N 與接地之間\"><rect x=\"0\" y=\"0\" width=\"470\" height=\"262\" fill=\"#0D0E12\"/><g stroke=\"#F4F4F6\" stroke-width=\"2\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><line x1=\"60\" y1=\"106\" x2=\"60\" y2=\"50\"/><line x1=\"60\" y1=\"50\" x2=\"100\" y2=\"50\"/><polyline points=\"100,50 105.8,42 117.5,58 129.2,42 140.8,58 152.5,42 164.2,58 170,50\"/><line x1=\"170\" y1=\"50\" x2=\"350\" y2=\"50\"/><line x1=\"240\" y1=\"50\" x2=\"240\" y2=\"95\"/><polyline points=\"240,95 232,100.8 248,112.5 232,124.2 248,135.8 232,147.5 248,159.2 240,165\"/><line x1=\"240\" y1=\"165\" x2=\"240\" y2=\"210\"/><line x1=\"60\" y1=\"154\" x2=\"60\" y2=\"210\"/><line x1=\"60\" y1=\"210\" x2=\"350\" y2=\"210\"/><circle cx=\"60\" cy=\"130\" r=\"24\"/><line x1=\"150\" y1=\"210\" x2=\"150\" y2=\"222\"/><line x1=\"136\" y1=\"222\" x2=\"164\" y2=\"222\"/><line x1=\"141\" y1=\"228\" x2=\"159\" y2=\"228\"/><line x1=\"146\" y1=\"234\" x2=\"154\" y2=\"234\"/><line x1=\"350\" y1=\"50\" x2=\"350\" y2=\"95\"/><polyline points=\"350,95 342,100.8 358,112.5 342,124.2 358,135.8 342,147.5 358,159.2 350,165\"/><line x1=\"350\" y1=\"165\" x2=\"350\" y2=\"210\"/></g><circle cx=\"240\" cy=\"50\" r=\"4\" fill=\"#F4F4F6\"/><text x=\"362\" y=\"135\" fill=\"#F4F4F6\" font-size=\"14\">R<tspan dy=\"4\" font-size=\"11\">L</tspan><tspan dy=\"-4\"> = 6 kΩ</tspan></text><text x=\"60\" y=\"125\" fill=\"#F4F4F6\" font-size=\"15\" text-anchor=\"middle\">+</text><text x=\"60\" y=\"145\" fill=\"#F4F4F6\" font-size=\"15\" text-anchor=\"middle\">−</text><text x=\"30\" y=\"126\" fill=\"#F4F4F6\" font-size=\"14\" text-anchor=\"end\">V<tspan dy=\"4\" font-size=\"11\">S</tspan></text><text x=\"30\" y=\"146\" fill=\"#F4F4F6\" font-size=\"13\" text-anchor=\"end\">9 V</text><text x=\"135\" y=\"30\" fill=\"#F4F4F6\" font-size=\"14\" text-anchor=\"middle\">R₁ = 3 kΩ</text><text x=\"256\" y=\"135\" fill=\"#F4F4F6\" font-size=\"14\">R₂ = 6 kΩ</text><text x=\"240\" y=\"32\" fill=\"#F4F4F6\" font-size=\"14\" text-anchor=\"middle\">N</text><text x=\"150\" y=\"252\" fill=\"#8C92A4\" font-size=\"12\" text-anchor=\"middle\">接地（0 V）</text></svg>",
+              "alt": "電源 V_S = 9 V 的正端經 R1 = 3 kΩ 到節點 N；N 經 R2 = 6 kΩ 接地；負載 RL = 6 kΩ 上端接 N、下端接地，與 R2 並聯。",
+              "caption": "自編示意。求 V_out：節點 N 對接地的電壓。"
+            }
+          },
+          "takeaway": "學完這課，你能判斷負載和 $R_2$ 是並聯，並算出接上負載後的輸出電壓。"
+        }
+      ]
+    }
+  ],
+  "study": [
+    {
+      "chapterId": "ch01-voltage-basics",
+      "mastery": null,
+      "tasks": [
+        {
+          "conceptId": "ch01-c01",
+          "minutes": 30,
+          "prerequisiteIds": []
+        }
+      ]
+    },
+    {
+      "chapterId": "ch02-voltage-divider",
+      "mastery": null,
+      "tasks": [
+        {
+          "conceptId": "ch02-c01",
+          "minutes": 30,
+          "prerequisiteIds": []
+        },
+        {
+          "conceptId": "ch02-c02",
+          "minutes": 30,
+          "prerequisiteIds": [
+            "ch02-c01"
+          ]
+        }
+      ]
+    }
+  ]
+}

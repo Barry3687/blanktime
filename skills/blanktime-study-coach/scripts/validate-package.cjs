@@ -93,6 +93,7 @@ function validatePackage(data) {
 
 // ---- Quality audit: catches obvious shortcuts only; validatePackage above stays unchanged ----
 // Basic lessons are not forced to carry practice or every box; only clear signs of low effort are issues.
+// Length alone never blocks: a short beginner lesson is fine, so section count, char count and late-chapter shrink are reminders.
 const TRACKS = ["stem", "language", "skill", "general"];
 const MIN_SECTIONS = 3, MIN_CHARS = 240, SHRINK_RATIO = 0.6;
 // Short correct language/skill feedback such as「時態錯誤，應用過去式」is fine; stem explanations need the wrong step.
@@ -133,7 +134,7 @@ function auditPackage(data, options = {}) {
       const at = concept.id + "：", quiz = concept.quiz || {}, sections = (concept.sections || []).length;
       lengths.push(chars[index]);
       if (sections < MIN_SECTIONS || chars[index] < MIN_CHARS)
-        issues.push(at + "內容過淺（" + sections + " 段、" + chars[index] + " 字；至少 " + MIN_SECTIONS + " 段且 " + MIN_CHARS + " 字）");
+        warnings.push(at + "篇幅偏短（" + sections + " 段、" + chars[index] + " 字；參考 " + MIN_SECTIONS + " 段、" + MIN_CHARS + " 字），確認沒有省略必要步驟即可，不必為字數加內容");
       (quiz.explanations || []).forEach((text, i) => {
         if (squash(text).length < minExplanation)
           issues.push(at + "選項 " + "ABCD"[i] + " 解析過短（少於 " + minExplanation + " 字），請說明為何對或錯在哪");
@@ -143,15 +144,14 @@ function auditPackage(data, options = {}) {
         issues.push(at + "quiz.hint 洩漏正解");
       const solution = squash(quiz.solution), shortcut = squash(quiz.examShortcut);
       if (solution && shortcut && solution === shortcut) issues.push(at + "quiz.solution 與 examShortcut 完全相同，詳解不可複製速解");
-      if (!blocksOf(concept).some(block => block.type === "box")) warnings.push(at + "沒有任何 box 重點框");
       if (!solution) warnings.push(at + "沒有 quiz.solution");
       if (!shortcut) warnings.push(at + "沒有 quiz.examShortcut");
     });
     if (concepts.length >= 6) {
       const avg = list => list.reduce((a, b) => a + b, 0) / list.length, head = avg(chars.slice(0, 3)), tail = avg(chars.slice(-3));
-      // A short closing summary lesson is common outside stem, so only stem chapters are blocked.
+      // Later lessons may simply be lighter concepts, so shrink is a reminder for every track.
       if (tail < head * SHRINK_RATIO)
-        (track === "stem" ? issues : warnings).push(lesson.id + "：後 3 課平均 " + Math.round(tail) + " 字，低於前 3 課 " + Math.round(head) + " 字的 60%，後半段縮水，請拆小批次重寫");
+        warnings.push(lesson.id + "：後 3 課平均 " + Math.round(tail) + " 字，低於前 3 課 " + Math.round(head) + " 字的 60%，確認後半段沒有省略必要推導");
     }
   }
   const total = lengths.reduce((a, b) => a + b, 0);

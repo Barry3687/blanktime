@@ -80,7 +80,7 @@
 驗證：`node skills/blanktime-study-coach/scripts/validate-package.cjs [--audit|--strict] [--track=stem|language|skill|general] <教材包.json>`。
 
 - 不加旗標：只驗格式（網站匯入用同一套規則）。
-- `--audit`：另印品質報告，不影響結束碼。硬傷：段落少於 3 或正文少於 240 字、解析過短（stem 12 字、通識 10 字、語言與技能 8 字）、hint 洩漏正解、solution 與 examShortcut 完全相同、stem 章 6 課以上時後 3 課平均不到前 3 課 60%。提醒：完全沒有 box、缺 solution 或 examShortcut、非 stem 章的後半段偏短。`--track` 預設 auto（有 formula 區塊或多數課含 LaTeX 即視為 stem）。
-- `--strict`：AI 交付自檢用，有硬傷就以非零結束碼打回，提醒不會擋；基礎課不必每課都有 practice。
+- `--audit`：另印品質報告，不影響結束碼。硬傷：解析過短（stem 12 字、通識 10 字、語言與技能 8 字）、hint 洩漏正解、solution 與 examShortcut 完全相同。提醒：篇幅偏短（少於 3 段或正文少於 240 字）、章 6 課以上時後 3 課平均不到前 3 課 60%、缺 solution 或 examShortcut。`--track` 預設 auto（有 formula 區塊或多數課含 LaTeX 即視為 stem）。
+- `--strict`：AI 交付自檢用，有硬傷就以非零結束碼打回，提醒不會擋。篇幅只提醒、不擋交付：簡單的課不必為字數加內容，篇幅提醒只用來回頭確認複雜的課沒省略必要推導。基礎課不必每課都有 practice 或 box。
 
-通過仍須人工核對圖意、標籤與頁碼。範例：[minimal-package.json](../examples/minimal-package.json)（舊格式，仍須通過）、[chalkboard-package.json](../examples/chalkboard-package.json)。皆為自編驗收教材。
+通過仍須人工核對圖意、標籤與頁碼。範例：[teaching-style-package.json](../examples/teaching-style-package.json)（教學風格範本：零基礎觀念課、公式推導課、電路計算課）、[chalkboard-package.json](../examples/chalkboard-package.json)（較早的單課範例）、[minimal-package.json](../examples/minimal-package.json)（舊格式，仍須通過）。皆為自編驗收教材。

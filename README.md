@@ -39,7 +39,7 @@
 
 | Skill | 路徑 | 產出 |
 |---|---|---|
-| 教材教練 | `skills/blanktime-study-coach/` | `blanktime.study-package/v1` 逐觀念教材包（驗證器 `scripts/validate-package.cjs`，`--audit` 印品質提醒、`--strict` 擋明顯縮水敷衍）；階段一確認後，平台方案有排程功能（多為付費）可每 10 分鐘自動產出一批、上一批未完成則順延；無則每輪「繼續」手動一批，不一次做多批 |
+| 教材教練 | `skills/blanktime-study-coach/` | `blanktime.study-package/v1` 逐觀念教材包（驗證器 `scripts/validate-package.cjs`，`--audit` 印品質提醒、`--strict` 擋解析敷衍與洩題，篇幅只提醒；教學風格範本 `examples/teaching-style-package.json`）；階段一確認後，平台方案有排程功能（多為付費）可每 10 分鐘自動產出一批、上一批未完成則順延；無則每輪「繼續」手動一批，不一次做多批 |
 | 課表查核 | `skills/blanktime-course-schedule/` | `blanktime.schedule/v1` 課表（驗證器 `scripts/validate-schedule.cjs`） |
 | 每週空格排程 | `skills/blanktime-weekly-planner/` | 先做考前可行性診斷，再產出 `events`-only `blanktime.schedule/v1` |
 
