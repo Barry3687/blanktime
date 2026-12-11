@@ -69,7 +69,7 @@ node modules/learning/tests/figures.test.js
 node skills/blanktime-course-schedule/scripts/validate-schedule.cjs skills/blanktime-course-schedule/examples/sample-schedule.json
 ```
 
-**瀏覽器回歸頁**：`scripts/*.test.html`（共 18 份），可手動於預覽中開啟，或一次跑完（自動啟動離線預覽與無頭 Chrome，`CHROME_PATH` 可指定瀏覽器；檢查 PASS、Console 錯誤、外部請求與 404）：
+**瀏覽器回歸頁**：`scripts/*.test.html`（共 20 份），可手動於預覽中開啟，或一次跑完（自動啟動離線預覽與無頭 Chrome，`CHROME_PATH` 可指定瀏覽器；檢查 PASS、Console 錯誤、外部請求與 404）：
 
 ```bash
 node scripts/run-browser-tests.cjs                           # 全部
