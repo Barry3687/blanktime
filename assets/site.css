@@ -601,7 +601,8 @@ dialog::backdrop{background:rgb(0 0 0/.45);}
 .calendar-v2 .calendar-cell.outside-month{opacity:1;color:var(--subtle);}
 .calendar-v2 .calendar-cell.outside-month>:not(b){opacity:.6;}
 .calendar-v2 .calendar-cell.is-today{box-shadow:inset -1px -1px 0 var(--line);}
-.calendar-v2 .calendar-cell.selected-day{outline:0;box-shadow:inset 0 0 0 2px var(--ink);}
+/* 週六格的邊線規則（:nth-child(7n)）優先權較高，選取框要壓過它 */
+.calendar-v2 .bt-month>.calendar-cell.selected-day{outline:0;box-shadow:inset 0 0 0 2px var(--ink);}
 .calendar-v2 .calendar-cell b{font-weight:500;}
 .calendar-v2 .calendar-cell.is-today b{font-weight:650;min-width:26px;min-height:26px;}
 /* 選取日：右欄以細線分隔 */

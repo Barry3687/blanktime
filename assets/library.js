@@ -2,7 +2,7 @@
   'use strict';
   const store = window.BlanktimeStore || localStorage;
   const $ = id => document.getElementById(id), data = window.BlanktimeData;
-  let fileName="",fileInput="",useFileName=true;
+  let fileName="",fileInput="",useFileName=true,importFiles=[];
   let pending = null, pendingContext = null, confirming = false;
   const text = (tag, value) => { const n = document.createElement(tag); n.textContent = value; return n; };
   function status(message) { window.BlanktimeLearningUI.toast(message); }
@@ -55,11 +55,17 @@
     const actions=text('div','');actions.className='dialog-actions material-fix-actions';const fix=text('button','📋 複製修正訊息給 AI');fix.type='button';fix.onclick=async()=>{const prompt=window.BlanktimeLearningCore.buildFixPrompt(message,currentPromptOptions().courseTitle);try{await navigator.clipboard.writeText(prompt);$('package-transfer-status').textContent='修正訊息已複製，貼回原AI對話後重新帶回完整教材即可。';}catch{const fallback=text('pre',prompt);fallback.className='material-fix-text';actions.replaceChildren(fix,fallback);$('package-transfer-status').textContent='瀏覽器未允許複製，請選取下方修正訊息手動複製。';}};actions.append(fix);host.append(actions);
   }
   function checkSize(raw){if(new TextEncoder().encode(raw).byteLength>5*1024*1024)throw Error('教材內容請小於 5 MB；較大的課程請分章整理。');}
-  $('package-text').addEventListener('input',()=>{transferId++;fileName='';invalidate();});
+  $('package-text').addEventListener('input',()=>{transferId++;fileName='';importFiles=[];invalidate();});
   $('package-text').addEventListener('paste',()=>{const token=transferId;setTimeout(()=>{if(token+1>=transferId&&$('package-text').value.trim())$('package-check').click();},0);});
-  async function readPackageFile(file){
-    setWizardMode('import');invalidate();fileName='';const token=++transferId,owner=store.owner,target=$('material-target').value;if(!file)return;
-    try{if(!/\.(json|txt)$/i.test(file.name))throw Error('請選擇 AI 產出的 .json 或 .txt 教材檔案。');if(file.size>5*1024*1024)throw Error('教材包請小於 5 MB；較大的課程請分章整理。');const raw=await file.text();if(token!==transferId||owner!==store.owner||target!==$('material-target').value)return;checkSize(raw);fileName=file.name;fileInput=raw;useFileName=true;$('package-text').value=raw;$('package-transfer-status').textContent='已讀取「'+file.name+'」，請核對下方教材預覽。';$('package-check').click();}
+  // 可一次選多份 .json／.txt，或 .zip（展開其中的教材檔）；多份會合成同一門課的一份教材再預覽。
+  async function readPackageFiles(list){
+    setWizardMode('import');invalidate();fileName='';importFiles=[];const token=++transferId,owner=store.owner,target=$('material-target').value,picked=[...(list||[])];if(!picked.length)return;
+    try{
+      const files=await window.BlanktimePackageFiles.readFiles(picked);if(token!==transferId||owner!==store.owner||target!==$('material-target').value)return;
+      if(files.length===1){const [{name,text:raw}]=files;checkSize(raw);fileName=name;fileInput=raw;useFileName=true;$('package-text').value=raw;$('package-transfer-status').textContent='已讀取「'+name+'」，請核對下方教材預覽。';$('package-check').click();return;}
+      const combined=JSON.stringify(window.BlanktimePackageFiles.combine(files,window.BlanktimeLearningCore,false),null,2);
+      importFiles=files;fileInput=combined;useFileName=true;$('package-text').value=combined;$('package-transfer-status').textContent='已讀取 '+files.length+' 份教材（'+files.map(f=>f.name).join('、')+'），請核對下方合併預覽。';$('package-check').click();
+    }
     catch(e){if(token===transferId){invalidate();showImportFailure('檔案讀取失敗：'+e.message);}}
   }
   // Two tabs: import an existing file (default) or build a prompt for an AI chat.
@@ -75,35 +81,35 @@
   for(const id of ['material-mode-import','material-mode-ai'])$(id).addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const next=e.key==='Home'?'import':e.key==='End'?'ai':wizardMode==='import'?'ai':'import';setWizardMode(next);$(next==='ai'?'material-mode-ai':'material-mode-import').focus();});
   $('material-go-import').onclick=()=>{setWizardMode('import');$('package-dropzone').focus();};
   setWizardMode('import');
-  $('package-file').onchange=()=>readPackageFile($('package-file').files[0]);
+  $('package-file').onchange=()=>readPackageFiles($('package-file').files);
   const dropzone=$('package-dropzone');dropzone.onclick=()=>$('package-file').click();
   dropzone.addEventListener('dragover',e=>{e.preventDefault();dropzone.classList.add('is-dragover');});
   dropzone.addEventListener('dragleave',()=>dropzone.classList.remove('is-dragover'));
-  dropzone.addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();dropzone.classList.remove('is-dragover');const files=e.dataTransfer?.files;if(files?.length!==1){invalidate();showImportFailure('一次請放入一份教材檔案，確認加入後再放下一批。');return;}readPackageFile(files[0]);});
+  dropzone.addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();dropzone.classList.remove('is-dragover');readPackageFiles(e.dataTransfer?.files);});
   $('package-paste').onclick=async()=>{
-    setWizardMode('import');invalidate();fileName='';const token=++transferId,owner=store.owner,target=$('material-target').value;let raw;
+    setWizardMode('import');invalidate();fileName='';importFiles=[];const token=++transferId,owner=store.owner,target=$('material-target').value;let raw;
     try{raw=await navigator.clipboard.readText();}
     catch{if(token!==transferId)return;$('package-manual-details').open=true;$('package-text').focus();$('package-transfer-status').textContent='瀏覽器未允許讀取剪貼簿。請在文字框按 Ctrl+V（Mac 用 ⌘V）貼上，再按「預覽匯入內容」。';return;}
     if(token!==transferId||owner!==store.owner||target!==$('material-target').value)return;
     try{checkSize(raw);$('package-text').value=raw;$('package-transfer-status').textContent='已貼上AI內容，請核對下方教材預覽。';$('package-check').click();}catch(e){showImportFailure(e.message);}
   };
-  $('material-import-dialog').addEventListener('close',event=>{if(event.currentTarget.open)return;transferId++;fileName='';invalidate();});
+  $('material-import-dialog').addEventListener('close',event=>{if(event.currentTarget.open)return;transferId++;fileName='';importFiles=[];invalidate();});
   function modeTarget(){
     const id=$('material-target').value,existing=data.library().courses[id],field=$('material-import-mode-field'),mode=$('material-import-mode');
     field.hidden=!existing;if(!existing||!['replace','merge'].includes(mode.value))mode.value='replace';return {id,existing,mode:existing?mode.value:'replace'};
   }
   function prepare(){
-    const input=$('package-text').value;checkSize(input);
-    const M=window.BlanktimeLearningCore,original=M.normalizePackage(M.extractPackageJson(input));
-    const name=input===fileInput&&original.lessons?.length===1?M.chapterFilename(fileName):'';
+    const input=$('package-text').value,multi=importFiles.length>1&&input===fileInput;if(!multi)checkSize(input);
+    const M=window.BlanktimeLearningCore,original=multi?window.BlanktimePackageFiles.combine(importFiles,M,false):M.normalizePackage(M.extractPackageJson(input));
+    const named=multi?importFiles.filter(f=>M.chapterFilename(f.name)):[],name=multi?(named.length?named.length+' 份檔名':''):input===fileInput&&original.lessons?.length===1?M.chapterFilename(fileName):'';
     const nameField=$('package-use-filename-field');
     nameField.hidden=!name;$('package-filename-title').textContent=name;$('package-use-filename').checked=useFileName;
-    const pkg=name&&useFileName?M.useChapterFilename(original,fileName):original,counts=window.BlanktimeValidate(pkg);
+    const pkg=!(name&&useFileName)?original:multi?window.BlanktimePackageFiles.combine(importFiles,M,true):M.useChapterFilename(original,fileName),counts=window.BlanktimeValidate(pkg);
     const target=modeTarget(),targetId=target.id,lib=data.library(),schedule=window.BlanktimePlanner.read(),core=window.BlanktimeLearningCore;
     if(target.mode==='merge'){
       const summary=core.mergeChapters(target.existing,pkg,{validatePackage:window.BlanktimeValidate}),clean=core.removeConceptPlans(schedule,targetId,summary.removedConceptIds);
       const removed=new Set(summary.removedConceptIds);
-      return {pkg:summary.mergedPkg,incoming:pkg,input,counts:window.BlanktimeValidate(summary.mergedPkg),targetId,mode:'merge',baseRevision:target.existing.revision,basePackage:target.existing,summary,removedPlans:clean.removedEventIds.length,removedProgress:data.progress(targetId).filter(id=>removed.has(id)).length,resetProgress:data.progress(targetId).filter(id=>summary.resetConceptIds.includes(id)).length,resetReviews:Object.keys(data.studyMeta(targetId).reviews||{}).filter(id=>summary.resetConceptIds.includes(id)).length};
+      return {pkg:summary.mergedPkg,incoming:pkg,input,counts:window.BlanktimeValidate(summary.mergedPkg),targetId,mode:'merge',baseRevision:target.existing.revision,basePackage:target.existing,summary,removedPlans:clean.removedEventIds.length,removedProgress:data.progress(targetId).filter(id=>removed.has(id)).length,keptProgress:data.progress(targetId).filter(id=>summary.resetConceptIds.includes(id)).length};
     }
     const result=core.prepareMaterialImport(pkg,lib,schedule,targetId);if(result.pkg.courseId!==pkg.courseId)window.BlanktimeValidate(result.pkg);
     const base=target.existing||lib.courses[result.pkg.courseId]||null,incomingLessonIds=new Set(result.pkg.lessons.map(l=>l.id));
@@ -126,12 +132,12 @@
       host.append(text('h3',row?.title||pkg.title),text('p',`${counts.chapters} 章 · ${counts.concepts} 個觀念`));
       if(result.mode!=='merge')host.append(text('p','即將為「'+(row?.title||pkg.title)+'」加入 '+counts.chapters+' 章（共 '+counts.concepts+' 個觀念）。'+(result.basePackage?'本輪為整份取代，請先核對章節清單與上方警告。':'確認前不會變更其他課程；加入後即可開始學習。')));
       if(result.mode==='merge'){
-        const kept=result.summary.resetChapters.length?'內容有變的章要重新學，其他章節與熟悉度保留。':result.summary.removedConceptIds.length===0?'原有章節與學習進度完整保留。':'其他章節與仍存在觀念的進度保留；本章移除內容會依下方摘要清理。';host.append(text('p','即將為「'+(row?.title||pkg.title)+'」新增 '+result.summary.addedChapters.length+' 章／更新 '+result.summary.updatedChapters.length+' 章（本批共 '+result.incoming.lessons.reduce((n,l)=>n+l.concepts.length,0)+' 個觀念）。'+kept));
+        const kept=result.summary.removedConceptIds.length===0?'原有章節與學習進度完整保留。':'其他章節與仍存在觀念的進度保留；本章移除內容會依下方摘要清理。';host.append(text('p','即將為「'+(row?.title||pkg.title)+'」新增 '+result.summary.addedChapters.length+' 章／更新 '+result.summary.updatedChapters.length+' 章（本批共 '+result.incoming.lessons.reduce((n,l)=>n+l.concepts.length,0)+' 個觀念）。'+kept));
         host.append(text('p',`合併至「${row?.title||pkg.title}」・保留識別碼 ${pkg.courseId}`));
         const names=ids=>ids.map(id=>pkg.lessons.find(l=>l.id===id).title).join('、')||'無';
         host.append(text('p','新增章節：'+names(result.summary.addedChapters)),text('p','原地更新：'+names(result.summary.updatedChapters)),text('p',`保留其他 ${result.summary.retainedChapters} 章；移除 ${result.summary.removedConceptIds.length} 個舊觀念，清理 ${result.removedProgress} 筆理解紀錄、${result.removedPlans} 筆未開始自動排程；其餘進度與熟悉度保留。`));
-        if(result.summary.resetChapters.length){const r=result.summary.resetChapters.map(id=>{const l=pkg.lessons.find(x=>x.id===id);return l.title+'（'+l.concepts.length+' 課）';}).join('、');host.append(text('p',`將重置理解進度：${r}。清除 ${result.resetProgress} 筆理解紀錄與 ${result.resetReviews} 筆複習排程；熟悉度、錯題本與已完成的讀書紀錄保留。`));}
-        else if(result.summary.updatedChapters.length)host.append(text('p','更新的章節內容與原本相同，理解進度不重置。'));
+        if(result.summary.resetChapters.length)host.append(text('p',`內容有變的章保留 ${result.keptProgress} 個已理解觀念與其複習排程。`));
+        else if(result.summary.updatedChapters.length)host.append(text('p','更新的章節內容與原本相同，理解進度不變。'));
       }
       if(result.reason==='removed')host.append(text('p','原教材識別碼（'+result.originalId+'）曾永久清除，為避免與舊裝置紀錄衝突，本次匯入將自動改用新識別碼 '+pkg.courseId+'（課程名稱與全部章節不變）。原始 JSON 文字不會被改寫。'));
       if(result.reason==='trash'){
@@ -173,7 +179,7 @@
       const merged=pendingContext.mode==='merge',target=pendingContext.targetId;
       if(merged)data.mergePackageChapters(target,fresh.incoming);else data.importPackage(pending,target,{prepared:true});
       data.select(pending.courseId);
-      $('package-text').value='';$('package-file').value='';invalidate();refreshCourses();if(merged)window.BlanktimeLearningUI.openHub(target);else reloadLearning();$('material-import-dialog').close();
+      $('package-text').value='';$('package-file').value='';importFiles=[];invalidate();refreshCourses();if(merged)window.BlanktimeLearningUI.openHub(target);else reloadLearning();$('material-import-dialog').close();
       status(merged?'章節已合併，其他章節與既有學習記錄仍保留。':'教材已匯入。可以開始學習，讀書計畫也會顯示章節。');
     }catch(e){invalidate();showImportFailure(e.message+'。請重新預覽，原教材仍保留。');}
   };

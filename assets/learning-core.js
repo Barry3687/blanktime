@@ -281,7 +281,7 @@
     const lessons=new Map(existing.lessons.map(l=>[l.id,l])),study=new Map(existing.study.map(c=>[c.chapterId,c])),addedChapters=[],updatedChapters=[],removedConceptIds=[],resetChapters=[],resetConceptIds=[];
     const changed=new Set(incoming.lessons.map(l=>l.id));
     for(const chapter of incoming.lessons){const old=lessons.get(chapter.id);if(old){updatedChapters.push(chapter.id);const kept=new Set(chapter.concepts.map(c=>c.id));removedConceptIds.push(...old.concepts.filter(c=>!kept.has(c.id)).map(c=>c.id));
-        // 內容有變的章：仍存在的觀念要重新學（理解進度與複習排程重置，熟悉度保留）；內容完全相同就不動。
+        // 內容有變的章：仍存在的觀念保留理解進度與複習排程，只清上次位置與舊版答題快取；內容完全相同就不動。
         if(!samePackage(old,chapter)){resetChapters.push(chapter.id);resetConceptIds.push(...old.concepts.filter(c=>kept.has(c.id)).map(c=>c.id));}}else addedChapters.push(chapter.id);lessons.set(chapter.id,chapter);}
     for(const chapter of incoming.study)study.set(chapter.chapterId,chapter);
     let mergedPkg={...existing};mergedPkg.lessons=[...lessons.values()].sort((a,b)=>Number(prefix(a.id))-Number(prefix(b.id)));mergedPkg.study=mergedPkg.lessons.map(l=>study.get(l.id));
