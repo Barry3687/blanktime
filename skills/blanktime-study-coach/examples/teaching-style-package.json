@@ -192,6 +192,29 @@
               ]
             },
             {
+              "title": "我們實際算一次",
+              "blocks": [
+                {
+                  "type": "text",
+                  "text": "例題：$V_S = 6\\ \\mathrm{V}$，$R_1 = 2\\ \\mathrm{k\\Omega}$、$R_2 = 4\\ \\mathrm{k\\Omega}$ 串聯，N 點沒有接其他東西。求 $V_{out}$。"
+                },
+                {
+                  "type": "list",
+                  "ordered": true,
+                  "items": [
+                    "**判斷條件**：兩顆電阻串聯，N 點沒有接出別的路，所以可以用分壓公式。",
+                    "**選公式**：要的是 $R_2$ 兩端，分子放 $R_2$：$V_{out} = V_S \\cdot \\frac{R_2}{R_1 + R_2}$。",
+                    "**代入數值**：$V_{out} = 6 \\times \\frac{4}{2 + 4}$。單位都是 kΩ，相除後單位消掉，只剩比例。",
+                    "**算出結果**：$\\frac{4}{6} = \\frac{2}{3}$，$V_{out} = 6 \\times \\frac{2}{3} = 4\\ \\mathrm{V}$。"
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": "考場上只要寫一行：$V_{out} = 6 \\times \\frac{4}{2+4} = 4\\ \\mathrm{V}$。"
+                }
+              ]
+            },
+            {
               "title": "算出來怎麼知道對不對？",
               "blocks": [
                 {

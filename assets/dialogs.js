@@ -17,7 +17,8 @@
   for(const dialog of doc.querySelectorAll('dialog'))decorate(dialog);
   let active=null;
   function ask(message,{title='請確認',accept='確認',cancel:cancelText='取消',danger=false}={}){
-    if(active)return Promise.resolve(false);
+    // A closed dialog still waits for its async close event; it no longer blocks a new prompt.
+    if(active?.open)return Promise.resolve(false);
     return new Promise(resolve=>{
       const dialog=doc.createElement('dialog');dialog.className='bt-confirm';dialog.setAttribute('aria-labelledby','bt-confirm-title');
       const head=doc.createElement('div');head.className='account-dialog-head';const h=doc.createElement('h2');h.id='bt-confirm-title';h.textContent=title;
@@ -26,7 +27,7 @@
       const cancel=doc.createElement('button');cancel.type='button';cancel.textContent=cancelText;cancel.autofocus=true;cancel.onclick=()=>dialog.close();
       const ok=doc.createElement('button');ok.type='button';ok.textContent=accept;ok.className=danger?'danger-button':'bt-primary';let accepted=false;ok.onclick=()=>{accepted=true;dialog.close();};
       actions.append(cancel,ok);dialog.append(head,text,actions);doc.body.append(dialog);decorate(dialog);active=dialog;
-      dialog.addEventListener('close',()=>{active=null;dialog.remove();resolve(accepted);},{once:true});dialog.showModal();
+      dialog.addEventListener('close',()=>{if(active===dialog)active=null;dialog.remove();resolve(accepted);},{once:true});dialog.showModal();
     });
   }
   // Chrome's picker highlights "now" on an empty time input without committing it, so that slot cannot be picked; prefill it (floored to the step).

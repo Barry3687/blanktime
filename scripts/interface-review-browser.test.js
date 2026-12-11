@@ -132,17 +132,19 @@
     assert($('chapter-review-copy-text').value.includes(concept.title),'手動複製框無內容');
     $('chapter-review-copy-dialog').close();copyFails=false;
     {S.setItem('blanktime:learning:progress:'+id,JSON.stringify([concept.id]));const exam=$('mock-exam-dialog'),body=$('mock-exam-body'),prompt=()=>d.querySelector('dialog.bt-confirm[open]');
-     const answerWrong=async()=>{w.BlanktimeStudySession.openExam(id,'neighbors');[...body.querySelectorAll('button')].find(b=>b.textContent==='開始模擬考').click();
+     // Options are shuffled and typeset by MathJax (label text no longer holds the raw TeX), so pin Math.random to keep the original order and pick a wrong index.
+     const answerWrong=async()=>{const random=w.Math.random;w.Math.random=()=>0.999;
+      try{w.BlanktimeStudySession.openExam(id,'neighbors');[...body.querySelectorAll('button')].find(b=>b.textContent==='開始模擬考').click();}finally{w.Math.random=random;}
       assert(body.querySelector('.mock-review-reason')===null||body.querySelector('.mock-review-reason').textContent,'作答頁提前複習原因格式錯誤');
-      [...body.querySelectorAll('input[type="radio"]')].find(r=>!r.closest('label').textContent.includes(concept.quiz.options[concept.quiz.answer])).click();
+      body.querySelectorAll('input[type="radio"]')[(concept.quiz.answer+1)%4].click();
       [...body.querySelectorAll('button')].find(b=>b.textContent==='提交考卷').click();await until(()=>prompt(),'答錯後未跳出回看觀念詢問視窗');};
      await answerWrong();const ask=prompt();assert(ask.querySelector('h2').textContent==='有 1 題答錯，要先回看對應觀念嗎？'&&ask.textContent.includes(concept.title)&&[...ask.querySelectorAll('.planner-inline button')].map(b=>b.textContent).join('|')==='先不要|立即回看觀念','詢問視窗文案或按鈕不符');
      assert(!d.querySelector('dialog:not(.bt-confirm)[open]:not(#mock-exam-dialog)'),'詢問時開啟了其他視窗');
      btn(ask,'先不要').click();await wait();assert(!prompt()&&exam.open&&body.textContent.includes('正確答案')&&btn(body,'前往原觀念複習'),'先不要未留在檢討頁');
      $('mock-exam-close').click();
-     await answerWrong();exam.close();await wait();assert(!prompt(),'關閉模擬考後詢問視窗殘留');
-     await answerWrong();const score=body.querySelector('h3').textContent;exam.scrollTop=60;const kept=exam.scrollTop;btn(prompt(),'立即回看觀念').click();await wait();
-     const bar=$('mock-return-bar');assert(!exam.open&&!$('learning-reader').hidden&&!bar.hidden&&bar.getAttribute('role')==='region'&&$('mock-return-text').textContent==='正在複習檢討中（得分 0 / 1）'&&$('lesson-content').querySelector('h1'),'立即回看觀念未顯示觀念與返回條');
+     await answerWrong();exam.close();await until(()=>!prompt(),'關閉模擬考後詢問視窗殘留');
+     await answerWrong();const score=body.querySelector('h3').textContent;exam.scrollTop=60;const kept=exam.scrollTop;btn(prompt(),'立即回看觀念').click();
+     const bar=$('mock-return-bar');await until(()=>!exam.open&&!bar.hidden,'立即回看觀念未顯示觀念與返回條');assert(!exam.open&&!$('learning-reader').hidden&&!bar.hidden&&bar.getAttribute('role')==='region'&&$('mock-return-text').textContent==='正在複習檢討中（得分 0 / 1）'&&$('lesson-content').querySelector('h1'),'立即回看觀念未顯示觀念與返回條');
      for(const width of [1200,390]){frame.style.width=width+'px';await wait();assert(d.documentElement.scrollWidth<=w.innerWidth&&$('mock-return-resume').getBoundingClientRect().height>=44,'返回條溢出或按鈕過小 '+width);}
      $('mock-return-resume').click();await wait();await wait();assert(exam.open&&bar.hidden&&body.querySelector('h3').textContent===score&&body.textContent.includes('正確答案')&&Math.abs(exam.scrollTop-kept)<=1&&!prompt(),'回到這輪複習未還原檢討頁');
      btn(body,'前往原觀念複習').click();await wait();assert(!exam.open&&!bar.hidden,'檢討卡前往觀念未顯示返回條');$('mock-return-end').click();assert(bar.hidden,'結束返回未隱藏返回條');}
