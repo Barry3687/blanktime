@@ -8,7 +8,7 @@ const A='11111111-1111-4111-8111-111111111111',B='22222222-2222-4222-8222-222222
 const clone=value=>JSON.parse(JSON.stringify(value));
 const settle=async()=>{for(let i=0;i<25;i++)await new Promise(resolve=>setImmediate(resolve));};
 function harness(search='',sharedRows=new Map()){
-  const memory=new Map(),listeners=new Map(),nodes=new Map(),rows=sharedRows,writes=[],ownerChanges=[],frameLoads=[],homes=[];
+  const memory=new Map(),listeners=new Map(),nodes=new Map(),rows=sharedRows,writes=[],ownerChanges=[],frameLoads=[],homes=[],reads={full:0,versions:0,rows:[]},timers=[];
   let actor=A,authChange,holdNextPut=null,failReads=false,verifyBlock=null,invalidUser=false,verificationCalls=0;
   const node=id=>{if(!nodes.has(id))nodes.set(id,{getAttribute(name){return name==='src'?'modules/pomodoro/index.html?v=current-test':null;},set src(value){frameLoads.push(value);},dataset:{},textContent:'',hidden:false,disabled:false,replaceChildren(){},append(){},showModal(){},close(){}});return nodes.get(id);};
   const window={
@@ -20,7 +20,7 @@ function harness(search='',sharedRows=new Map()){
   };
   window.parent=window;
   const context=vm.createContext({window,document:window.document,navigator:{onLine:true},location:{origin:'https://example.test',pathname:'/',search},crypto:{randomUUID},URL,URLSearchParams,console,
-    CustomEvent:class{constructor(type,{detail}){this.type=type;this.detail=detail;}},Event:class{constructor(type){this.type=type;}},setInterval(){},setTimeout,
+    CustomEvent:class{constructor(type,{detail}){this.type=type;this.detail=detail;}},Event:class{constructor(type){this.type=type;}},setInterval(){},setTimeout:(fn,ms)=>ms>=1000?timers.push({fn,ms}):setTimeout(fn,ms),
     fetch:async url=>({ok:true,json:async()=>url==='cloud/config.json'?{supabaseUrl:'https://test.supabase.co',publishableKey:'sb_publishable_test',redirectUrl:'https://example.test/'}:{external:{google:true}}})});
   const run=file=>vm.runInContext(fs.readFileSync(path.join(__dirname,'..',file),'utf8'),context,{filename:file});
   for(const file of ['assets/value.js','assets/storage.js','assets/study-meta.js','assets/planner-core.js','assets/learning-core.js','assets/course-state.js','skills/blanktime-study-coach/scripts/svg-safety.js','assets/package-validator.js','assets/data.js','cloud/client.js'])run(file);
@@ -30,6 +30,7 @@ function harness(search='',sharedRows=new Map()){
   const rpc=async(name,args)=>{
     const owner=actor;
     if(name==='blanktime_read_documents'&&failReads)return {error:Error('simulated network failure')};
+    if(name==='blanktime_read_documents')reads.full++;
     if(name==='blanktime_read_documents')return {data:{documents:[...rows.values()].filter(row=>row.user_id===owner).map(clone),server_now:Date.now()}};
     if(holdNextPut){const wait=holdNextPut;holdNextPut=null;await wait;}
     const key=rowKey(owner,args.p_kind,args.p_document_id),old=rows.get(key);
@@ -38,9 +39,20 @@ function harness(search='',sharedRows=new Map()){
     writes.push({owner,...clone(args)});
     return {data:{ok:true,document:clone(rows.get(key)),server_now:Date.now()}};
   };
-  const client={rpc,auth:{getUser:async()=>{verificationCalls++;const id=actor;if(verifyBlock){const waiting=verifyBlock;verifyBlock=null;await waiting;}return invalidUser?{error:Error('invalid session'),data:{user:null}}:{data:{user:{id,email:id+'@example.test'}}};},getSession:async()=>({data:{session:{user:{id:actor}}}}),onAuthStateChange:fn=>{authChange=fn;}}};
+  // Minimal PostgREST stand-in: RLS scopes rows to the signed-in user; select() returns only the named columns.
+  const from=table=>({select(columns){
+    assert.equal(table,'blanktime_documents');const filters=[],owner=actor;
+    const query={eq(name,value){filters.push(row=>row[name]===value);return query;},in(name,values){filters.push(row=>values.includes(row[name]));return query;},
+      then(resolve,reject){return Promise.resolve().then(()=>{
+        if(failReads)return {error:Error('simulated network failure')};
+        const found=[...rows.values()].filter(row=>row.user_id===owner&&filters.every(test=>test(row)));
+        if(columns.includes('payload'))reads.rows.push(...found.map(row=>row.kind+':'+row.document_id));else reads.versions++;
+        return {data:found.map(row=>clone(Object.fromEntries(columns.split(',').filter(c=>row[c]!==undefined).map(c=>[c,row[c]]))))};
+      }).then(resolve,reject);}};
+    return query;}});
+  const client={rpc,from,auth:{getUser:async()=>{verificationCalls++;const id=actor;if(verifyBlock){const waiting=verifyBlock;verifyBlock=null;await waiting;}return invalidUser?{error:Error('invalid session'),data:{user:null}}:{data:{user:{id,email:id+'@example.test'}}};},getSession:async()=>({data:{session:{user:{id:actor}}}}),onAuthStateChange:fn=>{authChange=fn;}}};
   window.BlanktimeCloud.connect=async()=>({client,repository:new window.BlanktimeCloud.Repository({rpc:async(name,args)=>(await rpc(name,args)).data,uuid:randomUUID}),signIn:async()=>{},signOut:async()=>{actor=null;authChange('SIGNED_OUT',null);}});
-  return {window,context,rows,writes,node,seed,ownerChanges,frameLoads,homes,async replay(event,session){authChange(event,session);await new Promise(r=>setTimeout(r,5));await settle();},async visible(){for(const fn of listeners.get("doc:visibilitychange")||[])fn();await settle();},start:async()=>{run('assets/cloud-app.js');await settle();},get:(owner,kind,id)=>clone(rows.get(rowKey(owner,kind,id))),
+  return {window,context,rows,writes,reads,timers,node,seed,ownerChanges,frameLoads,homes,async replay(event,session){authChange(event,session);await new Promise(r=>setTimeout(r,5));await settle();},async visible(){for(const fn of listeners.get("doc:visibilitychange")||[])fn();await settle();},start:async()=>{run('assets/cloud-app.js');await settle();},get:(owner,kind,id)=>clone(rows.get(rowKey(owner,kind,id))),
     async switchTo(owner){actor=owner;authChange(owner?'SIGNED_IN':'SIGNED_OUT',owner?{user:{id:owner}}:null);await new Promise(resolve=>setTimeout(resolve,5));await settle();},
     get verificationCalls(){return verificationCalls;},holdVerify(){let release;verifyBlock=new Promise(r=>release=r);return release;},invalidUser(value){invalidUser=value;},
     holdPut(){let release;holdNextPut=new Promise(resolve=>{release=resolve;});return release;},
@@ -229,6 +241,42 @@ async function main(){
   deviceA.window.BlanktimeStore.setItem(scheduleKey,JSON.stringify(calendarState));await settle();await deviceA.retry();await deviceB.retry();const calendarOnB=JSON.parse(deviceB.window.BlanktimeStore.getItem(scheduleKey));assert.equal(calendarOnB.academicMarks.winterEnd,'2027-02-14');assert.equal(calendarOnB.calendarPrefs.showTaiwanHolidays,false);
   const sharedAppearance=JSON.parse(deviceA.window.BlanktimeStore.getItem(scheduleKey));sharedAppearance.uiPrefs={theme:'paper',font:'large',reduced:true,updatedAt:Date.now()};sharedAppearance.studyCourses=[{id:'study:sync-test',title:'未放教材的課程',code:'EE2001-B',professor:'測試',room:'R101',updatedAt:Date.now()}];sharedAppearance.prefs.dayEnd=1500;
   deviceA.window.BlanktimeStore.setItem(scheduleKey,JSON.stringify(sharedAppearance));await settle();await deviceA.retry();await deviceB.retry();const appearanceOnB=JSON.parse(deviceB.window.BlanktimeStore.getItem(scheduleKey));assert.equal(appearanceOnB.uiPrefs.theme,'paper');assert.equal(appearanceOnB.uiPrefs.font,'large');assert.equal(appearanceOnB.studyCourses[0].code,'EE2001-B');assert.equal(appearanceOnB.prefs.dayEnd,1500);
+  // Idle sync asks for versions only; a remote change downloads just that document.
+  const light=harness();light.seed(A,'course',pkg.courseId,pkg);light.seed(A,'progress',pkg.courseId,{completed:['ch01-c01'],lastId:'ch01-c01'});await light.start();await light.retry();
+  const base={full:light.reads.full,rows:light.reads.rows.length,versions:light.reads.versions};
+  await light.retry();await light.visible();
+  assert.equal(light.reads.full,base.full,'idle sync must not download everything');assert.equal(light.reads.rows.length,base.rows,'idle sync must not download any document');assert.ok(light.reads.versions>base.versions);
+  light.seed(A,'mastery',pkg.courseId,{[pkg.lessons[0].id]:'B'},9);await light.retry();
+  assert.deepEqual(light.reads.rows.slice(base.rows),['mastery:'+pkg.courseId]);assert.equal(light.reads.full,base.full);
+  assert.equal(JSON.parse(light.window.BlanktimeStore.getItem('blanktime:mastery:'+pkg.courseId))[pkg.lessons[0].id],'B');
+  // Notes are grouped: local at once, one cloud write per window; everything else is sent immediately.
+  let stamp=Date.now();
+  const metaKey='blanktime:study-meta:'+pkg.courseId,ls=light.window.BlanktimeStore,pend=()=>JSON.parse(ls.getItem('blanktime:sync:pending:v1')||'{}');
+  const write=(text,extra={})=>ls.setItem(metaKey,JSON.stringify({...JSON.parse(ls.getItem(metaKey)||'{}'),courseNotes:{'note-a':{title:'筆記',content:text,updatedAt:++stamp}},...extra}));
+  const cloudNote=()=>light.get(A,'progress',pkg.courseId).payload.studyMeta?.courseNotes?.['note-a']?.content;
+  let count=light.writes.length;
+  for(const text of ['a','ab','abc']){write(text);await settle();await light.visible();}
+  assert.equal(light.writes.length,count,'typing must not write to the cloud each time');assert.equal(light.timers.length,1);
+  assert.match(light.node('account-status').textContent,/保存中/);
+  await light.retry();assert.equal(light.writes.length,count+1);assert.equal(cloudNote(),'abc');assert.deepEqual(pend(),{});
+  count=light.writes.length;write('abcd');await settle();assert.equal(light.writes.length,count);
+  light.context.document.hidden=true;await light.visible();light.context.document.hidden=false;
+  assert.equal(light.writes.length,count+1,'leaving the page sends waiting notes');assert.equal(cloudNote(),'abcd');
+  count=light.writes.length;write('abcde');await settle();
+  write('abcde',{bookmarks:{'ch01-c01':{starred:true,updatedAt:Date.now()}}});await settle();
+  assert.equal(light.writes.length,count+1,'other study changes are not delayed and carry the note');assert.equal(cloudNote(),'abcde');
+  // A forced send during another send still delivers the note afterwards.
+  const releaseLight=light.holdPut();ls.setItem('blanktime:mastery:'+pkg.courseId,JSON.stringify({[pkg.lessons[0].id]:'A'}));await settle();
+  write('abcdef');light.context.document.hidden=true;await light.visible();releaseLight();await settle();light.context.document.hidden=false;
+  assert.equal(cloudNote(),'abcdef');assert.deepEqual(pend(),{});
+  // The timer itself delivers a note once its window has passed.
+  write('timer');await settle();const clock=vm.runInContext('Date',light.context),realNow=clock.now;clock.now=()=>realNow()+10050;
+  for(const timer of light.timers.splice(0))timer.fn();await settle();clock.now=realNow;
+  assert.equal(cloudNote(),'timer');
+  // Signing out sends waiting notes first rather than refusing.
+  write('logout');await light.node('account-logout').onclick();await new Promise(r=>setTimeout(r,5));await settle();
+  assert.equal(cloudNote(),'logout');assert.equal(ls.owner,null);
+  console.log('PASS: version-only idle sync, single-document download, grouped note uploads, and flush on hide/timer/sign-out.');
   console.log('PASS: independent device trash/restore/progress/mastery, course deadline and reschedule sync; permanent purge blocks offline stale course updates.');
   console.log('PASS: real account coordinator/storage/repository integration: reset ordering, edits during reset, remote reset conflicts, offline preservation, account isolation and late responses.');
   console.log('Auth/RPC are simulated; actual Google sign-in and physical cross-device checks remain required.');

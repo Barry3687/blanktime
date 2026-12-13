@@ -4,12 +4,12 @@
   const node=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;return e;};
   const button=(text,fn)=>{const e=node('button',text);e.type='button';e.onclick=fn;return e;};
   let toastTimer,toastRun=0;
-  // Bottom-right toast; options.undo adds a one-shot 復原 button and keeps it up for 8 seconds.
+  // Bottom-right toast; options.undo adds a one-shot 復原 button, options.action {label,run} any one-shot button; both keep it up for 8 seconds.
   function toast(message,options={}){
-    clearTimeout(toastTimer);const e=$('library-status'),run=++toastRun,text=document.createElement('span'),canUndo=typeof options?.undo==='function';
+    clearTimeout(toastTimer);const e=$('library-status'),run=++toastRun,text=document.createElement('span'),canUndo=typeof options?.undo==='function'||typeof options?.action?.run==='function';
     text.className='bt-toast-text';text.textContent=String(message??'');e.replaceChildren(text);
-    if(canUndo){const undo=document.createElement('button');undo.type='button';undo.className='bt-toast-undo';undo.textContent='復原';let used=false;
-      undo.onclick=()=>{if(used||run!==toastRun)return;used=true;undo.disabled=true;clearTimeout(toastTimer);e.hidden=true;options.undo();};e.append(undo);}
+    if(canUndo){const undo=document.createElement('button');undo.type='button';undo.className='bt-toast-undo';undo.textContent=options.undo?'復原':options.action.label;let used=false;
+      undo.onclick=()=>{if(used||run!==toastRun)return;used=true;undo.disabled=true;clearTimeout(toastTimer);e.hidden=true;(options.undo||options.action.run)();};e.append(undo);}
     e.hidden=false;toastTimer=setTimeout(()=>{if(run===toastRun)e.hidden=true;},canUndo?8000:6000);
   }
   function catalog(){return C.catalog(window.BlanktimePlanner?.read()||JSON.parse(S.getItem('blanktime:planner:v1')||'{}'),D.library().courses);}

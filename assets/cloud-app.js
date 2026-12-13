@@ -2,7 +2,9 @@
   'use strict';
   const store=window.BlanktimeStore, api=window.BlanktimeCloud, $=id=>document.getElementById(id);
   let connection=null,user=null,epoch=0,ready=false,pulling=false,flushing=false,timerBusy=0;
-  let pending={},applying=false,providerReady=false;
+  let pending={},applying=false,providerReady=false,flushWork=null,forcedFlush=null,noteTimer=false;
+  // 筆記邊打邊存本機；雲端最多每 10 秒寫一次，省流量與資料庫空間。
+  const NOTE_DELAY=10000,waiting=item=>{const left=item.after-Date.now();return left>0&&left<=NOTE_DELAY;};
   const copy=x=>JSON.parse(JSON.stringify(x));
   let lastSync=null,identityResolved=false;
   const note=message=>{
@@ -75,7 +77,16 @@
     catch(e){if(token===epoch)note('暫時無法同步；本機資料保留：'+e.message);return false;}
     finally{if(token===epoch)pulling=false;}
   }
-  function queue(kind,id,payload,extra={}){
+  function notesOnly(before,after){
+    const rest=value=>{const {notes,courseNotes,...other}=JSON.parse(value||'{}');return other;};
+    return window.BlanktimeValue.equal(rest(before),rest(after));
+  }
+  function scheduleNotes(){
+    if(noteTimer)return;
+    const due=Object.values(pending).filter(waiting).map(item=>item.after);if(!due.length)return;
+    noteTimer=true;setTimeout(()=>{noteTimer=false;void flush().then(scheduleNotes);},Math.min(...due)-Date.now()+20);
+  }
+  function queue(kind,id,payload,{defer=false,...extra}={}){
     if(!ready||applying)return;
     const key=kind+':'+id,old=pending[key],remote=repository().snapshot(kind,id);
     pending[key]={kind,id,payload,version:crypto.randomUUID(),baseGeneration:old?.baseGeneration ?? remote?.payload?.generation ?? 'initial',baseRevision:old?.baseRevision ?? remote?.revision ?? 0,...extra};
@@ -84,14 +95,27 @@
     if(kind==='progress'&&old?.reset)pending[key].reset=true;
     // 進度用三方合併：記下排入時看到的雲端版本，推送時才分得出「對方刪掉」與「我新增」。
     if(kind==='progress')pending[key].basePayload=old?old.basePayload??null:remote?.payload??null;
-    savePending();note('保存中');void flush();
+    // 只延後純筆記；同一份若還有其他變更在等，就照舊立即送。
+    const later=defer&&(!old||old.after);
+    if(later)pending[key].after=waiting(old||{})?old.after:Date.now()+NOTE_DELAY;
+    savePending();note('保存中');if(later)scheduleNotes();else void flush();
   }
-  async function flush(){
-    if(flushing||!ready||!navigator.onLine)return;
+  // force 連還在等的筆記一起送；正在送時排在後面再送一次。
+  async function flush(force=false){
+    if(!ready||!navigator.onLine)return;
+    if(flushing){
+      if(!force)return;
+      const token=epoch;
+      return forcedFlush??=flushWork.then(()=>{if(token!==epoch)return;forcedFlush=null;return flush(true);});
+    }
+    return flushWork=send(force);
+  }
+  async function send(force){
     flushing=true;const token=epoch;
     try {
       for(const [key,item] of Object.entries(pending)) {
         if(token!==epoch)return;
+        if(!force&&waiting(item))continue;
         const row=await repository().change(item.kind,item.id,remote=>{
           if(token!==epoch)throw Error('帳號已切換');
           if(item.kind==='course') {
@@ -156,7 +180,7 @@ return C.resolve(remote,item.payload,item.baseCourse);
           savePending();
         }
       }
-      notifyChanges();note(Object.keys(pending).length?'仍有變更待同步':'已同步');
+      const left=Object.values(pending);notifyChanges();note(!left.length?'已同步':left.every(waiting)?'保存中・筆記約 10 秒內同步':'仍有變更待同步');
     }catch(e){if(token===epoch)note('尚未同步：'+e.message);}
     finally{if(token===epoch)flushing=false;}
   }
@@ -179,7 +203,7 @@ return C.resolve(remote,item.payload,item.baseCourse);
       const metaId=key.match(/^blanktime:study-meta:([a-z0-9][a-z0-9:-]{0,159})$/)?.[1];
       if(progress||metaId){const id=progress?.[1]||metaId,completed=JSON.parse(store.getItem(pk(id))||'[]'),studyMeta=JSON.parse(store.getItem(sm(id))||'{}'),payload={completed,lastId:store.getItem(pk(id)+':last')};
         if(Object.keys(studyMeta).length)payload.studyMeta=studyMeta;
-        queue('progress',id,payload,{metaOnly:!!metaId&&(!pending['progress:'+id]||pending['progress:'+id].metaOnly===true),reset:source==='study-reset'||!!progress&&!progress[2]&&completed.length===0&&!['chapter-delete','chapter-merge','chapter-merge-reset'].includes(source)});
+        queue('progress',id,payload,{defer:!!metaId&&notesOnly(oldValue,newValue),metaOnly:!!metaId&&(!pending['progress:'+id]||pending['progress:'+id].metaOnly===true),reset:source==='study-reset'||!!progress&&!progress[2]&&completed.length===0&&!['chapter-delete','chapter-merge','chapter-merge-reset'].includes(source)});
       }
       const mastery=key.match(/^blanktime:mastery:([a-z0-9-]+)$/);
       if(mastery){const current=JSON.parse(newValue||'{}'),base=JSON.parse(oldValue||'{}'),patch={};for(const id of new Set([...Object.keys(base),...Object.keys(current)]))if(base[id]!==current[id])patch[id]=Object.hasOwn(current,id)?current[id]:null;const prior=pending['mastery:'+mastery[1]];queue('mastery',mastery[1],current,{patch:{...(prior?.patch||{}),...patch},base:prior?.base||base});}
@@ -188,7 +212,7 @@ return C.resolve(remote,item.payload,item.baseCourse);
   let activation=0,resyncing=null;
   function backgroundSync(){
     if(resyncing)return resyncing;
-    const work=pull().then(flush);resyncing=work;const clear=()=>{if(resyncing===work)resyncing=null;};work.then(clear,clear);return work;
+    const work=pull().then(()=>flush());resyncing=work;const clear=()=>{if(resyncing===work)resyncing=null;};work.then(clear,clear);return work;
   }
   let activationWork=null,activationOwner=null;
   function activate(session){
@@ -196,6 +220,15 @@ return C.resolve(remote,item.payload,item.baseCourse);
     if(activationWork&&activationOwner===owner)return activationWork;
     activationOwner=owner;const work=resolveIdentity(session);activationWork=work;
     const clear=()=>{if(activationWork===work){activationWork=null;activationOwner=null;}};work.then(clear,clear);return work;
+  }
+  function guardReader(reader,token){
+    const guard=read=>async(...args)=>{
+      if(token!==epoch)throw Error('帳號已切換');
+      const rows=await read(...args);
+      if(token!==epoch)throw Error('帳號已切換');
+      return rows;
+    };
+    return {versions:guard(reader.versions),rows:guard(reader.rows)};
   }
   async function resolveIdentity(session){
     const serial=++activation,prevOwner=store.owner;
@@ -209,7 +242,7 @@ return C.resolve(remote,item.payload,item.baseCourse);
     if(serial!==activation)return;
     const nextOwner=nextUser?.id||null;
     if(identityResolved&&prevOwner===nextOwner){if(nextUser)await backgroundSync();return;}
-    const token=++epoch;identityResolved=false;ready=false;user=nextUser;pending={};flushing=false;pulling=false;timerBusy=0;resyncing=null;
+    const token=++epoch;identityResolved=false;ready=false;user=nextUser;pending={};flushing=false;forcedFlush=null;pulling=false;timerBusy=0;resyncing=null;
     repository().documents.clear();
     if(prevOwner!==nextOwner)store.setOwner(nextOwner);
     identityResolved=true;
@@ -218,7 +251,7 @@ return C.resolve(remote,item.payload,item.baseCourse);
       if(prevOwner!==nextOwner)framesReload(true);
       note(session?'登入已失效，請重新登入':'訪客模式・僅存於此瀏覽器');return;
     }
-    connection.repository=new api.Repository({owner:user.id,uuid:()=>crypto.randomUUID(),rpc:async(name,args)=>{
+    connection.repository=new api.Repository({owner:user.id,reader:connection.client.from?guardReader(api.createReader(connection.client),token):null,uuid:()=>crypto.randomUUID(),rpc:async(name,args)=>{
       if(token!==epoch)throw Error('帳號已切換');
       const result=await connection.client.rpc(name,args);
       if(token!==epoch)throw Error('帳號已切換');
@@ -226,11 +259,11 @@ return C.resolve(remote,item.payload,item.baseCourse);
     }});
     $('account-name').textContent=user.email||'已登入';$('account-logout').hidden=false;$('account-migrate').hidden=false;
     if(prevOwner!==nextOwner)framesReload(true);
-    try {pending=JSON.parse(store.getItem(pendingKey)||'{}');const rows=await repository().pull();if(token!==epoch)return;ready=true;applyRows(rows);notifyChanges();await flush();note(Object.keys(pending).length?'有變更待同步':'已同步');}
+    try {pending=JSON.parse(store.getItem(pendingKey)||'{}');const rows=await repository().pull();if(token!==epoch)return;ready=true;applyRows(rows);notifyChanges();await flush(true);note(Object.keys(pending).length?'有變更待同步':'已同步');}
     catch(e){if(token!==epoch)return;ready=true;note('雲端連線未完成，本機變更會保留待同步：'+e.message);notifyChanges();}
   }
   window.BlanktimeCloudSession={
-    get resolved(){return identityResolved;},get signedIn(){return !!user;},get ready(){return ready;},get email(){return user?.email||null;},get lastSync(){return lastSync;},async retry(){if(!navigator.onLine){note('離線・本機資料保留，請恢復連線後再試');return false;}note('同步中…');if(await pull()===false)return false;return await flush();},
+    get resolved(){return identityResolved;},get signedIn(){return !!user;},get ready(){return ready;},get email(){return user?.email||null;},get lastSync(){return lastSync;},async retry(){if(!navigator.onLine){note('離線・本機資料保留，請恢復連線後再試');return false;}note('同步中…');if(await pull()===false)return false;return await flush(true);},
     now(){return ready?repository().now():Date.now();},
     async transactTimer(update){
       if(!ready||!navigator.onLine)throw Error('共享計時需連線；請稍後再操作');
@@ -247,8 +280,8 @@ return C.resolve(remote,item.payload,item.baseCourse);
   $('account-open').onclick=()=>$('account-dialog').showModal();
   $('account-close').onclick=()=>$('account-dialog').close();
   $('account-login').onclick=async()=>{try{if(!providerReady)throw Error('Google 登入仍待完成服務設定');await connection.signIn();}catch(e){note(e.message);}};
-  $('account-logout').onclick=async()=>{if(Object.keys(pending).length){note('仍有資料未同步，請先按重新同步，或備份後再登出。');return;}try{await connection.signOut();}catch(e){note(e.message);}};
-  $('account-retry').onclick=async()=>{await pull();await flush();};
+  $('account-logout').onclick=async()=>{if(Object.keys(pending).length)await flush(true);if(Object.keys(pending).length){note('仍有資料未同步，請先按重新同步，或備份後再登出。');return;}try{await connection.signOut();}catch(e){note(e.message);}};
+  $('account-retry').onclick=async()=>{await pull();await flush(true);};
   $('account-migrate').onclick=()=>{
     const guest=JSON.parse(store.guestItem('blanktime:library:v1')||'{"courses":{}}'),host=$('migration-preview');host.replaceChildren();
     let conflicts=0;const current=window.BlanktimeData.library();
@@ -302,9 +335,9 @@ return C.resolve(remote,item.payload,item.baseCourse);
       if(callbackError)note(callbackNote);
     }catch(e){note(callbackError?callbackNote:'同步未啟用：'+e.message);}
   }
-  window.addEventListener('online',()=>{void backgroundSync();});
+  window.addEventListener('online',()=>{void backgroundSync().then(()=>flush(true));});
   window.addEventListener('offline',()=>note('離線・課程可閱讀，共享計時暫時無法操作'));
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void backgroundSync();});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)void flush(true);else void backgroundSync();});
   setInterval(()=>{if(!document.hidden)void backgroundSync();},5000);
   void start();
 })();

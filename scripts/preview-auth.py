@@ -4,6 +4,7 @@ Before sign-in, explicitly allow http://127.0.0.1:8765/ in Supabase redirect
 URLs. Remove that temporary allow-list entry after QA. No secret key needed.
 """
 import json
+import re
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -25,7 +26,7 @@ class AuthPreview(SimpleHTTPRequestHandler):
             return
         if parsed.path == "/" and parsed.query == "isolatedQa=1":
             source = (ROOT / "index.html").read_text(encoding="utf-8")
-            source = source.replace("assets/storage.js?v=cloud1", "assets/storage.js?isolated-qa1")
+            source = re.sub(r"assets/storage\.js\?v=[^\"]+", "assets/storage.js?isolated-qa1", source)
             source = source.replace("時間安排、教材與專注的日常工作空間。", "本機同步驗收：此分頁的課程與行程快取獨立，透過雲端讀寫。")
             self.send_body(source.encode("utf-8"), "text/html; charset=utf-8")
             return

@@ -36,6 +36,19 @@ async function main(){
   assert.deepEqual(mergeProgress({completed:['one','two']},{completed:['one']}),{completed:['one','two'],lastId:null});
   await assert.rejects(repo.change('timer','another-timer',()=>({})),/共享狀態/);
   const guarded=new Repository({rpc,uuid:()=>String(++uuid),owner:'owner-a'});assert.throws(()=>guarded.accept({document:{user_id:'owner-b',kind:'course',document_id:'a',revision:1,payload:{}}},time,time),/帳號不符/);assert.equal(guarded.documents.size,0);
+  // With a reader: full read once, then versions; a clock jump or denied direct read falls back to a full read.
+  let tick=0,full=0,denied=false;const asked=[];
+  const reader={versions:async()=>{if(denied)throw Object.assign(Error('permission denied'),{code:'42501'});return [...rows.values()].map(({kind,document_id,revision})=>({kind,document_id,revision}));},
+    rows:async list=>{asked.push(...list.map(r=>r.document_id));return list.map(r=>copy(rows.get(r.kind+':'+r.document_id)));}};
+  const lean=new Repository({rpc:async(name,args)=>{if(name==='blanktime_read_documents')full++;return rpc(name,args);},uuid:()=>String(++uuid),clock:()=>time,ticks:()=>tick,reader});
+  await lean.pull();await lean.pull();assert.equal(full,1);assert.equal(asked.length,0);
+  const remoteRow=rows.get('progress:course-a');rows.set('progress:course-a',{...remoteRow,revision:remoteRow.revision+1});
+  await lean.pull();assert.deepEqual(asked,['course-a']);assert.equal(lean.snapshot('progress','course-a').revision,remoteRow.revision+1);
+  rows.set('progress:course-a',remoteRow);
+  time+=60000;tick+=60000;await lean.pull();assert.equal(full,1,'ordinary elapsed time is not a clock change');
+  time+=60000;await lean.pull();assert.equal(full,2,'clock change recalibrates');
+  denied=true;await lean.pull();assert.equal(full,3);await lean.pull();assert.equal(full,4,'denied direct reads keep syncing through the function');
+  time=100000;
   const old=repo.snapshot('progress','course-a');
   repo.rpc=async()=>{throw Error('Offline');};
   await assert.rejects(repo.change('progress','course-a',()=>({completed:[]})),/Offline/);

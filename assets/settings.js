@@ -21,8 +21,42 @@
     }
   }
   function syncInfo(){const cloud=window.BlanktimeCloudSession;$('settings-account').textContent=cloud?.signedIn?'登入帳號：'+cloud.email:'訪客模式';$('settings-sync-time').textContent='最後同步：'+(cloud?.lastSync?new Date(cloud.lastSync).toLocaleString('zh-TW'):'尚未同步');$('settings-cache').textContent='此帳號有 '+S.keys().length+' 個本機快取項目。訪客資料與各帳號分開保存；原始教材只在頁面記憶體預覽。';}
+  // 本機空間與備份紀錄（備份時間只記在這台裝置、依帳號分開）。
+  const H=window.BlanktimeStorageHealth,LAST='blanktime:backup:last',SINCE='blanktime:backup:since',REMINDED='blanktime:backup:reminded',WARNED='blanktime:storage-warned';
+  let persisted=null,remindedOwner,storageTimer,fullShownAt=0;
+  const offer=(text,label,run)=>window.BlanktimeLearningUI?.toast(text,{action:{label,run}});
+  const openBackup=()=>open('backup');
+  function hasData(){const plan=window.BlanktimePlanner.read();return Object.keys(C.documents(D.library())).length>0||plan.events.length>0||plan.courses.length>0;}
+  function renderStorage(){
+    const now=Date.now(),last=Number(S.getItem(LAST))||0,days=H.daysAgo(last,now);
+    $('settings-backup-last').textContent=last?'這台裝置上次備份：'+new Date(last).toLocaleDateString('zh-TW')+'（'+(days?days+' 天前':'今天')+'）':'這台裝置尚未匯出過備份。';
+    const u=H.usage(localStorage,S.owner),list=$('settings-storage-rows');
+    $('settings-storage-total').textContent='已用約 '+H.format(u.used)+'／'+H.format(u.limit)+'（'+Math.round(u.ratio*100)+'%，估算）';
+    $('settings-storage-total').classList.toggle('storage-high',u.ratio>=0.8);
+    list.replaceChildren(...u.rows.flatMap(row=>[node('dt',row.label),node('dd',H.format(row.size))]));
+    $('settings-storage-persist').textContent=persisted===true?'瀏覽器已同意長期保留這個網站的資料。':persisted===false?'瀏覽器未保證保留資料；空間不足或太久沒開時可能被清除，請定期備份。':'';
+  }
+  function checkStorage(){
+    try{const u=H.usage(localStorage,S.owner),day=H.today(Date.now());if(u.ratio<0.8||localStorage.getItem(WARNED)===day)return;
+      offer('本機空間已用 '+Math.round(u.ratio*100)+'%，建議先匯出備份。','查看空間',openBackup);localStorage.setItem(WARNED,day);}catch{}
+  }
+  function checkBackup(){
+    const owner=S.owner;if(remindedOwner===owner)return;remindedOwner=owner;
+    try{
+      if(!hasData())return;const now=Date.now(),signedIn=!!window.BlanktimeCloudSession?.signedIn;
+      if(!S.getItem(SINCE))S.setItem(SINCE,String(now),'internal');
+      if(!H.backupDue({now,last:S.getItem(LAST),since:S.getItem(SINCE),signedIn,hasData:true}))return;
+      const day=H.today(now);if(S.getItem(REMINDED)===day)return;S.setItem(REMINDED,day,'internal');
+      const last=Number(S.getItem(LAST));
+      offer((last?'已 '+H.daysAgo(last,now)+' 天沒有備份':'這台裝置還沒備份過')+(signedIn?'；雲端有一份，本機再存一份更保險。':'；訪客資料只存在這個瀏覽器。'),'匯出備份',exportBackup);
+    }catch{}
+  }
+  async function keepData(){
+    try{const s=navigator.storage;if(!s?.persisted)return;persisted=await s.persisted();if(!persisted&&s.persist&&hasData())persisted=await s.persist();}catch{}
+    if($('settings-dialog').open)renderStorage();
+  }
   function open(tab='backup'){
-    D.expire();renderTrash();syncInfo();apply();
+    D.expire();renderTrash();syncInfo();apply();renderStorage();
     for(const b of document.querySelectorAll('[data-setting]'))b.setAttribute('aria-selected',String(b.dataset.setting===tab));
     for(const panel of document.querySelectorAll('[data-settings-panel]'))panel.hidden=panel.dataset.settingsPanel!==tab;
     const p=window.BlanktimePlanner.read().prefs;$('pref-day-start').value=P.time(p.dayStart);$('pref-day-end').value=P.time(p.dayEnd%1440);$('pref-max').value=p.maxStudyMinutes;$('pref-theme').value=window.BlanktimeThemes.get(preferences().theme).id;$('pref-font').value=preferences().font;$('pref-reduced').checked=preferences().reduced;$('pref-day-end-note').textContent=p.dayEnd>=1440?'結束於隔天凌晨':'當日結束';
@@ -45,7 +79,8 @@
   $('settings-open').onclick=()=>open();$('settings-close').onclick=()=>$('settings-dialog').close();
   document.querySelectorAll('[data-setting]').forEach(b=>b.onclick=()=>open(b.dataset.setting));
   $('preferences-form').onsubmit=e=>{e.preventDefault();try{const prefs={dayStart:P.minutes($('pref-day-start').value),dayEnd:P.dayEnd(P.minutes($('pref-day-start').value),$('pref-day-end').value),maxStudyMinutes:Number($('pref-max').value)};const check=P.blank();check.prefs=prefs;P.validate(check);window.BlanktimePlanner.setPreferences(prefs);$('plan-day-start').value=P.time(prefs.dayStart);$('plan-day-end').value=P.time(prefs.dayEnd%1440);$('plan-max').value=prefs.maxStudyMinutes;saveAppearance({font:$('pref-font').value,reduced:$('pref-reduced').checked});status('已儲存偏好。');}catch(error){status(error.message);}};
-  $('settings-export').onclick=()=>{try{D.expire();const data=snapshot();B.validate(data,window.BlanktimeValidate);const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='blanktime-backup-v2.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);status('已匯出完整備份。請妥善保存私人教材。');}catch(e){status('備份失敗：'+e.message);}};
+  function exportBackup(){try{D.expire();const data=snapshot();B.validate(data,window.BlanktimeValidate);const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='blanktime-backup-v2.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);try{S.setItem(LAST,String(Date.now()),'internal');}catch{}status('已匯出完整備份。請妥善保存私人教材。');renderStorage();return true;}catch(e){status('備份失敗：'+e.message);window.BlanktimeLearningUI?.toast('備份失敗：'+e.message);return false;}}
+  $('settings-export').onclick=()=>exportBackup();
   $('settings-backup-file').onchange=()=>{restoreDraft=null;$('settings-restore-confirm').hidden=true;};
   $('settings-restore-check').onclick=async()=>{restoreDraft=null;$('settings-restore-confirm').hidden=true;try{const file=$('settings-backup-file').files[0];if(!file||file.size>25*1024*1024)throw Error('請選擇 25 MB 以下的備份 JSON');const backup=JSON.parse(await file.text());restoreBase=snapshotKey();restoreDraft=B.merge(snapshot(),backup,window.BlanktimeValidate);$('settings-backup-preview').textContent='可合併 '+Object.keys(backup.library.courses).length+' 門課程。既有進度保留，垃圾桶與永久清除狀態不會被舊備份取消；番茄鐘只合併紀錄。';$('settings-restore-confirm').hidden=false;}catch(e){status('未還原：'+e.message);}};
   $('settings-restore-confirm').onclick=async()=>{if(!restoreDraft)return;try{
@@ -66,5 +101,11 @@
   window.addEventListener('blanktime:store-change',e=>{if(e.detail.key==='blanktime:planner:v1'){syncAppearance();apply();}if(e.detail.key===prefKey){try{cacheAppearance(JSON.parse(e.detail.newValue||'{}'));}catch{}apply();}});
   const endNote=()=>{$('pref-day-end-note').textContent=P.dayEnd(P.minutes($('pref-day-start').value),$('pref-day-end').value)>=1440?'結束於隔天凌晨':'當日結束';};$('pref-day-start').addEventListener('change',endNote);$('pref-day-end').addEventListener('change',endNote);
   window.addEventListener('blanktime:planner-updated',apply);
-  window.BlanktimeSettings={open,snapshot};D.expire();apply();renderTrash();
+  window.addEventListener('blanktime:store-change',()=>{clearTimeout(storageTimer);storageTimer=setTimeout(checkStorage,2000);});
+  // 延後一拍：呼叫端常把錯誤寫進自己的提示，這則帶按鈕的要蓋在最上面。
+  window.addEventListener('blanktime:storage-full',()=>{if(Date.now()-fullShownAt<10000)return;fullShownAt=Date.now();setTimeout(()=>offer('本機空間已滿，剛才的變更沒有存到。','查看空間',openBackup),0);});
+  // 等帳號身分確定後才判斷，避免登入中被當成訪客提醒；連不上雲端時 15 秒後照訪客處理。
+  window.addEventListener('blanktime:sync-state',()=>{if(window.BlanktimeCloudSession?.resolved)setTimeout(checkBackup,3000);});
+  setTimeout(checkBackup,15000);setTimeout(checkStorage,3000);setTimeout(keepData,2000);
+  window.BlanktimeSettings={open,snapshot,exportBackup,remindBackup(){remindedOwner=undefined;checkBackup();}};D.expire();apply();renderTrash();
 })();

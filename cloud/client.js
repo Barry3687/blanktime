@@ -11,13 +11,15 @@
     if (kind === 'timer' && id !== 'shared') throw Error('番茄鐘必須使用同一份共享狀態');
   }
   class Repository {
-    constructor({rpc,uuid,owner=null,clock=()=>Date.now(),sleep=ms=>new Promise(r=>setTimeout(r,ms))}) {
+    constructor({rpc,uuid,owner=null,reader=null,clock=()=>Date.now(),ticks=()=>scope.performance?.now?.() ?? 0,sleep=ms=>new Promise(r=>setTimeout(r,ms))}) {
       this.rpc=rpc;this.uuid=uuid;this.clock=clock;this.sleep=sleep;
+      // reader is optional: without it every pull downloads all documents.
+      this.reader=reader;this.ticks=ticks;this.anchor=null;
       this.documents=new Map();this.queue=Promise.resolve();this.offset=0;this.owner=owner;
     }
     now() {return this.clock()+this.offset;}
     accept(response,sent,received) {
-      if (Number.isFinite(response.server_now)) this.offset=response.server_now-(sent+received)/2;
+      if (Number.isFinite(response.server_now)) {this.offset=response.server_now-(sent+received)/2;this.anchor=this.clock()-this.ticks();}
       const rows=response.documents || (response.document ? [response.document] : []);
       for (const row of rows) {
         if(this.owner && row.user_id!==this.owner)throw Error('回傳資料的帳號不符，已停止同步');
@@ -26,7 +28,26 @@
         if (!old || row.revision>=old.revision) this.documents.set(key(row.kind,row.document_id),copy(row));
       }
     }
+    // Version lists carry no server time, so a changed device clock needs a full read to recalibrate.
+    clockMoved() {return this.anchor===null || Math.abs(this.clock()-this.ticks()-this.anchor)>2000;}
     async pull() {
+      if(this.reader && !this.clockMoved()) {
+        try {
+          const versions=await this.reader.versions();
+          // 1000 is the API row limit: a list that long may be cut off.
+          if(versions.length<1000) {
+            const changed=versions.filter(row=>row.revision>(this.documents.get(key(row.kind,row.document_id))?.revision || 0));
+            if(changed.length<=50) {
+              if(changed.length)this.accept({documents:await this.reader.rows(changed)},0,0);
+              return [...this.documents.values()].map(copy);
+            }
+          }
+        } catch(e) {
+          if(e?.code!=='42501')throw e;
+          // This database does not allow direct reads; keep syncing through the function.
+          this.reader=null;
+        }
+      }
       const sent=this.clock(), response=await this.rpc('blanktime_read_documents',{});
       this.accept(response,sent,this.clock());return [...this.documents.values()].map(copy);
     }
@@ -55,6 +76,18 @@
       };
       const next=this.queue.then(task);this.queue=next.catch(()=>{});return next;
     }
+  }
+  // Reads only what changed. RLS limits both queries to the signed-in user's rows.
+  function createReader(client) {
+    const read=async query=>{const {data,error}=await query;if(error)throw error;return data || [];};
+    const table=()=>client.from('blanktime_documents');
+    return {
+      versions:()=>read(table().select('kind,document_id,revision')),
+      async rows(list) {
+        const ids={};for(const row of list)(ids[row.kind]??=[]).push(row.document_id);
+        return (await Promise.all(Object.entries(ids).map(([kind,group])=>read(table().select('user_id,kind,document_id,revision,payload,updated_at').eq('kind',kind).in('document_id',group))))).flat();
+      }
+    };
   }
   // base is the remote payload this device last saw. With it, an item present in base but missing on
   // one side was removed there (e.g. a chapter update reset its progress) and is not merged back.
@@ -105,7 +138,7 @@
       async signOut() {const {error}=await client.auth.signOut({scope:'local'});if(error)throw error;repository.documents.clear();}
     };
   }
-  const api={Repository,mergeProgress,mergeRecords,remaining,connect};
+  const api={Repository,createReader,mergeProgress,mergeRecords,remaining,connect};
   scope.BlanktimeCloud=api;
   if(typeof module!=='undefined')module.exports=api;
 })(typeof window==='undefined'?globalThis:window);

@@ -788,6 +788,7 @@ html.focus-pseudo-fullscreen .focus-fullscreen-btn{background:var(--surface);box
 /* 設定：備份分頁對齊、分頁列手機 2×2 */
 .settings-subhead{font-size:.875rem;font-weight:600;color:var(--muted);margin:22px 0 0;padding-top:14px;border-top:1px solid var(--line);}
 .settings-section>p:first-child+.settings-subhead{border-top:0;padding-top:0;}
+.storage-rows{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 24px;max-width:360px;margin:10px 0;}.storage-rows dt{color:var(--muted);}.storage-rows dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;}#settings-storage-total{font-variant-numeric:tabular-nums;}#settings-storage-total.storage-high{color:var(--warn-ink);font-weight:600;}
 .settings-row{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;margin:12px 0;}
 .settings-section .settings-row>label{margin:0;}
 .settings-row select,.settings-row button{min-height:44px;box-sizing:border-box;}
