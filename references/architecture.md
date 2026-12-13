@@ -1,121 +1,63 @@
-# 留白日程 · Blanktime 系統架構說明
+# 留白日程 · Blanktime 系統架構與流程
 
-留白日程採用 **「純前端靜態 SPA ＋ 解耦式 AI Skills ＋ 離線優先本機儲存 ＋ 選配免費私有雲端」** 架構。網站直接由 GitHub Pages 提供靜態頁面，不需要自建後端伺服器、不串接付費模型 API，原始講義與個人隱私資料也不會上傳至網站伺服器。
+留白日程是一個**純前端靜態網站**（直接由 GitHub Pages 提供），不自建後端伺服器、不串付費 AI API。下面用兩張簡單的流程圖說明整體架構與資料流。
 
 ---
 
-## 一、系統總覽架構圖
-
-![留白日程 Blanktime 系統架構圖](architecture-overview.svg)
-
-> 簡報用原檔：[`references/architecture-overview.svg`](architecture-overview.svg)（1280×720 16:9 向量圖，可直接放入投影片不失真）。
-
-### Mermaid 可編輯版本
+## 一、整體系統流程
 
 ```mermaid
 flowchart LR
-  subgraph AI["外部免費 AI 對話層（解耦式 Skills，零付費 API）"]
-    direction TB
-    S1["教材教練 Skill<br/>skills/blanktime-study-coach/"]
-    S2["課表查核 Skill<br/>skills/blanktime-course-schedule/"]
-    S3["每週排程 Skill<br/>skills/blanktime-weekly-planner/"]
-  end
+  AI["1. 外部 AI 對話<br/>ChatGPT / Gemini / Claude<br/>搭配 3 套 Skills"]
+  CHECK["2. 網站驗證與預覽<br/>格式檢查・SVG 安全白名單<br/>本地解壓 .zip"]
+  APP["3. 留白日程網站<br/>課表・每週工作表・四象限<br/>逐觀念教材・筆記・番茄鐘"]
+  LOCAL["4. 瀏覽器本機儲存<br/>訪客免登入即可用<br/>離線可用・完整備份"]
+  CLOUD["5. 免費雲端同步（選配）<br/>Google 登入 → Supabase<br/>帳號隔離・防衝突同步"]
+  PUB["免費公開資料（免憑證）<br/>台灣節日・即時天氣<br/>斷網自動降級"]
 
-  subgraph SPA["留白日程 Web SPA（GitHub Pages · 純靜態前端）"]
-    direction TB
-    subgraph UI["UI 介面與互動層"]
-      U1["今天與四象限<br/>planner.js / insights.js"]
-      U2["月曆與每週工作表<br/>weekly.js / courses.js"]
-      U3["三層教材、筆記與 SM-2<br/>learning-ui.js / lesson.js / course-notes-ui.js"]
-      U4["原版窗邊番茄鐘與設定<br/>modules/pomodoro/ / settings.js"]
-    end
-
-    subgraph CORE["核心演算法與安全守門層（純函式可跑 Node 測試）"]
-      C1["排程與優先核心<br/>planner-core.js / insights-core.js"]
-      C2["匯入驗證與安全白名單<br/>package-validator.js / svg-safety.js / package-files.js"]
-      C3["學習引擎與本地排版<br/>learning-core.js / local-math.js / ics-core.js"]
-    end
-
-    subgraph STORE["離線優先本機儲存層"]
-      D1["帳號隔離快取與生命週期<br/>storage.js / data.js / course-state.js"]
-      D2["空間健康與備份還原<br/>storage-health.js / backup-core.js"]
-    end
-
-    UI --> CORE
-    CORE --> STORE
-  end
-
-  subgraph EXT["外部免費雲端與公開資料（選配 · 離線自動降級）"]
-    direction TB
-    SUPA["Supabase 免費私有同步<br/>Google OAuth · RLS · CAS<br/>5 種 kind：course / progress / mastery / timer / schedule"]
-    PUB["免費公開資料源（免憑證）<br/>TaiwanCalendar 節日 → 離線年表兜底<br/>Open-Meteo 天氣 → 離線退回晴天"]
-  end
-
-  UI -- "一鍵複製整理／排程指令" --> AI
-  AI -- "結構化 JSON / .zip" --> C2
-  STORE <-- "版本比對＋CAS 雙向同步" --> SUPA
-  PUB -. "公開快取（離線降級）" .-> CORE
+  APP -. "一鍵複製指令" .-> AI
+  AI -->|"匯入 JSON / .zip"| CHECK
+  CHECK -->|"確認後才寫入"| APP
+  APP --> LOCAL
+  LOCAL <-->|"登入後才同步"| CLOUD
+  PUB -. "本機快取" .-> APP
 ```
+
+### 重點註解
+- **AI 與網站分開（解耦式 Skills）**：原始 PDF、投影片、照片都只留在你的電腦或外部 AI 對話中，不會上傳到網站伺服器；網站只接收結構化 JSON，且一定先檢查格式與安全性、顯示預覽讓你確認後才寫入。
+- **離線就能完整運作**：所有功能預設直接存進瀏覽器本機（訪客與各登入帳號各自隔離）；數學公式使用自託管的本地 MathJax，不連外網也能正常排版。
+- **免費雲端同步（選配）**：只有登入 Google 帳號後，才會把資料同步到免費 Supabase 資料庫（透過 RLS 隔離帳號、CAS 版本鎖防止兩台裝置互蓋，並只比對有變動的部分省流量）。
+- **外部公開資料自動降級**：國定假日（TaiwanCalendar）與番茄鐘天氣（Open-Meteo）不帶任何登入憑證；斷網或服務失效時會安靜退回內建離線年表與晴天畫面，不會報錯。
 
 ---
 
-## 二、核心資料流與安全機制
-
-![留白日程 Blanktime 核心資料流圖](architecture-dataflow.svg)
-
-> 簡報用原檔：[`references/architecture-dataflow.svg`](architecture-dataflow.svg)（1280×720 16:9 向量圖）。
-
-### 流程一：解耦式 AI 教材匯入與學習連動閉環
-
-```mermaid
-sequenceDiagram
-  actor User as 使用者
-  participant AI as 外部 AI 對話（ChatGPT／Gemini／Claude）
-  participant Gate as 網站本地守門層（package-files / validator / svg-safety）
-  participant Store as 本機儲存（data.js / storage.js）
-  participant Learn as 逐觀念閱讀頁（lesson.js / local-math.js）
-  participant Plan as 行程與複習引擎（planner-core / study-session）
-
-  User->>AI: 貼上網站產生的整理指令＋自備教材（原檔不上傳網站）
-  AI-->>User: 產出 blanktime.study-package/v1 JSON 或 .zip
-  User->>Gate: 匯入單檔／多檔／.zip（瀏覽器本地解壓）
-  alt 驗證失敗（截斷／欄位缺漏／SVG 違規）
-    Gate-->>User: 攔截並產生白話一鍵修正指令
-  else 驗證通過
-    Gate-->>User: 顯示章節新增／更新／保留預覽
-    User->>Store: 確認後安全合併並保留既有進度與筆記
-    User->>Learn: 閱讀觀念（自託管 MathJax 3.2.2＋安全 SVG）並答對四選一
-    Learn->>Store: 寫入理解進度與 SM-2 複習紀錄
-    Learn->>Plan: 觸發 completeConcept 自動連動
-    Plan->>Store: 對應讀書時段自動標記 ✓ 已完成（含晚做完與雙單元卡）
-  end
-```
-
-### 流程二：離線優先與跨裝置雲端同步（CAS 省流量）
+## 二、教材匯入與學習連動流程
 
 ```mermaid
 flowchart LR
-  A["使用者操作（排程／閱讀／筆記／番茄鐘）"] --> B["storage.js 本機即存<br/>訪客／各 Google 帳號命名空間隔離"]
-  B --> C["同裝置跨分頁即時事件同步"]
-  B --> D["storage-health.js<br/>5 MB 用量分項估算／80% 警告／備份提醒"]
-  B --> E{"是否已登入 Google？"}
-  E -- "否（訪客模式）" --> F["純離線完整運作<br/>可匯出 blanktime.backup/v2"]
-  E -- "是（正式網址）" --> G["cloud-app.js 同步排程<br/>先比對版本號、純筆記 10 秒防抖上傳"]
-  G --> H["Supabase RLS ＋ CAS 樂觀鎖<br/>5 種固定 kind 向下相容"]
-  H -- "30 天垃圾桶／永久清除防復活" --> B
+  S1["1. 複製整理指令<br/>交給外部 AI 產出<br/>JSON 或 .zip"]
+  S2["2. 匯入與檢查<br/>錯格式就擋下<br/>並給一鍵修正指令"]
+  S3["3. 預覽並合併<br/>保留既有進度與筆記<br/>不誤刪原本課表"]
+  S4["4. 排程與閱讀<br/>每日強制留白 30 分鐘<br/>逐觀念＋公式＋四選一"]
+  S5["5. 自動連動完成<br/>答對即標記理解<br/>讀書時段自動 ✓ 完成"]
+
+  S1 --> S2 --> S3 --> S4 --> S5
+  S5 -. "未理解觀念 → 下一週排程 & SM-2 複習" .-> S4
 ```
+
+### 重點註解
+- **防呆與安全**：如果 AI 產出的 JSON 被截斷、漏欄位，或 SVG 含有不安全標籤，網站會直接攔截並產生白話修正指令讓你貼回 AI 重做，不會把原本資料弄壞。
+- **學習跟排程真正打通**：在閱讀頁答對驗證題記為已理解後，行程表裡對應的讀書時段（就算晚做完）會自動標成「✓ 已完成」，同時排進 SM-2 間隔複習。
+- **留白優先的排程**：自動排程不會把空檔塞滿，會保留午晚餐與每日至少 30 分鐘空白彈性時間（只在預覽標示、不塞卡片佔版面）。
 
 ---
 
-## 三、主要模組與檔案職責對照
+## 三、專案目錄一覽（5 個主要位置）
 
-| 分層 | 代表檔案／目錄 | 核心職責 |
-|---|---|---|
-| **入口與外觀** | `index.html`、`assets/app.js`、`assets/themes.js`、`assets/themes.css`、`assets/site.css` | 單頁應用框架、4 套零閃爍主題同步、鍵盤快捷鍵、桌面與 390px 手機版面 |
-| **排程與行事曆** | `assets/planner-core.js`、`assets/planner.js`、`assets/weekly.js`、`assets/courses.js`、`assets/ics-core.js` | 四象限、動態作息每週工作表（96px/hr＋滑鼠拖曳）、留白規則排程、1h 雙單元、跨凌晨、觀念連動完成、`.ics` 匯出入 |
-| **教材、筆記與複習** | `assets/learning-core.js`、`assets/learning-ui.js`、`modules/learning/assets/js/lesson.js`、`assets/course-notes-ui.js`、`assets/study-session.js` | 三層課程架構、章節資料夾、類 Obsidian Markdown 筆記、逐觀念閱讀、SM-2 間隔複習、模擬考與錯題本 |
-| **安全驗證與排版** | `assets/package-validator.js`、`skills/blanktime-study-coach/scripts/svg-safety.js`、`assets/package-files.js`、`assets/local-math.js` | JSON 嚴格驗證、DOM 重建 SVG 白名單防 XSS、瀏覽器本地 `.zip` 解壓、自託管 MathJax 3.2.2 零外部請求 |
-| **儲存、備份與同步** | `assets/storage.js`、`assets/storage-health.js`、`assets/data.js`、`assets/course-state.js`、`assets/backup-core.js`、`assets/cloud-app.js`、`cloud/client.js`、`cloud/schema.sql` | 帳號隔離快取、5 MB 空間監控、30 天垃圾桶與防復活、`blanktime.backup/v2`、Supabase RLS＋CAS 省流量同步 |
-| **原版番茄鐘與公開資料** | `modules/pomodoro/`、`assets/holidays.js`、`assets/holiday-dates.js` | 原版 18 景窗邊番茄鐘（頂列共時）、TaiwanCalendar 節日與 2000–2035 離線年表、Open-Meteo 天氣離線退回晴天 |
-| **解耦式 AI Skills** | `skills/blanktime-study-coach/`、`skills/blanktime-course-schedule/`、`skills/blanktime-weekly-planner/` | 供外部免費 AI 執行的三套標準化指令、格式規範與離線驗證腳本 |
-| **自動化驗證** | `scripts/check.cjs`、`scripts/*.test.cjs`、`scripts/*.test.html`、`scripts/run-browser-tests.cjs`、`scripts/preview-offline.py` | 30+ 支零依賴 Node 核心測試、21 份離線 CSP 無頭瀏覽器回歸頁（4 主題 × 1200px／390px） |
+| 位置 | 負責內容 |
+|---|---|
+| `index.html`、`assets/` | 主網站畫面、排程演算法、教材閱讀、筆記、安全驗證、本機儲存與雲端同步 |
+| `modules/` | 原版窗邊番茄鐘（`pomodoro/`）與自託管本地 MathJax／閱讀核心（`learning/`） |
+| `skills/` | 給外部 AI 使用的 3 套標準化 Skills（教材教練、課表查核、每週排程）與驗證腳本 |
+| `cloud/` | Supabase 資料庫結構（`schema.sql`：5 種資料類型）與前端公開設定 |
+| `scripts/` | 30+ 支 Node 核心測試、21 份離線 CSP 瀏覽器測試頁與預覽伺服器 |

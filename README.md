@@ -8,9 +8,17 @@
 
 ## 系統架構
 
-![留白日程 Blanktime 系統架構圖](references/architecture-overview.svg)
+```mermaid
+flowchart LR
+  A["1. 外部 AI 對話<br/>ChatGPT / Gemini / Claude<br/>套用 3 套 Skills"] -->|"匯入 JSON / .zip<br/>（原檔不上傳）"| B["2. 網站驗證與預覽<br/>格式檢查・SVG 白名單"]
+  B -->|"確認後寫入"| C["3. 留白日程網站<br/>課表・排程・教材・筆記・番茄鐘"]
+  C -->|"本機即存（離線可用）"| D["4. 瀏覽器本機儲存<br/>帳號隔離・備份還原"]
+  D <-->|"選配 Google 登入"| E["5. 免費雲端同步<br/>Supabase RLS・防衝突"]
+```
 
-完整系統架構、核心資料流圖（[SVG](references/architecture-dataflow.svg) 與 Mermaid 原始碼）及主要模組職責對照見 [`references/architecture.md`](references/architecture.md)。
+- **解耦式 AI**：網站不串付費 API、不上傳原始講義；AI 產出 JSON 須經網站檢查與預覽確認才寫入。
+- **離線優先**：免登入即可使用，公式靠自託管 MathJax 本地排版；節日與天氣斷網自動降級。
+- 更多流程圖、學習連動說明與目錄一覽見 [`references/architecture.md`](references/architecture.md)。
 
 ## 功能
 
