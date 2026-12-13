@@ -1,0 +1,29 @@
+# Runs the full README test suite on every push to main and on pull requests.
+# Does not deploy: GitHub Pages still publishes main directly.
+name: Tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      TZ: Asia/Taipei
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # Layout checks measure Chinese text: without CJK fonts widths differ from real devices.
+      - name: Install CJK fonts
+        run: sudo apt-get update -q && sudo apt-get install -y -q fonts-noto-cjk
+      - name: Run all tests
+        run: node scripts/test-all.cjs
