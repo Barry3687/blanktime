@@ -20,6 +20,9 @@ const ON_USE = /\.(webp|mp3)$/i;
 const SKIP = /(^|\/)(LICENSE|NOTICE\.txt)$/;
 
 const posix = file => file.split(path.sep).join("/");
+// Git may check text files out with CRLF on Windows and LF elsewhere: hash text with LF so every checkout agrees.
+const BINARY = /\.(png|woff2|webp|mp3|jpg|jpeg|gif|ico)$/i;
+const contentOf = file => { const raw = fs.readFileSync(path.join(root, file)); return BINARY.test(file) ? raw : Buffer.from(raw.toString("utf8").replace(/\r\n/g, "\n")); };
 const exists = file => fs.existsSync(path.join(root, file.split("?")[0]));
 function walk(dir) {
   return fs.readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap(entry => {
@@ -66,7 +69,7 @@ function render(source, disabled) {
   if (start < 0 || stop < start) throw Error("sw.js is missing its generated block");
   const list = collect(), hash = crypto.createHash("sha256");
   hash.update(source.slice(0, start) + source.slice(stop));
-  for (const url of list) if (url !== "./") hash.update(url + "\0").update(fs.readFileSync(path.join(root, url.split("?")[0])));
+  for (const url of list) if (url !== "./") hash.update(url + "\0").update(contentOf(url.split("?")[0]));
   const block = BEGIN + "\nconst VERSION = " + JSON.stringify(hash.digest("hex").slice(0, 16)) + ";\nconst DISABLED = " + disabled + ";\nconst PRECACHE = " + JSON.stringify(list, null, 1) + ";\n";
   return { text: source.slice(0, start) + block + source.slice(stop), count: list.length };
 }
