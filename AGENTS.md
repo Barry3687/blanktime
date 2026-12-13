@@ -15,7 +15,7 @@
 - **解耦式 Skills**：AI 生成（教材整理、課表查核、每週排程、批改、整章複習）由使用者在外部 AI 對話中完成；網站只負責驗證、預覽確認、規則排程與本地渲染，不假裝即時呼叫模型。
 - **隱私**：公開資料請求（TaiwanCalendar、Open-Meteo）不附憑證或私人資料；原始 PDF／Word／PPT／圖片只留在頁面記憶體，絕不上傳。私人教材、備份、學生姓名／學號與憑證不得提交。`cloud/config.json` 僅含公開 publishable key，不得索取或公開 Google client secret 或 `service_role` key。
 - **MathJax 3.2.2 完全自託管**（`tex-chtml.js` + 本地 `.woff2`），零外部 CDN；Supabase SDK 同樣自託管於 `cloud/vendor/`（含授權檔）。
-- **離線快取**：改到頁面載入的檔案或 `?v=` 後必須執行 `node scripts/build-sw.cjs`（`check.cjs` 會擋）；`sw.js` 不得快取或攔截外部請求、Range 請求與 `scripts/` 測試頁。
+- **版本號與離線快取**：`?v=` 一律由 `node scripts/stamp.cjs` 依檔案內容產生（不手動改），改到頁面載入的檔案後必須執行（同時更新 `sw.js` 清單，`check.cjs` 與 `.githooks/pre-commit` 會擋）；完整測試用 `node scripts/test-all.cjs`；`sw.js` 不得快取或攔截外部請求、Range 請求與 `scripts/` 測試頁。
 - **SVG 圖解**一律經 `skills/blanktime-study-coach/scripts/diagram-validation.js` 與 `svg-safety.js` 白名單驗證並逐節點重建（≤ 40960 bytes、無腳本／事件／style／外連），4 主題維持黑底白線。
 
 ## 視覺與互動

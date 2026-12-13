@@ -1,0 +1,8 @@
+#!/bin/sh
+# Blocks a commit when a ?v= or the offline cache list is stale, or a script has a syntax error.
+# Enable once per clone: git config core.hooksPath .githooks
+out=$(node scripts/check.cjs 2>&1) && exit 0
+echo "pre-commit: check.cjs failed, commit stopped." >&2
+echo "$out" | grep -E "stale|out of date|Syntax error|Missing|Run node" | head -8 >&2
+echo "If ?v= or sw.js is stale, run: node scripts/stamp.cjs" >&2
+exit 1

@@ -35,8 +35,8 @@ assert.ok(!script.includes("window.openai"), "Preview-only API found");
 const { validatePackage } = require("../skills/blanktime-study-coach/scripts/validate-package.cjs");
 const sample = JSON.parse(fs.readFileSync(path.join(root, "skills/blanktime-study-coach/examples/minimal-package.json"), "utf8"));
 validatePackage(sample);
-// The offline precache list must match what the pages load (run node scripts/build-sw.cjs after changes).
-const sw = require("child_process").spawnSync(process.execPath, [path.join(__dirname, "build-sw.cjs"), "--check"], { encoding: "utf8" });
+// Every ?v= must be the hash of its file and sw.js must list what the pages load (fix: node scripts/stamp.cjs).
+const sw = require("child_process").spawnSync(process.execPath, [path.join(__dirname, "stamp.cjs"), "--check"], { encoding: "utf8" });
 assert.equal(sw.status, 0, (sw.stderr || sw.stdout).trim());
 console.log("Script syntax (" + checked.length + " files), page navigation, local links and sample package passed.");
 

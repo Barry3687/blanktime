@@ -65,7 +65,7 @@ async function main() {
   if (!await reachable(ORIGIN + "/")) { await startServer(); ownServer = true; }
 
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), "blanktime-chrome-"));
-  const chrome = spawn(findChrome(), ["--headless=new", "--remote-debugging-port=" + CDP_PORT, "--window-size=1440,900", "--no-first-run", "--no-default-browser-check", "--user-data-dir=" + profile, "about:blank"], { stdio: "ignore" });
+  const chrome = spawn(findChrome(), ["--headless=new", "--remote-debugging-port=" + CDP_PORT, "--window-size=1440,900", "--no-first-run", "--no-default-browser-check", "--user-data-dir=" + profile, ...(process.env.CI ? ["--no-sandbox"] : []), "about:blank"], { stdio: "ignore" });
 
   let ws = null;
   let failures = 0;

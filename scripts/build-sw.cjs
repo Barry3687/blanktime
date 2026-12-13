@@ -73,17 +73,17 @@ function render(source, disabled) {
   const block = BEGIN + "\nconst VERSION = " + JSON.stringify(hash.digest("hex").slice(0, 16)) + ";\nconst DISABLED = " + disabled + ";\nconst PRECACHE = " + JSON.stringify(list, null, 1) + ";\n";
   return { text: source.slice(0, start) + block + source.slice(stop), count: list.length };
 }
-function main() {
+function main(argv = process.argv) {
   const source = fs.readFileSync(SW, "utf8").replace(/\r\n/g, "\n");
   const current = /const DISABLED = true;/.test(source);
-  const disabled = process.argv.includes("--disable") ? true : process.argv.includes("--enable") ? false : current;
+  const disabled = argv.includes("--disable") ? true : argv.includes("--enable") ? false : current;
   const { text, count } = render(source, disabled);
-  if (process.argv.includes("--check")) {
-    if (text !== source) { console.error("sw.js is out of date: run node scripts/build-sw.cjs"); process.exit(1); }
+  if (argv.includes("--check")) {
+    if (text !== source) { console.error("sw.js is out of date: run node scripts/stamp.cjs"); process.exit(1); }
     return console.log("sw.js precache is current (" + count + " entries" + (disabled ? ", DISABLED" : "") + ").");
   }
   fs.writeFileSync(SW, text);
   console.log("sw.js updated: " + count + " entries" + (disabled ? ", DISABLED (requests pass through, caches deleted)" : "") + ".");
 }
 if (require.main === module) main();
-module.exports = { collect };
+module.exports = { collect, main, PAGES, contentOf };
