@@ -1,0 +1,246 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" role="img" aria-labelledby="title desc">
+  <title id="title">留白日程 Blanktime 系統架構圖</title>
+  <desc id="desc">展示外部免費 AI 對話解耦式 Skills、純前端靜態 SPA 三層模組、本機儲存與安全驗證、以及選配免費 Supabase 同步與公開資料離線降級架構。</desc>
+  <defs>
+    <style>
+      text { font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif; }
+      .h1 { font-size: 24px; font-weight: 700; fill: #F2EFF7; }
+      .sub { font-size: 13px; fill: #A9A0BC; }
+      .sec-title { font-size: 15px; font-weight: 700; fill: #F2EFF7; }
+      .sec-sub { font-size: 11.5px; fill: #A9A0BC; }
+      .card-title { font-size: 13.5px; font-weight: 700; fill: #F2EFF7; }
+      .card-code { font-size: 9.5px; fill: #C7A6EB; font-family: ui-monospace, "Cascadia Code", Consolas, monospace; }
+      .card-body { font-size: 11.5px; fill: #D8D1E6; }
+      .muted { font-size: 11px; fill: #A9A0BC; }
+      .badge-text { font-size: 11.5px; font-weight: 700; fill: #161121; }
+      .badge-outline { font-size: 11px; font-weight: 600; fill: #C7A6EB; }
+      .warn-title { font-size: 12.5px; font-weight: 700; fill: #F3B9A2; }
+      .warn-body { font-size: 11px; fill: #F2DFD7; }
+      .arrow-label { font-size: 9.5px; font-weight: 700; fill: #F2EFF7; }
+      .pill { font-size: 10px; font-weight: 600; fill: #8DA8D6; font-family: ui-monospace, Consolas, monospace; }
+    </style>
+    <marker id="arr-purple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#C7A6EB"/>
+    </marker>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#8DA8D6"/>
+    </marker>
+    <marker id="arr-coral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#E0987C"/>
+    </marker>
+  </defs>
+
+  <!-- Canvas -->
+  <rect width="1280" height="720" fill="#13111B"/>
+  <rect x="14" y="14" width="1252" height="692" rx="16" fill="none" stroke="#2E2942" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="40" y="50" class="h1">◷ 留白日程 · Blanktime 系統架構圖</text>
+  <text x="40" y="72" class="sub">純前端靜態架構（GitHub Pages）｜解耦式 AI Skills（零付費 API）｜離線優先＋免費雲端私有同步</text>
+
+  <!-- Top-right pills -->
+  <rect x="928" y="34" width="92" height="28" rx="14" fill="#C7A6EB"/>
+  <text x="974" y="52" text-anchor="middle" class="badge-text">100% 純免費</text>
+  <rect x="1030" y="34" width="96" height="28" rx="14" fill="#242033" stroke="#C7A6EB" stroke-width="1"/>
+  <text x="1078" y="52" text-anchor="middle" class="badge-outline">原檔不上傳</text>
+  <rect x="1136" y="34" width="104" height="28" rx="14" fill="#242033" stroke="#8DA8D6" stroke-width="1"/>
+  <text x="1188" y="52" text-anchor="middle" class="badge-outline" style="fill:#8DA8D6;">離線可用 CSP</text>
+
+  <!-- ==================== LEFT COLUMN: External AI Skills ==================== -->
+  <rect x="36" y="94" width="254" height="552" rx="14" fill="#1B1826" stroke="#C7A6EB" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <text x="54" y="122" class="sec-title">外部 AI 對話層（解耦式）</text>
+  <text x="54" y="140" class="sec-sub">使用者自有 ChatGPT／Gemini／Claude</text>
+
+  <!-- Skill 1 -->
+  <rect x="52" y="156" width="222" height="114" rx="10" fill="#242033" stroke="#3D3556" stroke-width="1"/>
+  <rect x="52" y="156" width="4" height="114" rx="2" fill="#C7A6EB"/>
+  <text x="66" y="178" class="card-title">1. 教材教練 Skill</text>
+  <text x="66" y="195" class="card-code">skills/blanktime-study-coach/</text>
+  <text x="66" y="216" class="card-body">講義／PDF／課本／從零規劃</text>
+  <text x="66" y="234" class="card-body">→ 逐觀念微課 JSON（≤ 8 課／批）</text>
+  <text x="66" y="252" class="muted">含公式、安全 SVG、驗證題與模擬考</text>
+
+  <!-- Skill 2 -->
+  <rect x="52" y="282" width="222" height="106" rx="10" fill="#242033" stroke="#3D3556" stroke-width="1"/>
+  <rect x="52" y="282" width="4" height="106" rx="2" fill="#8DA8D6"/>
+  <text x="66" y="304" class="card-title">2. 課表查核 Skill</text>
+  <text x="66" y="321" class="card-code">skills/blanktime-course-schedule/</text>
+  <text x="66" y="342" class="card-body">校曆與課程頁查核 → 課表 JSON</text>
+  <text x="66" y="360" class="card-body">含固定課表、寒暑假節點</text>
+  <text x="66" y="377" class="muted">嚴格排除個人姓名與學號</text>
+
+  <!-- Skill 3 -->
+  <rect x="52" y="400" width="222" height="106" rx="10" fill="#242033" stroke="#3D3556" stroke-width="1"/>
+  <rect x="52" y="400" width="4" height="106" rx="2" fill="#A6C8B8"/>
+  <text x="66" y="422" class="card-title">3. 每週排程 Skill</text>
+  <text x="66" y="439" class="card-code">skills/blanktime-weekly-planner/</text>
+  <text x="66" y="460" class="card-body">讀取空格與期限 → 考前可行性診斷</text>
+  <text x="66" y="478" class="card-body">→ events-only 整點讀書 JSON</text>
+  <text x="66" y="495" class="muted">保留每日空白彈性、不覆蓋既有行程</text>
+
+  <!-- Privacy Guard Box -->
+  <rect x="52" y="520" width="222" height="110" rx="10" fill="#2A1F26" stroke="#E0987C" stroke-width="1.2"/>
+  <text x="66" y="544" class="warn-title">隱私與零費用邊界</text>
+  <text x="66" y="565" class="warn-body">• 網站端不串任何付費模型 API</text>
+  <text x="66" y="583" class="warn-body">• 原始 PDF／PPT／照片絕不上傳</text>
+  <text x="66" y="601" class="warn-body">• AI 產出須經網站嚴格驗證與預覽</text>
+  <text x="66" y="619" class="warn-body">  確認後才寫入，不自動覆蓋資料</text>
+
+  <!-- ==================== CENTER COLUMN: Web SPA ==================== -->
+  <rect x="352" y="94" width="592" height="552" rx="14" fill="#181523" stroke="#453D63" stroke-width="1.5"/>
+  <text x="370" y="122" class="sec-title">留白日程前端系統（純靜態 SPA · GitHub Pages）</text>
+  <text x="370" y="140" class="sec-sub">index.html · 4 套零閃爍佈景主題（themes.js / themes.css）· 桌面 1200px / 手機 390px 響應式</text>
+
+  <!-- Layer 1: UI Layer -->
+  <rect x="368" y="154" width="560" height="142" rx="10" fill="#1F1B2E" stroke="#342E4C" stroke-width="1"/>
+  <text x="382" y="175" class="card-code" style="fill:#8DA8D6;font-size:10.5px;">UI 介面與互動層（無框架純 Vanilla JS + CSS）</text>
+
+  <!-- UI Card 1 -->
+  <rect x="380" y="186" width="127" height="98" rx="8" fill="#29243B" stroke="#3E3659"/>
+  <text x="390" y="206" class="card-title">今天與四象限</text>
+  <text x="390" y="222" class="card-code">planner / insights</text>
+  <text x="390" y="241" class="muted">優先四象限拖曳</text>
+  <text x="390" y="257" class="muted">狀態摘要／到期條</text>
+  <text x="390" y="273" class="muted">同時段合併卡片</text>
+
+  <!-- UI Card 2 -->
+  <rect x="516" y="186" width="127" height="98" rx="8" fill="#29243B" stroke="#3E3659"/>
+  <text x="526" y="206" class="card-title">月曆與週工作表</text>
+  <text x="526" y="222" class="card-code">weekly / courses</text>
+  <text x="526" y="241" class="muted">動態作息 96px/hr</text>
+  <text x="526" y="257" class="muted">滑鼠拖曳／調停課</text>
+  <text x="526" y="273" class="muted">空格排程／.ics</text>
+
+  <!-- UI Card 3 -->
+  <rect x="652" y="186" width="127" height="98" rx="8" fill="#29243B" stroke="#3E3659"/>
+  <text x="662" y="206" class="card-title">三層教材與筆記</text>
+  <text x="662" y="222" class="card-code">learning / lesson</text>
+  <text x="662" y="241" class="muted">課程頁／章節資料夾</text>
+  <text x="662" y="257" class="muted">類 Obsidian 筆記</text>
+  <text x="662" y="273" class="muted">逐觀念／SM-2 模擬</text>
+
+  <!-- UI Card 4 -->
+  <rect x="788" y="186" width="128" height="98" rx="8" fill="#29243B" stroke="#3E3659"/>
+  <text x="798" y="206" class="card-title">番茄鐘與設定</text>
+  <text x="798" y="222" class="card-code">pomodoro / settings</text>
+  <text x="798" y="241" class="muted">原版 18 景窗邊倒數</text>
+  <text x="798" y="257" class="muted">4 主題／30 天垃圾桶</text>
+  <text x="798" y="273" class="muted">v2 備份與空間監控</text>
+
+  <!-- Layer 2: Core Logic & Security -->
+  <rect x="368" y="310" width="560" height="162" rx="10" fill="#1F1B2E" stroke="#4D4270" stroke-width="1.2"/>
+  <text x="382" y="331" class="card-code" style="font-size:10.5px;">核心演算法與安全守門層（純函式解耦，可直接於 Node.js 執行單元測試）</text>
+
+  <!-- Core Card 1 -->
+  <rect x="380" y="344" width="172" height="116" rx="8" fill="#29243B" stroke="#C7A6EB" stroke-width="1"/>
+  <text x="390" y="365" class="card-title">留白排程與連動引擎</text>
+  <text x="390" y="381" class="card-code">planner-core.js</text>
+  <text x="390" y="400" class="card-body">• 整點 1–2h 連貫區塊</text>
+  <text x="390" y="417" class="card-body">• 1h 雙單元／同科上限</text>
+  <text x="390" y="434" class="card-body">• 內部保留 30m 空白彈性</text>
+  <text x="390" y="451" class="card-body">• 觀念理解→時段自動完成</text>
+
+  <!-- Core Card 2 -->
+  <rect x="562" y="344" width="172" height="116" rx="8" fill="#29243B" stroke="#E0987C" stroke-width="1"/>
+  <text x="572" y="365" class="card-title">匯入驗證與安全白名單</text>
+  <text x="572" y="381" class="card-code">validator · svg · zip</text>
+  <text x="572" y="400" class="card-body">• JSON 結構嚴格把關</text>
+  <text x="572" y="417" class="card-body">• DOM 重建 SVG 防 XSS</text>
+  <text x="572" y="434" class="card-body">• 本地多檔／.zip 解壓</text>
+  <text x="572" y="451" class="card-body">• 失敗產出一鍵修正指令</text>
+
+  <!-- Core Card 3 -->
+  <rect x="744" y="344" width="172" height="116" rx="8" fill="#29243B" stroke="#8DA8D6" stroke-width="1"/>
+  <text x="754" y="365" class="card-title">學習引擎與本地排版</text>
+  <text x="754" y="381" class="card-code">learning-core / local-math</text>
+  <text x="754" y="400" class="card-body">• 章節安全合併／保留進度</text>
+  <text x="754" y="417" class="card-body">• SM-2 間隔複習與模擬考</text>
+  <text x="754" y="434" class="card-body">• 自託管 MathJax 3.2.2</text>
+  <text x="754" y="451" class="card-body">• RFC 5545 .ics 雙向匯出入</text>
+
+  <!-- Layer 3: Local Storage & Resilience -->
+  <rect x="368" y="486" width="560" height="144" rx="10" fill="#1F1B2E" stroke="#342E4C" stroke-width="1"/>
+  <text x="382" y="507" class="card-code" style="fill:#A6C8B8;font-size:10.5px;">離線優先本機儲存層（Offline-First Storage · 訪客免登入即可完整運作）</text>
+
+  <!-- Storage Card 1 -->
+  <rect x="380" y="518" width="263" height="100" rx="8" fill="#29243B" stroke="#3E3659"/>
+  <text x="392" y="539" class="card-title">帳號隔離快取與課程生命週期</text>
+  <text x="392" y="555" class="card-code">storage.js · data.js · course-state.js</text>
+  <text x="392" y="575" class="card-body">• 訪客與各登入帳號命名空間嚴格隔離</text>
+  <text x="392" y="592" class="card-body">• 跨分頁 storage 事件同步、30 天垃圾桶</text>
+  <text x="392" y="609" class="card-body">• 永久清除寫入防復活標記（阻擋舊裝置還魂）</text>
+
+  <!-- Storage Card 2 -->
+  <rect x="653" y="518" width="263" height="100" rx="8" fill="#29243B" stroke="#3E3659"/>
+  <text x="665" y="539" class="card-title">防掉資料監控與備份還原</text>
+  <text x="665" y="555" class="card-code">storage-health.js · backup-core.js</text>
+  <text x="665" y="575" class="card-body">• 分項估算 5 MB 空間用量、達 80% 提醒</text>
+  <text x="665" y="592" class="card-body">• 啟動申請持久儲存、定時備份提醒</text>
+  <text x="665" y="609" class="card-body">• blanktime.backup/v2 完整匯出／合併還原</text>
+
+  <!-- ==================== RIGHT COLUMN: Free Cloud & Public APIs ==================== -->
+  <!-- Top Right: Supabase -->
+  <rect x="1006" y="94" width="238" height="328" rx="14" fill="#1B1826" stroke="#8DA8D6" stroke-width="1.5"/>
+  <text x="1022" y="122" class="sec-title">免費私有雲端同步</text>
+  <text x="1022" y="140" class="sec-sub">選配 Google 登入 · Supabase Free</text>
+
+  <rect x="1020" y="156" width="210" height="108" rx="8" fill="#242033" stroke="#3D3556"/>
+  <text x="1032" y="177" class="card-title">認證與衝突防護</text>
+  <text x="1032" y="193" class="card-code">cloud/client.js · cloud-app.js</text>
+  <text x="1032" y="213" class="card-body">• 僅含公開 publishable key</text>
+  <text x="1032" y="230" class="card-body">• RLS 列級權限帳號隔離</text>
+  <text x="1032" y="247" class="card-body">• CAS 版本鎖防覆蓋＋省流量</text>
+
+  <rect x="1020" y="276" width="210" height="130" rx="8" fill="#242033" stroke="#3D3556"/>
+  <text x="1032" y="297" class="card-title">5 種固定資料表 kind</text>
+  <text x="1032" y="313" class="card-code">cloud/schema.sql</text>
+  <text x="1032" y="335" class="pill">course   · 教材與垃圾桶狀態</text>
+  <text x="1032" y="352" class="pill">progress · 理解進度／筆記／SM2</text>
+  <text x="1032" y="369" class="pill">mastery  · 章節熟悉度 A+–F</text>
+  <text x="1032" y="386" class="pill">timer    · 番茄鐘紀錄與偏好</text>
+  <text x="1032" y="403" class="pill">schedule · 課表／行程／外觀</text>
+
+  <!-- Bottom Right: Free Public APIs -->
+  <rect x="1006" y="440" width="238" height="206" rx="14" fill="#1B1826" stroke="#534973" stroke-width="1.5"/>
+  <text x="1022" y="468" class="sec-title">免費公開資料源</text>
+  <text x="1022" y="486" class="sec-sub">免登入憑證 · 離線自動降級</text>
+
+  <rect x="1020" y="500" width="210" height="62" rx="8" fill="#242033" stroke="#3D3556"/>
+  <text x="1032" y="520" class="card-title">TaiwanCalendar 節日</text>
+  <text x="1032" y="538" class="muted">24h 快取；離線自動退回</text>
+  <text x="1032" y="553" class="card-code">holiday-dates.js (2000–2035)</text>
+
+  <rect x="1020" y="572" width="210" height="60" rx="8" fill="#242033" stroke="#3D3556"/>
+  <text x="1032" y="592" class="card-title">Open-Meteo 即時天氣</text>
+  <text x="1032" y="610" class="muted">番茄鐘選配 30m 快取；</text>
+  <text x="1032" y="625" class="muted">離線安靜退回晴天（零報錯）</text>
+
+  <!-- ==================== ARROWS ==================== -->
+  <!-- Center -> Left (Copy Prompt) -->
+  <line x1="352" y1="226" x2="294" y2="226" stroke="#C7A6EB" stroke-width="2" marker-end="url(#arr-purple)"/>
+  <rect x="297" y="201" width="50" height="18" rx="4" fill="#13111B"/>
+  <text x="322" y="214" text-anchor="middle" class="arrow-label" style="fill:#C7A6EB;">複製指令</text>
+
+  <!-- Left -> Center (JSON / ZIP Import) -->
+  <line x1="290" y1="392" x2="348" y2="392" stroke="#E0987C" stroke-width="2" marker-end="url(#arr-coral)"/>
+  <rect x="295" y="367" width="54" height="18" rx="4" fill="#13111B"/>
+  <text x="322" y="380" text-anchor="middle" class="arrow-label" style="fill:#F3B9A2;">JSON/ZIP</text>
+
+  <!-- Center <-> Right Top (Cloud Sync) -->
+  <line x1="944" y1="230" x2="1002" y2="230" stroke="#8DA8D6" stroke-width="2" marker-end="url(#arr-blue)" marker-start="url(#arr-blue)"/>
+  <rect x="949" y="205" width="52" height="18" rx="4" fill="#13111B"/>
+  <text x="975" y="218" text-anchor="middle" class="arrow-label" style="fill:#8DA8D6;">CAS 同步</text>
+
+  <!-- Right Bottom -> Center (Public Data) -->
+  <line x1="1006" y1="548" x2="948" y2="548" stroke="#A6C8B8" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#arr-blue)"/>
+  <rect x="949" y="523" width="52" height="18" rx="4" fill="#13111B"/>
+  <text x="975" y="536" text-anchor="middle" class="arrow-label" style="fill:#A6C8B8;">公開快取</text>
+
+  <!-- ==================== FOOTER BAR ==================== -->
+  <rect x="36" y="660" width="1208" height="34" rx="8" fill="#1B1826" stroke="#2E2942"/>
+  <text x="54" y="681" class="muted">核心設計原則：</text>
+  <circle cx="152" cy="677" r="4" fill="#C7A6EB"/><text x="162" y="681" class="card-body">解耦式 AI Skills（不鎖付費 API）</text>
+  <circle cx="388" cy="677" r="4" fill="#E0987C"/><text x="398" y="681" class="card-body">所有匯入先驗證預覽、防 XSS</text>
+  <circle cx="600" cy="677" r="4" fill="#8DA8D6"/><text x="610" y="681" class="card-body">離線可用＋自動降級</text>
+  <circle cx="764" cy="677" r="4" fill="#A6C8B8"/><text x="774" y="681" class="card-body">自動化驗證：30+ Node 測試 · 21 份離線 CSP 瀏覽器回歸</text>
+</svg>

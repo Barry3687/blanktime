@@ -1,0 +1,157 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" role="img" aria-labelledby="title desc">
+  <title id="title">留白日程 Blanktime 核心資料流圖</title>
+  <desc id="desc">上半部展示解耦式 AI Skills 匯入教材與觀念理解自動連動行程表的資料流；下半部展示離線優先本機儲存、訪客安全合併與 Supabase CAS 省流量雲端同步流程。</desc>
+  <defs>
+    <style>
+      text { font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif; }
+      .h1 { font-size: 24px; font-weight: 700; fill: #F2EFF7; }
+      .sub { font-size: 13px; fill: #A9A0BC; }
+      .lane-title { font-size: 15px; font-weight: 700; fill: #F2EFF7; }
+      .lane-sub { font-size: 11.5px; fill: #A9A0BC; }
+      .step-num { font-size: 11px; font-weight: 700; fill: #161121; }
+      .card-title { font-size: 13.5px; font-weight: 700; fill: #F2EFF7; }
+      .card-code { font-size: 9.5px; fill: #C7A6EB; font-family: ui-monospace, "Cascadia Code", Consolas, monospace; }
+      .card-body { font-size: 11.5px; fill: #D8D1E6; }
+      .muted { font-size: 11px; fill: #A9A0BC; }
+      .warn { font-size: 11px; font-weight: 600; fill: #F3B9A2; }
+      .ok { font-size: 11px; font-weight: 600; fill: #A6C8B8; }
+    </style>
+    <marker id="arr-p" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#C7A6EB"/>
+    </marker>
+    <marker id="arr-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#8DA8D6"/>
+    </marker>
+    <marker id="arr-c" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#E0987C"/>
+    </marker>
+  </defs>
+
+  <!-- Canvas -->
+  <rect width="1280" height="720" fill="#13111B"/>
+  <rect x="14" y="14" width="1252" height="692" rx="16" fill="none" stroke="#2E2942" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="40" y="50" class="h1">◷ 留白日程 · Blanktime 核心資料流與安全機制</text>
+  <text x="40" y="72" class="sub">流程一：解耦式 AI 教材匯入 → 驗證預覽 → 逐觀念學習自動連動行程完成｜流程二：離線優先 → CAS 省流量雲端同步</text>
+
+  <!-- ==================== LANE 1: AI Skills -> Study -> Schedule Loop ==================== -->
+  <rect x="36" y="96" width="1208" height="284" rx="14" fill="#1B1826" stroke="#C7A6EB" stroke-width="1.4"/>
+  <text x="56" y="124" class="lane-title">流程一｜解耦式 AI Skills 教材匯入與學習連動閉環</text>
+  <text x="56" y="143" class="lane-sub">原始 PDF／講義只留使用者端，網站僅接收結構化 JSON／.zip，經安全檢查與預覽確認才寫入</text>
+
+  <!-- Step 1 -->
+  <rect x="56" y="162" width="212" height="156" rx="10" fill="#242033" stroke="#3E3659"/>
+  <rect x="68" y="174" width="52" height="20" rx="10" fill="#C7A6EB"/><text x="94" y="188" text-anchor="middle" class="step-num">STEP 1</text>
+  <text x="68" y="216" class="card-title">外部 AI 依 Skill 整理</text>
+  <text x="68" y="233" class="card-code">blanktime-study-coach</text>
+  <text x="68" y="254" class="card-body">• 網站一鍵組出整理指令</text>
+  <text x="68" y="272" class="card-body">• 階段一總目錄 → 階段二</text>
+  <text x="68" y="290" class="card-body">  分批產出（≤ 8 課／批）</text>
+  <text x="68" y="308" class="muted">產出 JSON 或多檔 .zip</text>
+
+  <!-- Step 2 -->
+  <rect x="296" y="162" width="222" height="156" rx="10" fill="#242033" stroke="#E0987C" stroke-width="1.2"/>
+  <rect x="308" y="174" width="52" height="20" rx="10" fill="#E0987C"/><text x="334" y="188" text-anchor="middle" class="step-num">STEP 2</text>
+  <text x="308" y="216" class="card-title">本地解壓與嚴格守門</text>
+  <text x="308" y="233" class="card-code">package-files / validator / svg</text>
+  <text x="308" y="254" class="card-body">• 瀏覽器本地解壓 .zip（不上傳）</text>
+  <text x="308" y="272" class="card-body">• 檢查欄位、章號與先備順序</text>
+  <text x="308" y="290" class="card-body">• SVG 白名單 DOM 重建防 XSS</text>
+  <text x="308" y="308" class="warn">失敗→產出一鍵修正 Prompt</text>
+
+  <!-- Step 3 -->
+  <rect x="546" y="162" width="212" height="156" rx="10" fill="#242033" stroke="#3E3659"/>
+  <rect x="558" y="174" width="52" height="20" rx="10" fill="#C7A6EB"/><text x="584" y="188" text-anchor="middle" class="step-num">STEP 3</text>
+  <text x="558" y="216" class="card-title">差異預覽與安全合併</text>
+  <text x="558" y="233" class="card-code">learning-core.mergeChapters</text>
+  <text x="558" y="254" class="card-body">• 預覽新增／更新／保留章節</text>
+  <text x="558" y="272" class="card-body">• 確認後才寫入並綁定課表</text>
+  <text x="558" y="290" class="card-body">• 保留既有理解進度與熟悉度</text>
+  <text x="558" y="308" class="ok">不誤刪既定考試與筆記</text>
+
+  <!-- Step 4 -->
+  <rect x="786" y="162" width="206" height="156" rx="10" fill="#242033" stroke="#3E3659"/>
+  <rect x="798" y="174" width="52" height="20" rx="10" fill="#8DA8D6"/><text x="824" y="188" text-anchor="middle" class="step-num">STEP 4</text>
+  <text x="798" y="216" class="card-title">逐觀念閱讀與驗證</text>
+  <text x="798" y="233" class="card-code">lesson.js / local-math.js</text>
+  <text x="798" y="254" class="card-body">• 本地 MathJax 3.2.2 排版</text>
+  <text x="798" y="272" class="card-body">• 五步白話講解＋SVG 圖解</text>
+  <text x="798" y="290" class="card-body">• 四選一答對即記為已理解</text>
+  <text x="798" y="308" class="muted">可同步寫類 Obsidian 筆記</text>
+
+  <!-- Step 5 -->
+  <rect x="1020" y="162" width="204" height="156" rx="10" fill="#242033" stroke="#A6C8B8" stroke-width="1.2"/>
+  <rect x="1032" y="174" width="52" height="20" rx="10" fill="#A6C8B8"/><text x="1058" y="188" text-anchor="middle" class="step-num">STEP 5</text>
+  <text x="1032" y="216" class="card-title">行程與複習雙向連動</text>
+  <text x="1032" y="233" class="card-code">planner-core / study-session</text>
+  <text x="1032" y="254" class="card-body">• 對應讀書時段自動 ✓ 完成</text>
+  <text x="1032" y="272" class="card-body">  （含晚做完與雙單元卡片）</text>
+  <text x="1032" y="290" class="card-body">• 寫入 SM-2 間隔複習排程</text>
+  <text x="1032" y="308" class="ok">模擬考錯題進錯題本連對畢業</text>
+
+  <!-- Arrows Lane 1 -->
+  <line x1="268" y1="240" x2="292" y2="240" stroke="#C7A6EB" stroke-width="2" marker-end="url(#arr-p)"/>
+  <line x1="518" y1="240" x2="542" y2="240" stroke="#E0987C" stroke-width="2" marker-end="url(#arr-c)"/>
+  <line x1="758" y1="240" x2="782" y2="240" stroke="#C7A6EB" stroke-width="2" marker-end="url(#arr-p)"/>
+  <line x1="992" y1="240" x2="1016" y2="240" stroke="#8DA8D6" stroke-width="2" marker-end="url(#arr-b)"/>
+
+  <!-- Feedback Loop Arrow Lane 1 -->
+  <path d="M 1122 318 L 1122 356 L 162 356 L 162 322" fill="none" stroke="#C7A6EB" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arr-p)"/>
+  <rect x="424" y="344" width="432" height="22" rx="6" fill="#242033" stroke="#3E3659"/>
+  <text x="640" y="359" text-anchor="middle" class="muted" style="fill:#D8D1E6;">未理解觀念與剩餘進度 → 下一週自動排程 或 匯出 JSON 給 AI 排程 Skill</text>
+
+  <!-- ==================== LANE 2: Offline-First Storage & Cloud Sync ==================== -->
+  <rect x="36" y="400" width="1208" height="248" rx="14" fill="#1B1826" stroke="#8DA8D6" stroke-width="1.4"/>
+  <text x="56" y="428" class="lane-title">流程二｜離線優先本機儲存、帳號隔離與免費雲端同步（CAS 省流量）</text>
+  <text x="56" y="447" class="lane-sub">預設訪客即可零延遲離線使用；登入 Google 後先預覽才合併訪客資料，並以版本號比對與樂觀鎖防止跨裝置衝突</text>
+
+  <!-- Box 2-1 -->
+  <rect x="56" y="466" width="256" height="160" rx="10" fill="#242033" stroke="#3E3659"/>
+  <text x="70" y="490" class="card-title">1. 本機即時寫入與空間防護</text>
+  <text x="70" y="507" class="card-code">storage.js · storage-health.js</text>
+  <text x="70" y="528" class="card-body">• 依目前帳號／訪客分區存取</text>
+  <text x="70" y="546" class="card-body">• 同裝置跨分頁即時事件同步</text>
+  <text x="70" y="564" class="card-body">• 5 MB 空間分項估算與 80% 警告</text>
+  <text x="70" y="582" class="card-body">• 訪客 7 天／登入 30 天備份提醒</text>
+  <text x="70" y="606" class="ok">斷網狀態 100% 正常讀寫與排版</text>
+
+  <!-- Box 2-2 -->
+  <rect x="348" y="466" width="268" height="160" rx="10" fill="#242033" stroke="#3E3659"/>
+  <text x="362" y="490" class="card-title">2. 同步排程與省流量差異比對</text>
+  <text x="362" y="507" class="card-code">cloud-app.js · course-state.js</text>
+  <text x="362" y="528" class="card-body">• 首次登入先預覽確認再合併訪客</text>
+  <text x="362" y="546" class="card-body">• 平常僅比對遠端版本號，有變才抓</text>
+  <text x="362" y="564" class="card-body">• 純筆記本機即存、雲端 10 秒防抖上傳</text>
+  <text x="362" y="582" class="card-body">• 切頁／重同步／登出前立即沖刷</text>
+  <text x="362" y="606" class="muted">本機預覽網址自動鎖定不誤動正式庫</text>
+
+  <!-- Box 2-3 -->
+  <rect x="652" y="466" width="276" height="160" rx="10" fill="#242033" stroke="#8DA8D6" stroke-width="1.2"/>
+  <text x="666" y="490" class="card-title">3. Supabase RLS ＋ CAS 衝突防護</text>
+  <text x="666" y="507" class="card-code">cloud/client.js · schema.sql</text>
+  <text x="666" y="528" class="card-body">• 僅放公開 publishable key，無密鑰</text>
+  <text x="666" y="546" class="card-body">• 資料庫 RLS 嚴格隔離每個 Google 帳號</text>
+  <text x="666" y="564" class="card-body">• CAS 條件更新防雙裝置互相覆蓋</text>
+  <text x="666" y="582" class="card-body">• 刪除進 30 天垃圾桶，永久清除防復活</text>
+  <text x="666" y="606" class="ok">維持原 5 種 kind 結構向下相容</text>
+
+  <!-- Box 2-4 -->
+  <rect x="964" y="466" width="260" height="160" rx="10" fill="#242033" stroke="#534973"/>
+  <text x="978" y="490" class="card-title">4. 備份還原與公開資料降級</text>
+  <text x="978" y="507" class="card-code">backup-core · holidays · pomodoro</text>
+  <text x="978" y="528" class="card-body">• blanktime.backup/v2 全站匯出還原</text>
+  <text x="978" y="546" class="card-body">  （向下相容 v1 且不中斷番茄鐘倒數）</text>
+  <text x="978" y="564" class="card-body">• TaiwanCalendar 失敗→離線年表兜底</text>
+  <text x="978" y="582" class="card-body">• Open-Meteo 失敗→安靜退回晴天</text>
+  <text x="978" y="606" class="muted">公開請求皆不附帶任何登入憑證</text>
+
+  <!-- Arrows Lane 2 -->
+  <line x1="312" y1="546" x2="344" y2="546" stroke="#8DA8D6" stroke-width="2" marker-end="url(#arr-b)" marker-start="url(#arr-b)"/>
+  <line x1="616" y1="546" x2="648" y2="546" stroke="#8DA8D6" stroke-width="2" marker-end="url(#arr-b)" marker-start="url(#arr-b)"/>
+  <line x1="928" y1="546" x2="960" y2="546" stroke="#A6C8B8" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#arr-b)"/>
+
+  <!-- Footer -->
+  <rect x="36" y="664" width="1208" height="30" rx="8" fill="#1B1826" stroke="#2E2942"/>
+  <text x="640" y="683" text-anchor="middle" class="muted">留白日程 Blanktime · 純前端零後端自建伺服器 · 所有程式碼與 3 套 AI Skills 公開於 github.com/Barry3687/blanktime</text>
+</svg>

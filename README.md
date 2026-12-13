@@ -6,6 +6,12 @@
 
 把學期課表、行事曆、每週工作表、讀書計畫、逐觀念教材、SM-2 主動回憶模擬考、課程 Markdown 筆記與原版窗邊番茄鐘整合在同一個滿版工作空間。4 套非綠色深／淺主題（暮光紫藤〔預設〕、墨黑、文具白、淺灰；舊主題設定自動對應）。全站免費，不使用付費 API，原始講義與個人資料不上傳、不提交公開倉庫。
 
+## 系統架構
+
+![留白日程 Blanktime 系統架構圖](references/architecture-overview.svg)
+
+完整系統架構、核心資料流圖（[SVG](references/architecture-dataflow.svg) 與 Mermaid 原始碼）及主要模組職責對照見 [`references/architecture.md`](references/architecture.md)。
+
 ## 功能
 
 ### 帳號、同步與設定
