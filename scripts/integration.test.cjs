@@ -2,7 +2,8 @@
 const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..');
 function files(dir){return fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?files(path.join(dir,e.name)):[path.join(dir,e.name)]);}
-for(const file of files(root).filter(f=>/\.js$/.test(f)))new vm.Script(fs.readFileSync(file,'utf8'),{filename:file});
+// Third-party ES module bundles (cloud/vendor/*.esm.js) use export syntax and are not first-party scripts.
+for(const file of files(root).filter(f=>/\.js$/.test(f)&&!/\.esm\.js$/.test(f)))new vm.Script(fs.readFileSync(file,'utf8'),{filename:file});
 const memory=new Map(),storage={getItem:k=>memory.get(k)||null,setItem:(k,v)=>memory.set(k,v),removeItem:k=>memory.delete(k)};
 const context={window:{},localStorage:storage,URLSearchParams,location:{search:''},document:{body:{dataset:{}}},fetch:()=>{throw Error('Unexpected network request');}};
 vm.createContext(context);

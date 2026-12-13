@@ -2,6 +2,7 @@
   'use strict';
   const store=window.BlanktimeStore, api=window.BlanktimeCloud, $=id=>document.getElementById(id);
   let connection=null,user=null,epoch=0,ready=false,pulling=false,flushing=false,timerBusy=0;
+  let offlineIdentity=false;
   let pending={},applying=false,providerReady=false,flushWork=null,forcedFlush=null,noteTimer=false;
   // 筆記邊打邊存本機；雲端最多每 10 秒寫一次，省流量與資料庫空間。
   const NOTE_DELAY=10000,waiting=item=>{const left=item.after-Date.now();return left>0&&left<=NOTE_DELAY;};
@@ -212,13 +213,15 @@ return C.resolve(remote,item.payload,item.baseCourse);
   let activation=0,resyncing=null;
   function backgroundSync(){
     if(resyncing)return resyncing;
+    if(offlineIdentity&&navigator.onLine)void confirmIdentity();
     const work=pull().then(()=>flush());resyncing=work;const clear=()=>{if(resyncing===work)resyncing=null;};work.then(clear,clear);return work;
   }
   let activationWork=null,activationOwner=null;
-  function activate(session){
+  // recheck: 跳過「同一帳號只重新同步」的捷徑，用在離線身分連線後被判定失效時。
+  function activate(session,recheck=false){
     const owner=session?.user?.id||null;
-    if(activationWork&&activationOwner===owner)return activationWork;
-    activationOwner=owner;const work=resolveIdentity(session);activationWork=work;
+    if(activationWork&&activationOwner===owner&&!recheck)return activationWork;
+    activationOwner=owner;const work=resolveIdentity(session,recheck);activationWork=work;
     const clear=()=>{if(activationWork===work){activationWork=null;activationOwner=null;}};work.then(clear,clear);return work;
   }
   function guardReader(reader,token){
@@ -230,14 +233,17 @@ return C.resolve(remote,item.payload,item.baseCourse);
     };
     return {versions:guard(reader.versions),rows:guard(reader.rows)};
   }
-  async function resolveIdentity(session){
+  async function resolveIdentity(session,recheck=false){
     const serial=++activation,prevOwner=store.owner;
     // Supabase replays SIGNED_IN on tab focus; this is not an identity change.
-    if(user?.id&&session?.user?.id===user.id&&prevOwner===user.id){if(session.user.email){user={...user,email:session.user.email};$('account-name').textContent=user.email;}await backgroundSync();return;}
+    if(!recheck&&user?.id&&session?.user?.id===user.id&&prevOwner===user.id){if(session.user.email){user={...user,email:session.user.email};$('account-name').textContent=user.email;}await backgroundSync();return;}
     let nextUser=null;
     if(session){
-      const verified=await connection.client.auth.getUser();if(serial!==activation)return;
-      if(!verified.error&&verified.data?.user)nextUser=verified.data.user;
+      let verified;try{verified=await connection.client.auth.getUser();}catch(error){verified={error};}
+      if(serial!==activation)return;
+      if(!verified.error&&verified.data?.user){nextUser=verified.data.user;offlineIdentity=false;}
+      // 連不上伺服器時先用這台裝置存的登入身分開本機那份資料，連線後再正式確認。
+      else if(api.unreachable(verified.error)&&session.user?.id){nextUser={id:session.user.id,email:session.user.email||null};offlineIdentity=true;}
     }
     if(serial!==activation)return;
     const nextOwner=nextUser?.id||null;
@@ -260,7 +266,21 @@ return C.resolve(remote,item.payload,item.baseCourse);
     $('account-name').textContent=user.email||'已登入';$('account-logout').hidden=false;$('account-migrate').hidden=false;
     if(prevOwner!==nextOwner)framesReload(true);
     try {pending=JSON.parse(store.getItem(pendingKey)||'{}');const rows=await repository().pull();if(token!==epoch)return;ready=true;applyRows(rows);notifyChanges();await flush(true);note(Object.keys(pending).length?'有變更待同步':'已同步');}
-    catch(e){if(token!==epoch)return;ready=true;note('雲端連線未完成，本機變更會保留待同步：'+e.message);notifyChanges();}
+    catch(e){if(token!==epoch)return;ready=true;note(offlineIdentity||!navigator.onLine?'離線・使用本機資料，連線後同步':'雲端連線未完成，本機變更會保留待同步：'+e.message);notifyChanges();}
+  }
+  // 離線開啟時先信任本機身分；恢復連線後才向伺服器確認，失效或換人就照一般登入流程處理。
+  let confirming=null;
+  function confirmIdentity(){
+    if(confirming||!offlineIdentity||!user)return confirming;
+    const id=user.id;
+    confirming=(async()=>{
+      let verified;try{verified=await connection.client.auth.getUser();}catch(error){verified={error};}
+      if(!offlineIdentity||user?.id!==id)return;
+      if(!verified.error&&verified.data?.user?.id===id){offlineIdentity=false;user={...user,email:verified.data.user.email||user.email};$('account-name').textContent=user.email||'已登入';return;}
+      if(api.unreachable(verified.error))return;
+      offlineIdentity=false;await activate(verified.data?.user?{user:verified.data.user}:{user:{id}},true);
+    })().finally(()=>{confirming=null;});
+    return confirming;
   }
   window.BlanktimeCloudSession={
     get resolved(){return identityResolved;},get signedIn(){return !!user;},get ready(){return ready;},get email(){return user?.email||null;},get lastSync(){return lastSync;},async retry(){if(!navigator.onLine){note('離線・本機資料保留，請恢復連線後再試');return false;}note('同步中…');if(await pull()===false)return false;return await flush(true);},
@@ -325,17 +345,22 @@ return C.resolve(remote,item.payload,item.baseCourse);
       const response=await fetch('cloud/config.json');if(!response.ok)throw Error('雲端設定尚未完成');const config=await response.json();
       if(location.origin+location.pathname!==config.redirectUrl){identityResolved=true;note('本機預覽模式・未連接雲端');$('account-login').textContent='請在正式網站登入';return;}
       connection=await api.connect(config);
-      const settings=await fetch(config.supabaseUrl+'/auth/v1/settings',{headers:{apikey:config.publishableKey}});
-      const provider=await settings.json();providerReady=provider.external?.google===true;
-      $('account-login').disabled=!providerReady;$('account-login').textContent=providerReady?'使用 Google 登入':'Google 登入設定中';
-      const {data,error}=await connection.client.auth.getSession();if(error)throw error;
-      await activate(data.session);
+      // 離線時查不到登入設定，不能因此擋住開啟本機資料。
+      let reached=true;
+      try{const settings=await fetch(config.supabaseUrl+'/auth/v1/settings',{headers:{apikey:config.publishableKey}});const provider=await settings.json();providerReady=provider.external?.google===true;}
+      catch(e){if(!api.unreachable(e))throw e;reached=false;}
+      $('account-login').disabled=!providerReady;$('account-login').textContent=providerReady?'使用 Google 登入':reached?'Google 登入設定中':'離線・連線後可登入';
+      let session=null;
+      try{const {data,error}=await connection.client.auth.getSession();if(error)throw error;session=data.session;}
+      catch(e){if(!api.unreachable(e))throw e;}
+      if(!session&&(!reached||!navigator.onLine))session=api.storedSession(localStorage,'blanktime:auth:v1');
+      await activate(session);
       connection.client.auth.onAuthStateChange((event,session)=>{if(event==='INITIAL_SESSION'||event==='TOKEN_REFRESHED')return;setTimeout(()=>{if(event!=='SIGNED_OUT'&&user&&session?.user?.id===user.id&&ready&&(!activationWork||activationOwner===user.id)){if(session.user.email){user={...user,email:session.user.email};$('account-name').textContent=user.email;}void backgroundSync().catch(e=>note(e.message));}else void activate(event==='SIGNED_OUT'?null:session).catch(e=>note(e.message));},0);});
       if(!providerReady)$('account-setup-note').textContent='私人資料庫已連接，Google 授權設定尚未完成。現在仍可用訪客模式。';
       if(callbackError)note(callbackNote);
     }catch(e){note(callbackError?callbackNote:'同步未啟用：'+e.message);}
   }
-  window.addEventListener('online',()=>{void backgroundSync().then(()=>flush(true));});
+  window.addEventListener('online',()=>{void Promise.resolve(confirmIdentity()).then(()=>backgroundSync()).then(()=>flush(true));});
   window.addEventListener('offline',()=>note('離線・課程可閱讀，共享計時暫時無法操作'));
   document.addEventListener('visibilitychange',()=>{if(document.hidden)void flush(true);else void backgroundSync();});
   setInterval(()=>{if(!document.hidden)void backgroundSync();},5000);

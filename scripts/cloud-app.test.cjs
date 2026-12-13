@@ -9,7 +9,7 @@ const clone=value=>JSON.parse(JSON.stringify(value));
 const settle=async()=>{for(let i=0;i<25;i++)await new Promise(resolve=>setImmediate(resolve));};
 function harness(search='',sharedRows=new Map()){
   const memory=new Map(),listeners=new Map(),nodes=new Map(),rows=sharedRows,writes=[],ownerChanges=[],frameLoads=[],homes=[],reads={full:0,versions:0,rows:[]},timers=[];
-  let actor=A,authChange,holdNextPut=null,failReads=false,verifyBlock=null,invalidUser=false,verificationCalls=0;
+  let actor=A,networkDown=false,authChange,holdNextPut=null,failReads=false,verifyBlock=null,invalidUser=false,verificationCalls=0;
   const node=id=>{if(!nodes.has(id))nodes.set(id,{getAttribute(name){return name==='src'?'modules/pomodoro/index.html?v=current-test':null;},set src(value){frameLoads.push(value);},dataset:{},textContent:'',hidden:false,disabled:false,replaceChildren(){},append(){},showModal(){},close(){}});return nodes.get(id);};
   const window={
     document:{getElementById:node,querySelectorAll:()=>[],addEventListener:(name,fn)=>{listeners.set("doc:"+name,[fn]);},createElement:()=>({})},
@@ -21,13 +21,14 @@ function harness(search='',sharedRows=new Map()){
   window.parent=window;
   const context=vm.createContext({window,document:window.document,navigator:{onLine:true},location:{origin:'https://example.test',pathname:'/',search},crypto:{randomUUID},URL,URLSearchParams,console,
     CustomEvent:class{constructor(type,{detail}){this.type=type;this.detail=detail;}},Event:class{constructor(type){this.type=type;}},setInterval(){},setTimeout:(fn,ms)=>ms>=1000?timers.push({fn,ms}):setTimeout(fn,ms),
-    fetch:async url=>({ok:true,json:async()=>url==='cloud/config.json'?{supabaseUrl:'https://test.supabase.co',publishableKey:'sb_publishable_test',redirectUrl:'https://example.test/'}:{external:{google:true}}})});
+    fetch:async url=>{if(networkDown&&url!=='cloud/config.json')throw new TypeError('Failed to fetch');return {ok:true,json:async()=>url==='cloud/config.json'?{supabaseUrl:'https://test.supabase.co',publishableKey:'sb_publishable_test',redirectUrl:'https://example.test/'}:{external:{google:true}}};}});
   const run=file=>vm.runInContext(fs.readFileSync(path.join(__dirname,'..',file),'utf8'),context,{filename:file});
   for(const file of ['assets/value.js','assets/storage.js','assets/study-meta.js','assets/planner-core.js','assets/learning-core.js','assets/course-state.js','skills/blanktime-study-coach/scripts/svg-safety.js','assets/package-validator.js','assets/data.js','cloud/client.js'])run(file);
   const originalOwner=window.BlanktimeStore.setOwner;window.BlanktimeStore.setOwner=id=>{ownerChanges.push(id);originalOwner(id);};
   const rowKey=(owner,kind,id)=>owner+':'+kind+':'+id;
   const seed=(owner,kind,id,payload,revision=1)=>rows.set(rowKey(owner,kind,id),{user_id:owner,kind,document_id:id,payload:clone(payload),revision});
   const rpc=async(name,args)=>{
+    if(networkDown)throw new TypeError('Failed to fetch');
     const owner=actor;
     if(name==='blanktime_read_documents'&&failReads)return {error:Error('simulated network failure')};
     if(name==='blanktime_read_documents')reads.full++;
@@ -44,19 +45,22 @@ function harness(search='',sharedRows=new Map()){
     assert.equal(table,'blanktime_documents');const filters=[],owner=actor;
     const query={eq(name,value){filters.push(row=>row[name]===value);return query;},in(name,values){filters.push(row=>values.includes(row[name]));return query;},
       then(resolve,reject){return Promise.resolve().then(()=>{
+        if(networkDown)return {error:new TypeError('Failed to fetch')};
         if(failReads)return {error:Error('simulated network failure')};
         const found=[...rows.values()].filter(row=>row.user_id===owner&&filters.every(test=>test(row)));
         if(columns.includes('payload'))reads.rows.push(...found.map(row=>row.kind+':'+row.document_id));else reads.versions++;
         return {data:found.map(row=>clone(Object.fromEntries(columns.split(',').filter(c=>row[c]!==undefined).map(c=>[c,row[c]]))))};
       }).then(resolve,reject);}};
     return query;}});
-  const client={rpc,from,auth:{getUser:async()=>{verificationCalls++;const id=actor;if(verifyBlock){const waiting=verifyBlock;verifyBlock=null;await waiting;}return invalidUser?{error:Error('invalid session'),data:{user:null}}:{data:{user:{id,email:id+'@example.test'}}};},getSession:async()=>({data:{session:{user:{id:actor}}}}),onAuthStateChange:fn=>{authChange=fn;}}};
+  const client={rpc,from,auth:{getUser:async()=>{verificationCalls++;if(networkDown)throw new TypeError('Failed to fetch');const id=actor;if(verifyBlock){const waiting=verifyBlock;verifyBlock=null;await waiting;}return invalidUser?{error:Error('invalid session'),data:{user:null}}:{data:{user:{id,email:id+'@example.test'}}};},getSession:async()=>({data:{session:{user:{id:actor}}}}),onAuthStateChange:fn=>{authChange=fn;}}};
   window.BlanktimeCloud.connect=async()=>({client,repository:new window.BlanktimeCloud.Repository({rpc:async(name,args)=>(await rpc(name,args)).data,uuid:randomUUID}),signIn:async()=>{},signOut:async()=>{actor=null;authChange('SIGNED_OUT',null);}});
   return {window,context,rows,writes,reads,timers,node,seed,ownerChanges,frameLoads,homes,async replay(event,session){authChange(event,session);await new Promise(r=>setTimeout(r,5));await settle();},async visible(){for(const fn of listeners.get("doc:visibilitychange")||[])fn();await settle();},start:async()=>{run('assets/cloud-app.js');await settle();},get:(owner,kind,id)=>clone(rows.get(rowKey(owner,kind,id))),
     async switchTo(owner){actor=owner;authChange(owner?'SIGNED_IN':'SIGNED_OUT',owner?{user:{id:owner}}:null);await new Promise(resolve=>setTimeout(resolve,5));await settle();},
     get verificationCalls(){return verificationCalls;},holdVerify(){let release;verifyBlock=new Promise(r=>release=r);return release;},invalidUser(value){invalidUser=value;},
     holdPut(){let release;holdNextPut=new Promise(resolve=>{release=resolve;});return release;},
     failReads(value){failReads=value;},
+    network(up){networkDown=!up;context.navigator.onLine=up;},
+    async online(){for(const fn of listeners.get('online')||[])fn();await new Promise(r=>setTimeout(r,5));await settle();},
     async retry(){await node('account-retry').onclick();await settle();}
   };
 }
@@ -276,6 +280,29 @@ async function main(){
   // Signing out sends waiting notes first rather than refusing.
   write('logout');await light.node('account-logout').onclick();await new Promise(r=>setTimeout(r,5));await settle();
   assert.equal(cloudNote(),'logout');assert.equal(ls.owner,null);
+  // Opening the site offline keeps the signed-in account's own copy instead of falling back to guest data.
+  const off=harness();off.seed(A,'progress','course-a',{completed:['seen-online'],lastId:'seen-online'});await off.start();
+  const offStore=off.window.BlanktimeStore;assert.deepEqual(JSON.parse(offStore.getItem(key)),['seen-online']);
+  const reopened=harness('',off.rows);
+  for(const [k,v] of [...Array(off.window.localStorage.length).keys()].map(i=>[off.window.localStorage.key(i),off.window.localStorage.getItem(off.window.localStorage.key(i))]))reopened.window.localStorage.setItem(k,v);
+  reopened.network(false);await reopened.start();
+  const rs=reopened.window.BlanktimeStore;
+  assert.equal(rs.owner,A,'offline start must open the signed-in account, not guest data');assert.deepEqual(JSON.parse(rs.getItem(key)),['seen-online']);
+  assert.match(reopened.node('account-status').textContent,/離線/);assert.equal(reopened.node('account-login').textContent,'離線・連線後可登入');
+  rs.setItem(key,'["seen-online","done-offline"]');await settle();
+  assert.ok(JSON.parse(rs.getItem('blanktime:sync:pending:v1'))['progress:course-a'],'offline edits wait to sync');
+  reopened.network(true);await reopened.online();
+  assert.deepEqual(reopened.get(A,'progress','course-a').payload.completed,['seen-online','done-offline'],'reconnecting confirms the account and sends offline edits');
+  assert.equal(rs.owner,A);assert.equal(reopened.node('account-name').textContent,A+'@example.test');
+  // If the sign-in turns out to be invalid once online, fall back to guest; the account's unsent edits stay in its own cache.
+  const expiredOffline=harness();await expiredOffline.start();expiredOffline.network(false);
+  const eo=harness('',expiredOffline.rows);for(let i=0;i<expiredOffline.window.localStorage.length;i++){const k=expiredOffline.window.localStorage.key(i);eo.window.localStorage.setItem(k,expiredOffline.window.localStorage.getItem(k));}
+  eo.network(false);await eo.start();assert.equal(eo.window.BlanktimeStore.owner,A);
+  eo.window.BlanktimeStore.setItem(key,'["unsent"]');await settle();eo.invalidUser(true);eo.network(true);await eo.online();
+  assert.equal(eo.window.BlanktimeStore.owner,null,'invalid sign-in after reconnecting returns to guest');
+  assert.match(eo.node('account-status').textContent,/登入已失效/);
+  assert.ok(JSON.parse(eo.window.localStorage.getItem('blanktime:user:'+A+':blanktime:sync:pending:v1'))['progress:course-a'],'unsent edits are kept for that account');
+  console.log('PASS: offline start opens the signed-in account, keeps offline edits pending, confirms identity and syncs on reconnect, invalid sign-in falls back to guest without losing edits.');
   console.log('PASS: version-only idle sync, single-document download, grouped note uploads, and flush on hide/timer/sign-out.');
   console.log('PASS: independent device trash/restore/progress/mastery, course deadline and reschedule sync; permanent purge blocks offline stale course updates.');
   console.log('PASS: real account coordinator/storage/repository integration: reset ordering, edits during reset, remote reset conflicts, offline preservation, account isolation and late responses.');

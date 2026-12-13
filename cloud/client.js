@@ -1,6 +1,8 @@
 /* Integration layer; not loaded by production until the cloud project is configured. */
 (function (scope) {
   'use strict';
+  // Self-hosted SDK path, resolved against this script so subpages and the service worker cache agree.
+  const SDK_URL = new URL('vendor/supabase-js-2.119.2.esm.js', scope.document?.currentScript?.src || 'https://localhost/cloud/client.js').href;
   const TYPES = new Set(['course','progress','mastery','timer','schedule']);
   const equivalent=(a,b)=>scope.BlanktimeValue ? scope.BlanktimeValue.equal(a,b) : JSON.stringify(a)===JSON.stringify(b);
   const copy = value => JSON.parse(JSON.stringify(value));
@@ -121,7 +123,7 @@
       || !/^sb_publishable_[a-zA-Z0-9_-]+$/.test(config?.publishableKey || '')
       || config.publishableKey.includes('REPLACE_ME')) throw Error('尚未設定你的雲端專案');
     if(!createClient) {
-      const sdk=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm');
+      const sdk=await import(SDK_URL);
       createClient=sdk.createClient;
     }
     const redirect=new URL(config.redirectUrl);
@@ -138,7 +140,20 @@
       async signOut() {const {error}=await client.auth.signOut({scope:'local'});if(error)throw error;repository.documents.clear();}
     };
   }
-  const api={Repository,createReader,mergeProgress,mergeRecords,remaining,connect};
+  // True when an error means "could not reach the server", not "this sign-in is invalid".
+  function unreachable(error,online=scope.navigator?.onLine!==false) {
+    if(!online)return true;
+    if(!error)return false;
+    return error.name==='AuthRetryableFetchError' || error.status===0 || error instanceof TypeError || /failed to fetch|load failed|network|fetch failed/i.test(error.message||'');
+  }
+  // The session the SDK saved on this device; used only to open that account's local copy while offline.
+  function storedSession(storage,storageKey) {
+    try {
+      const raw=JSON.parse(storage.getItem(storageKey)||'null'),found=raw?.user || raw?.currentSession?.user;
+      return found && /^[0-9a-f-]{36}$/i.test(found.id||'') ? {user:{id:found.id,email:typeof found.email==='string'?found.email:null}} : null;
+    } catch { return null; }
+  }
+  const api={Repository,createReader,unreachable,storedSession,mergeProgress,mergeRecords,remaining,connect};
   scope.BlanktimeCloud=api;
   if(typeof module!=='undefined')module.exports=api;
 })(typeof window==='undefined'?globalThis:window);

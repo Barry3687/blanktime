@@ -27,6 +27,7 @@ flowchart LR
 - **帳號與同步入口**：頂列「帳號」開啟帳號與同步視窗（登入、登出、重新同步）；右上同步狀態鈕在訪客時開啟登入，登入後按一下直接重新同步。
 - **完整備份還原**（`blanktime.backup/v2`，相容 `v1`）；訪客與各帳號快取隔離，登入後預覽確認才合併訪客資料。
 - **防掉資料**：設定的備份分頁顯示這台裝置上次備份時間與本機空間用量（依教材、筆記、待同步、訪客、其他帳號分項，估算上限約 5 MB）；超過 80% 一天提醒一次，存不進去時明確告知並可直接查看空間；啟動時向瀏覽器申請長期保留資料。訪客 7 天、登入者 30 天沒備份會提醒一次並可一鍵匯出（備份時間只記在本機）。
+- **離線開啟與主畫面 App**：Service Worker（`sw.js`）先存好網頁、程式、樣式、MathJax 與登入套件（約 2.8 MB），番茄鐘風景與雨聲用到才存；網頁有網路抓最新、斷線用最後一次看到的；外部請求（Supabase、節日、天氣）不經手。登入者斷線開啟時用本機存的身分開自己那份資料，連線後才向伺服器確認並同步（失效則回訪客，未送出的變更留在該帳號）。新版接手時提示「重新整理」；`manifest` 為 `standalone`，設定的同步分頁有「重新載入頁面」。本機預覽預設不啟用（網址加 `?sw=1` 才啟用）。iPhone 從主畫面開啟的 App 與 Safari 資料分開，訪客資料不互通。
 - **省流量同步**：平常只比對版本號，有變才下載該份資料；純筆記變更本機即存、雲端約每 10 秒上傳一次，切走頁面、重新同步或登出時立即送出。
 - 主畫面圖示與名稱「Blanktime」：深色主題用淡紫玻璃時鐘、淺色主題用紫底黑玻璃時鐘（分頁圖示即時切換；手機主畫面圖示依加入當下的主題）。
 - 4 套主題首屏零閃爍、跨裝置同步；頂列、課程內容與設定分頁以圓角選取框標示目前分頁，切換時框先伸長再收合（尊重減少動態）；Toast 支援 8 秒「復原」；快捷鍵 `1–5`／`N`／`T`／`?`。
@@ -63,7 +64,7 @@ flowchart LR
 
 ## 驗證狀態與限制
 
-- **已驗證**（2026-12-13）：Node 自動化測試全數通過；21 份瀏覽器回歸頁於離線 CSP 環境（本機 Chrome 無頭模式）、4 主題 × 1200px／390px 通過（零溢出、零 Console 錯誤、零外部請求）；單機真實 Google 登入、Supabase 讀寫、同電腦雙客戶端同步、TaiwanCalendar 與 Open-Meteo 實連為 `6f28be3` 時驗收。
+- **已驗證**（2026-12-13）：Node 自動化測試全數通過；22 份瀏覽器回歸頁（含真的關掉伺服器的離線開啟）於離線 CSP 環境（本機 Chrome 無頭模式）、4 主題 × 1200px／390px 通過（零溢出、零 Console 錯誤、零外部請求）；單機真實 Google 登入、Supabase 讀寫、同電腦雙客戶端同步、TaiwanCalendar 與 Open-Meteo 實連為 `6f28be3` 時驗收。
 - **尚未實機驗收**：第二 Google 帳號、實體手機觸控、雙實體裝置跨網同步、長時間專注結算、匯入 `.ics` 後的手機系統通知（390px 結果皆為桌面模擬）。
 - **功能邊界**：關閉網頁後無推播（可匯出 `.ics` 交給手機行事曆）；無站內即時 AI 批改；`Nager.Date` 不支援台灣，離線年表僅供參考；訪客清除瀏覽器資料會遺失內容。
 
@@ -79,18 +80,22 @@ python scripts/preview-auth.py      # 本機真實登入驗收（僅綁 127.0.0.
 
 ```bash
 for f in scripts/*.test.cjs; do node "$f" || echo "FAIL $f"; done
-node scripts/check.cjs
+node scripts/check.cjs              # 也檢查 sw.js 快取清單是否跟上
 node modules/learning/tests/core.test.js
 node modules/learning/tests/figures.test.js
 node skills/blanktime-course-schedule/scripts/validate-schedule.cjs skills/blanktime-course-schedule/examples/sample-schedule.json
 ```
 
-**瀏覽器回歸頁**：`scripts/*.test.html`（共 21 份），可手動於預覽中開啟，或一次跑完（自動啟動離線預覽與無頭 Chrome，`CHROME_PATH` 可指定瀏覽器；檢查 PASS、Console 錯誤、外部請求與 404）：
+**瀏覽器回歸頁**：`scripts/*.test.html`（共 22 份），可手動於預覽中開啟，或一次跑完（自動啟動離線預覽與無頭 Chrome，`CHROME_PATH` 可指定瀏覽器；檢查 PASS、Console 錯誤、外部請求與 404）：
 
 ```bash
 node scripts/run-browser-tests.cjs                           # 全部
 node scripts/run-browser-tests.cjs weekly-browser.test.html  # 單份
 ```
+
+## 離線快取（sw.js）
+
+改了任何頁面載入的檔案或 `?v=` 後執行 `node scripts/build-sw.cjs` 重新產生快取清單與版本（`check.cjs` 會擋過期清單）。緊急停用：`node scripts/build-sw.cjs --disable` 後推送，所有人下次開網頁時快取清除、請求直接走網路；`--enable` 恢復。
 
 ## 發布
 

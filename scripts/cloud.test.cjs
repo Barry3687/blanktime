@@ -53,6 +53,14 @@ async function main(){
   repo.rpc=async()=>{throw Error('Offline');};
   await assert.rejects(repo.change('progress','course-a',()=>({completed:[]})),/Offline/);
   assert.deepEqual(repo.snapshot('progress','course-a'),old,'offline failures preserve cached data');
+  const {unreachable,storedSession}=require('../cloud/client.js');
+  assert.equal(unreachable(null,false),true,'offline is unreachable');assert.equal(unreachable(new TypeError('Failed to fetch')),true);
+  assert.equal(unreachable(Object.assign(Error('x'),{name:'AuthRetryableFetchError'})),true);
+  assert.equal(unreachable(Object.assign(Error('invalid JWT'),{status:401})),false,'an invalid sign-in is not a network problem');
+  const saved=new Map([['k',JSON.stringify({access_token:'secret',user:{id:'11111111-1111-4111-8111-111111111111',email:'a@example.test'}})],['bad',JSON.stringify({user:{id:'not-a-uuid'}})],['broken','{']]);
+  const storage={getItem:k=>saved.get(k)??null};
+  assert.deepEqual(storedSession(storage,'k'),{user:{id:'11111111-1111-4111-8111-111111111111',email:'a@example.test'}},'only id and email, never the token');
+  assert.equal(storedSession(storage,'bad'),null);assert.equal(storedSession(storage,'broken'),null);assert.equal(storedSession(storage,'none'),null);
   await assert.rejects(connect({supabaseUrl:'https://example.com',publishableKey:'secret'}),/尚未設定/);
   global.location={origin:'https://barry3687.github.io',pathname:'/blanktime/'};
   let signInOptions;

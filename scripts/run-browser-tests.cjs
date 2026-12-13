@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 /* Runs scripts/*.test.html in headless Chrome over the offline CSP preview (port 8766).
    A page passes only if #result starts with PASS and it logged no console error, external request or HTTP >= 400.
-   Usage: node scripts/run-browser-tests.cjs [weekly-browser.test.html ...]   (CHROME_PATH overrides the browser) */
+   Usage: node scripts/run-browser-tests.cjs [weekly-browser.test.html ...]   (CHROME_PATH overrides the browser)
+   A page may set window.__btServer = 'stop' | 'start' to take the preview server down and back up (a real
+   network outage for offline tests); the runner answers in window.__btServerState. */
 "use strict";
 const fs = require("fs");
 const os = require("os");
@@ -49,11 +51,18 @@ async function main() {
     ? process.argv.slice(2).map(name => path.basename(name))
     : fs.readdirSync(__dirname).filter(name => name.endsWith(".test.html")).sort();
 
-  let server = null;
-  if (!await reachable(ORIGIN + "/")) {
+  let server = null, ownServer = false;
+  const startServer = async () => {
     server = spawn(process.platform === "win32" ? "python" : "python3", [path.join(__dirname, "preview-offline.py")], { cwd: root, stdio: "ignore" });
     await waitFor(() => reachable(ORIGIN + "/"), "離線預覽伺服器");
-  }
+  };
+  const stopServer = async () => {
+    const exited = server.exitCode !== null ? Promise.resolve() : new Promise(resolve => server.once("exit", resolve));
+    server.kill(); await Promise.race([exited, sleep(5000)]);
+    await waitFor(async () => !await reachable(ORIGIN + "/"), "關閉預覽伺服器");
+    server = null;
+  };
+  if (!await reachable(ORIGIN + "/")) { await startServer(); ownServer = true; }
 
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), "blanktime-chrome-"));
   const chrome = spawn(findChrome(), ["--headless=new", "--remote-debugging-port=" + CDP_PORT, "--window-size=1440,900", "--no-first-run", "--no-default-browser-check", "--user-data-dir=" + profile, "about:blank"], { stdio: "ignore" });
@@ -106,6 +115,14 @@ async function main() {
         const reply = await send("Runtime.evaluate", { expression: "(document.getElementById('result')||{}).textContent||''", returnByValue: true }, sessionId);
         text = String(reply.result?.result?.value || "").trim();
         if (/^(PASS|FAIL)/.test(text)) break;
+        const ask = String((await send("Runtime.evaluate", { expression: "window.__btServer||''", returnByValue: true }, sessionId)).result?.result?.value || "");
+        if (ask) {
+          let state;
+          if (!ownServer) state = "unavailable";
+          else if (ask === "stop") { if (server) await stopServer(); state = "stopped"; }
+          else if (ask === "start") { if (!server) await startServer(); state = "started"; }
+          await send("Runtime.evaluate", { expression: "window.__btServer='';window.__btServerState=" + JSON.stringify(state || "unknown") }, sessionId);
+        }
       }
       if (!/^(PASS|FAIL)/.test(text)) text = "TIMEOUT " + text;
 
@@ -119,6 +136,7 @@ async function main() {
       console.log(`${ok ? "PASS" : "FAIL"} ${page}  ${text.slice(0, 120)}${extra.length ? "\n     " + extra.join("\n     ") : ""}`);
       listeners.delete(listener);
       await send("Target.closeTarget", { targetId });
+      if (ownServer && !server) await startServer();
     }
   } finally {
     ws?.close();
