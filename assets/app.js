@@ -17,7 +17,7 @@
       if (toTop && prevPage && page !== prevPage) window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
     }
     function chooseView(view) {
-      document.querySelector('.calendar-month-bar').hidden=view!=='month';document.getElementById('month-controls').hidden=view!=='month';document.getElementById('calendar-main-actions').hidden=view!=='month';
+      for(const node of document.querySelectorAll('[data-cal-only]'))node.hidden=node.dataset.calOnly!==view;
       for (const button of views) button.setAttribute("aria-pressed", String(button.dataset.view === view));
       for (const calendar of calendars) calendar.hidden = calendar.dataset.calendar !== view;
     }
@@ -123,7 +123,18 @@
       const label = t.status === 'running' ? '正在' + phase : t.status === 'paused' ? phase + '已暫停' : '準備' + phase;
       root.querySelectorAll('[data-timer-value]').forEach(n => n.textContent = time);
       root.querySelectorAll('[data-timer-state]').forEach(n => n.textContent = label);
-      root.querySelector('[data-timer-toggle]').textContent = t.status === 'running' ? '⏸ 暫停' : t.status === 'paused' ? '▶ 繼續' : '▶ 開始';
+      paintToggle(root.querySelector('[data-timer-toggle]'), t.status === 'running' ? 'pause' : 'play', t.status === 'running' ? '暫停番茄鐘' : t.status === 'paused' ? '繼續番茄鐘' : '開始番茄鐘');
+    }
+    // 頂列播放鈕只放圖示；狀態改變時才重畫，名稱放 aria-label。
+    function paintToggle(button, icon, label) {
+      if (button.dataset.icon === icon && button.getAttribute('aria-label') === label) return;
+      button.dataset.icon = icon;
+      button.setAttribute('aria-label', label);
+      const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), path = document.createElementNS(ns, 'path');
+      for (const [k, v] of Object.entries({ 'aria-hidden': 'true', width: '13', height: '13', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })) svg.setAttribute(k, v);
+      path.setAttribute('d', icon === 'pause' ? 'M8 5v14M16 5v14' : 'M8 5l11 7-11 7z');
+      svg.append(path);
+      button.replaceChildren(svg);
     }
     setInterval(renderTimer, 250);
     frame.addEventListener('load',()=>{renderTimer();showFocus();});

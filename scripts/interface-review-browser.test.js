@@ -24,17 +24,17 @@
     const pair=(row,left,right,label)=>{const R=box2(row),a=box2(left),b=box2(right);assert(Math.abs(a.left-R.left)<2&&Math.abs(R.right-b.right)<2&&Math.abs(mid(a)-mid(b))<4,label+'左右未對齊');};
     frame.style.width='1200px';frame.style.height='900px';await wait();
     d.querySelector('[data-page=study]').click();await wait();$('plan-time-edit').click();await wait();assert(!$('plan-time-fields').hidden&&$('plan-time-edit').getAttribute('aria-expanded')==='true','讀書計畫時間欄位無法展開');{const tops=['plan-from','plan-day-start','plan-day-end','plan-max'].map(x=>$(x).getBoundingClientRect().top);assert(tops.every(t=>t>0),'讀書計畫時間欄位展開後仍不可見');assert(Math.max(...tops)-Math.min(...tops)<2,'讀書計畫四欄頂部未對齊：'+tops.map(Math.round).join(','));}$('plan-time-edit').click();await wait();assert($('plan-time-fields').hidden,'讀書計畫時間欄位無法收合');d.querySelector('[data-page=calendar]').click();await wait();
-    pair(d.querySelector('.calendar-header-row'),d.querySelector('.calendar-heading'),d.querySelector('.calendar-header-row .bt-views'),'月曆第一列');
-    pair(d.querySelector('.calendar-month-bar'),$('month-controls'),$('calendar-main-actions'),'月曆第二列');
+    const calHead=d.querySelector('.calendar-head'),headBottom=()=>box2(calHead).bottom;
+    {const R=box2(calHead),t=box2(d.querySelector('.calendar-title')),a=box2(d.querySelector('.calendar-actions'));assert(Math.abs(t.left-R.left)<2&&Math.abs(R.right-a.right)<2,'行事曆頁首左右未對齊');}
+    assert(!$('month-controls').hidden&&!$('calendar-main-actions').hidden&&$('week-title').hidden,'月曆檢視頁首內容錯誤');const monthBottom=headBottom();
     d.querySelector('[data-view=week]').click();await wait();
-    assert(d.querySelector('.calendar-month-bar').hidden&&box2(d.querySelector('.calendar-header-row')).height>0,'週檢視未隱藏月份列或標題列跳動');
-    pair(d.querySelector('[data-calendar=week]>.planner-heading'),$('week-title').parentElement,$('week-new-event').parentElement,'週次導覽列');
+    assert($('month-controls').hidden&&$('calendar-main-actions').hidden&&!$('week-title').hidden&&!$('week-prev').closest('[data-cal-only]').hidden&&Math.abs(headBottom()-monthBottom)<2,'週檢視頁首未切換或高度跳動');
     assert(w.getComputedStyle($('weekly-more-tools')).display==='none'&&w.getComputedStyle($('week-more-toggle')).display!=='none'&&Math.abs(box2($('week-new-event')).top-box2($('week-more-toggle')).top)<2&&box2($('week-new-event')).left<box2($('week-more-toggle')).left,'週檢視主要動作未與月曆同位（新增事項＋排程工具選單）');
     {const now=new Date(),minute=now.getHours()*60+now.getMinutes(),days=[...d.querySelectorAll('.weekly-grid .tt-day')],line=d.querySelector('.wk-now');
      if(days.length===7&&days.some(day=>day.dataset.weekDate===w.BlanktimePlannerCore.dateKey(now))&&minute>=480&&minute<1320){const span=box2(days[6]).right-box2(days[0]).left;assert(line&&Math.abs(box2(line).width-span)<3&&box2(line).width>box2(days[0]).width*6,'桌面現在時間線未橫跨 7 天');}}
     d.querySelector('[data-view=month]').click();
     frame.style.width='390px';frame.style.height='760px';await wait();
-    assert(d.querySelector('.calendar-header-row').getBoundingClientRect().height<=50,'手機月曆標題列換成了兩列');
+    assert(d.querySelector('.calendar-title').getBoundingClientRect().height<=80,'手機行事曆標題（頁名＋月份）超過兩列');
     const month=$('month-grid').getBoundingClientRect();
     assert(month.top>0&&month.top+42<w.innerHeight,'手機首屏看不到月曆格子');
     assert(menu.hidden&&tool.getAttribute('aria-expanded')==='false','工具選單未預設收合');
@@ -53,7 +53,7 @@
     w.HTMLAnchorElement.prototype.click=originalClick;
     assert(downloads.length===2&&downloads.every(name=>name.endsWith('.ics')),'匯出控制未觸發下載');
     assert(tool.textContent==='匯入與匯出'&&menu.getAttribute('aria-label')==='行程表匯入與匯出','行事曆選單未改名');
-    {page('study');const panel=d.querySelector('[data-panel=study]'),first=[...panel.children].find(x=>x.matches('details,section,div:not(.bt-intro)'));
+    {page('study');const panel=d.querySelector('[data-panel=study]'),first=[...panel.children].find(x=>x.matches('details,section,div:not(.bt-intro):not(.bt-page-head)'));
      assert(first?.matches('.planner-details')&&first.querySelector('summary').textContent==='安排本週（到星期六）的讀書時間','讀書計畫最上方不是排程區');
      const aiTool=$('plan-ai-tools-toggle'),aiMenu=$('plan-ai-tools-menu');assert(aiMenu.hidden&&aiTool.getAttribute('aria-expanded')==='false'&&aiTool.getAttribute('aria-controls')==='plan-ai-tools-menu'&&aiTool.getBoundingClientRect().height>=44&&aiMenu.getAttribute('role')==='group','AI 選單預設狀態錯誤');
      aiTool.click();assert(!aiMenu.hidden&&aiTool.getAttribute('aria-expanded')==='true'&&[...aiMenu.querySelectorAll('button')].map(b=>b.id).join()==='plan-ai-copy,plan-ai-export,plan-ai-import','AI 選單未展開');

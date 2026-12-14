@@ -28,7 +28,7 @@
   assert($('selected-agenda').textContent.includes('舊考試甲'),'舊考試未在重要事項清單顯示');
   assert(P.read().events.every(e=>e.includeCalendar===false),'顯示舊考試時不應重寫原旗標');
   D.importPackage(pkg);go('study');
-  assert($('study-demo').hidden&&d.querySelectorAll('.study-health-card').length===2,'未顯示教材與空白課程兩張健康卡');
+  assert($('study-demo').hidden&&d.querySelectorAll('.study-health-card').length===1&&d.querySelectorAll('.study-empty-row').length===1,'未顯示有教材的課程列與「還沒有教材」合併列');
   assert($('study-live').textContent.includes('QA201')&&$('study-live').textContent.includes('專注累積 0 次'),'健康卡缺課號或統計');
   d.querySelector('.study-health-card[data-course-id="'+id+'"] .study-health-title').click();
   assert(U.visibleCourseId()===id&&!$('learning-course-hub').hidden,'健康卡不能前往課程');

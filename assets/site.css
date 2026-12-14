@@ -807,3 +807,859 @@ html.focus-pseudo-fullscreen .focus-fullscreen-btn{background:var(--surface);box
   .bt-focus-tab [data-timer-value]{font-size:1rem;}
   .bt-quick-actions button{white-space:nowrap;padding:4px 10px;font-size:.75rem;}
 }
+
+/* Design v3：共通元件（design-handoff） */
+:root {
+  --content-max: 1152px;
+}
+
+/* 隱藏舊版頂列提醒列 */
+#unfinished-bar,
+.prototype-note {
+  display: none !important;
+}
+
+/* 內容寬度與一般分頁內距（教材與番茄鐘維持滿版無負邊距） */
+.bt-body {
+  padding: 0;
+}
+.bt-body > .bt-focus-panel,
+.bt-body > .bt-learning-panel {
+  margin: 0;
+}
+.bt-body > [data-panel]:not(.bt-learning-panel):not(.bt-focus-panel) {
+  max-width: var(--content-max);
+  margin-inline: auto;
+  padding: 40px 28px 72px;
+}
+
+/* 頁首與區塊標題 */
+.bt-page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 32px;
+  padding-bottom: 28px;
+  border-bottom: 1px solid var(--line-strong);
+  margin-bottom: 48px;
+}
+.bt-page-kicker {
+  display: block;
+  margin: 0 0 2px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--muted);
+  line-height: 1.4;
+}
+.bt-page-title {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0;
+  color: var(--ink);
+}
+.bt-page-sub {
+  margin: 2px 0 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--muted);
+  line-height: 1.4;
+}
+.bt-page-actions {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.bt-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  border-bottom: 1px solid var(--line-strong);
+  margin-bottom: 14px;
+}
+.bt-section-head :is(h2, h3) {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  line-height: 1.4;
+  color: var(--ink);
+}
+.bt-section-meta {
+  font-size: 13px;
+  color: var(--subtle);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 按鈕三級（僅作用於 .bt-body 與 .bt-header，不影響彈窗與特殊格線／元件按鈕） */
+:where(.bt-body, .bt-header) button:where(:not(.dialog-close):not(.bt-dot):not(.calendar-cell):not(.bt-event):not(.bt-event *):not([role="tab"]):not(.wk-empty):not(.wk-event):not(.tt-course):not(.summary-card):not(.study-health-title):not(.week-day-pill)) {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+:where(.bt-body, .bt-header) button:where(:not(.dialog-close):not(.bt-dot):not(.calendar-cell):not(.bt-event):not(.bt-event *):not([role="tab"]):not(.wk-empty):not(.wk-event):not(.tt-course):not(.summary-card):not(.study-health-title):not(.week-day-pill)):hover:not(:disabled) {
+  background: var(--surface-2);
+}
+:where(.bt-body, .bt-header) :is(button, a).bt-primary {
+  min-height: 44px;
+  padding: 0 18px;
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  color: var(--accent-ink);
+  font-size: 14px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+:where(.bt-body, .bt-header) :is(button, a).bt-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 88%, var(--ink));
+  border-color: color-mix(in srgb, var(--accent) 88%, var(--ink));
+  color: var(--accent-ink);
+}
+:where(.bt-body, .bt-header) button.bt-text-button {
+  min-height: 44px;
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+  padding: 0 10px;
+}
+:where(.bt-body, .bt-header) button.bt-text-button:hover:not(:disabled) {
+  background: transparent;
+  color: var(--ink);
+}
+:where(.bt-body, .bt-header) button.bt-icon-button {
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  flex: none;
+}
+/* 統一既有 v2 縮小至 36px/40px 的操作鈕為 44px */
+.today-v2 .day-controls > .bt-primary,
+.today-v2 .home-priority-head button,
+.today-v2 .daily-study-course button,
+.calendar-v2 #calendar-main-actions > .bt-primary,
+.calendar-v2 #calendar-tools-toggle,
+.calendar-v2 .week-actions > .bt-primary,
+.calendar-v2 #week-more-toggle,
+.study-v2 .plan-scope-actions button,
+.study-v2 .plan-time-summary > button {
+  min-height: 44px;
+}
+.today-v2 .home-priority-head button,
+.today-v2 .daily-study-course button,
+.study-v2 .plan-scope-actions button {
+  padding: 0 14px;
+}
+.study-v2 .plan-time-summary > button.bt-text-button {
+  padding: 0 10px;
+}
+
+/* 分段切換 .bt-segmented */
+.bt-segmented {
+  display: inline-flex;
+  align-items: stretch;
+  gap: 0 !important;
+  flex-wrap: nowrap;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  overflow: hidden;
+  padding: 0;
+}
+.bt-segmented > button {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  min-height: 42px;
+  padding: 0 14px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 400;
+  flex: 0 0 auto;
+}
+.bt-segmented > button + button {
+  margin-left: 0;
+}
+.bt-segmented > button:first-child,
+.bt-segmented > button:last-child {
+  border-radius: 0;
+}
+.bt-segmented > button:hover:not(:disabled) {
+  background: transparent;
+  color: var(--ink);
+}
+.bt-segmented > button[aria-pressed="true"],
+.bt-segmented > button[aria-pressed="true"]:hover {
+  background: var(--surface-2);
+  border: 0;
+  color: var(--ink);
+  font-weight: 700;
+}
+.bt-segmented > button:focus-visible {
+  outline-offset: -2px;
+}
+
+/* 頂列 .bt-header */
+.bt-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 28px;
+  padding: 10px 28px;
+  min-height: 64px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+.bt-header .bt-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: .02em;
+  color: var(--ink);
+  flex: none;
+}
+.bt-header .bt-brand-icon {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  display: block;
+  flex: none;
+  box-shadow: none;
+}
+.bt-header .bt-brand-icon[src$="brand-light.svg"] {
+  border-radius: 0;
+  box-shadow: none;
+}
+.bt-header nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 1 auto;
+}
+.bt-header nav button {
+  height: 40px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 400;
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.bt-header nav button:hover:not(:disabled) {
+  background: transparent;
+  color: var(--ink);
+}
+.bt-header nav button[aria-pressed="true"] {
+  background: var(--surface-2);
+  border: 0;
+  border-radius: 6px;
+  color: var(--ink);
+  font-weight: 700;
+}
+.bt-header nav button[aria-pressed="true"]::after {
+  content: none;
+}
+.bt-header nav.has-worm > .bt-worm {
+  border: 0;
+  border-radius: 6px;
+  background: var(--surface-2);
+  z-index: 0;
+}
+.bt-header nav.has-worm > button {
+  position: relative;
+  z-index: 1;
+}
+.bt-header nav.has-worm > button[aria-pressed="true"],
+.bt-header nav.has-worm > button[aria-pressed="true"]:hover {
+  background: transparent;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.bt-header .bt-header-tools {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.bt-header .bt-sync-status {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.bt-header .bt-sync-status:hover:not(:disabled) {
+  background: transparent;
+  color: var(--ink);
+}
+
+/* 番茄鐘區塊 .bt-focus-hub */
+.bt-header .bt-focus-hub {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  padding: 0 4px 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: transparent;
+  min-width: 0;
+}
+.bt-header .bt-focus-hub .bt-focus-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+}
+.bt-header .bt-focus-hub .bt-focus-tab:hover:not(:disabled),
+.bt-header .bt-focus-hub .bt-focus-tab[aria-pressed="true"] {
+  background: transparent;
+  border: 0;
+  color: var(--ink);
+}
+.bt-header .bt-focus-hub:has(.bt-focus-tab[aria-pressed="true"]) {
+  background: var(--surface-2);
+}
+.bt-header .bt-focus-copy {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+.bt-header .bt-focus-hub [data-focus-target] {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--muted);
+  max-width: clamp(48px, 10vw, 120px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bt-header .bt-focus-hub [data-timer-state] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+.bt-header .bt-focus-hub [data-timer-value] {
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: var(--ink);
+}
+.bt-header .bt-quick-actions {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  gap: 0;
+}
+.bt-header .bt-quick-actions [data-timer-toggle] {
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--ink);
+  flex: none;
+  overflow: hidden;
+}
+.bt-header .bt-quick-actions [data-timer-toggle]:hover:not(:disabled) {
+  background: var(--surface-3);
+}
+.bt-header .bt-focus-hub:has(.bt-focus-tab[aria-pressed="true"]) [data-timer-toggle] {
+  background: var(--surface-3);
+}
+.bt-header .bt-quick-actions [data-timer-add] {
+  display: none;
+}
+
+.bt-header .bt-settings-button {
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 20px;
+  flex: none;
+}
+.bt-header .bt-settings-button:hover:not(:disabled) {
+  background: transparent;
+  color: var(--ink);
+}
+
+/* 手機斷點（<= 760px，對齊 390px 設計稿） */
+@media (max-width: 760px) {
+  .bt-header {
+    gap: 6px 8px;
+    padding: 8px 12px 4px;
+    min-height: 0;
+  }
+  .bt-header .bt-brand {
+    order: 1;
+    font-size: 15px;
+    gap: 8px;
+  }
+  .bt-header .bt-header-tools {
+    order: 2;
+    gap: 8px;
+  }
+  .bt-header nav {
+    order: 3;
+    flex: 1 0 100%;
+    width: 100%;
+    justify-content: space-between;
+    gap: 0;
+  }
+  .bt-header nav button {
+    height: 44px;
+    min-height: 44px;
+    padding: 0 9px;
+    font-size: 14px;
+  }
+  .bt-header .bt-sync-status {
+    width: 44px;
+    min-width: 44px;
+    padding: 0;
+    gap: 0;
+  }
+  .bt-header .bt-sync-status > #sync-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+  .bt-header .bt-focus-hub {
+    gap: 8px;
+    padding: 0 4px 0 12px;
+  }
+  .bt-header .bt-focus-hub .bt-focus-tab {
+    gap: 0;
+    flex: none;
+  }
+  .bt-header .bt-focus-hub .bt-focus-copy {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .bt-body > [data-panel]:not(.bt-learning-panel):not(.bt-focus-panel) {
+    padding: 20px 16px 48px;
+  }
+  .bt-page-head {
+    gap: 16px;
+    padding-bottom: 20px;
+    margin-bottom: 28px;
+  }
+  .bt-page-title {
+    font-size: 24px;
+  }
+  .calendar-v2 .weekly-toolbar > .bt-segmented > button,
+  .calendar-v2 .weekly-toolbar .week-mobile-controls > button:first-child,
+  .calendar-v2 .weekly-toolbar .week-mobile-controls > button:last-child,
+  .calendar-v2 .weekly-toolbar .week-mobile-controls > button + button {
+    border-radius: 0;
+    margin-left: 0;
+  }
+}
+
+/* Design v3：今天頁（design-handoff today-desktop／today-mobile）；資料與排程邏輯不變 */
+.bt-visually-hidden{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);clip-path:inset(50%);white-space:nowrap;border:0;}
+/* 重要事項（meeting）改用 warn 色，與考試同一組 */
+.bt-event.bt-meeting,.bt-event-group .bt-meeting,.wk-event.bt-meeting{border-left-color:var(--warn-bar);}
+
+/* 頁首：日期標題＋年份、三組小數字、前後一天與新增 */
+.today-v2.today-v3 #today-date{display:block;font-size:inherit;color:inherit;font-weight:inherit;}
+.today-v3 .today-title-block{min-width:0;}
+.today-v3 #today-year{display:block;}
+.today-v3 .today-title-block .date-badges{margin-top:8px;}
+.today-stats{display:flex;flex-wrap:wrap;gap:12px 36px;flex:1 1 200px;margin:0;padding-bottom:2px;}
+.today-stats>div{display:flex;flex-direction:column-reverse;gap:2px;}
+.today-stats dt{font-size:12px;color:var(--muted);}
+.today-stats dd{margin:0;font-size:20px;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums;}
+.today-stat-total{color:var(--subtle);}
+.today-v3 .day-controls{gap:8px;}
+.today-v3 .date-stepper{display:inline-flex;align-items:center;gap:8px;}
+.today-v3 .date-stepper>*{margin:0;}
+.today-v3 #daily-date{min-height:44px;box-sizing:border-box;}
+.today-v3 .urgency-bar{margin:-24px 0 32px;padding:10px 14px;border:1px solid var(--line-strong);border-left:3px solid var(--warn-bar);border-radius:6px;background:transparent;}
+.today-v3 .urgency-bar button{min-height:44px;border:0;background:transparent;color:var(--warn-ink);font-weight:600;padding:0;}
+
+/* 上半部：四象限 7、右欄 5 */
+.today-top{display:flex;flex-wrap:wrap;gap:48px 56px;align-items:flex-start;margin-bottom:48px;}
+.today-v2.today-v3 .home-priority{flex:7 1 520px;min-width:0;padding:0;}
+.today-v3 .today-aside{flex:5 1 320px;min-width:0;display:flex;flex-direction:column;gap:40px;}
+.today-v2.today-v3 .home-priority-head{margin:0 0 14px;}
+.today-v2.today-v3 .home-priority-head .bt-text-button{min-height:44px;padding:0 10px;border-color:transparent;background:transparent;color:var(--muted);}
+.today-v2.today-v3 .home-priority-head .bt-text-button:hover:not(:disabled){color:var(--ink);}
+
+/* 四象限：無外框，只留十字細線；右上「立即處理」底色 warn 7%（淺色 6%） */
+.today-v2.today-v3 .bt-plot{border:0;margin:0 4px;}
+.today-v3 .bt-plot::before{content:'';position:absolute;left:50%;right:0;top:0;height:var(--split,50%);background:color-mix(in srgb,var(--warn-bar) 7%,transparent);pointer-events:none;}
+:root:is([data-theme=white],[data-theme=mist]) .today-v3 .bt-plot::before{background:color-mix(in srgb,var(--warn-bar) 6%,transparent);}
+.today-v2.today-v3 .quadrant-watermark{font-size:12px;letter-spacing:.06em;color:var(--subtle);font-weight:400;}
+.today-v2.today-v3 .quadrant-watermark:nth-child(2){color:var(--warn-ink);}
+.today-v2.today-v3 .bt-dot{height:24px;min-height:24px;padding:0 6px 0 18px;border:0;border-radius:6px;background:transparent;font-size:14px;gap:8px;color:var(--ink);box-shadow:none;}
+.today-v2.today-v3 .bt-dot::before{content:'';position:absolute;left:3px;top:50%;width:10px;height:10px;margin-top:-5px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px var(--bg);}
+.today-v3 .bt-dot:is([data-type=exam],[data-type=meeting])::before{background:var(--warn-bar);}
+.today-v3 .bt-dot:is([data-type=assignment],[data-type=report])::before{background:var(--task-bar);}
+.today-v3 .bt-dot[data-type=class]::before{background:var(--class-bar);}
+.today-v2.today-v3 .bt-dot:hover{background:var(--surface-2);}
+.today-v2.today-v3 .bt-dot.is-group{box-shadow:none;}
+.bt-dot-due{flex:none;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;}
+.bt-dot-due.is-warn{color:var(--warn-ink);}
+.today-axis-note{display:flex;justify-content:space-between;gap:12px;margin-top:8px;font-size:12px;color:var(--subtle);}
+.today-v3 .matrix-help{margin-top:8px;}
+
+/* 右欄：下一個、今天要學的 */
+.today-v3 .today-next .bt-section-meta{color:var(--accent);}
+.today-v3 #today-next-body{display:flex;flex-direction:column;gap:6px;padding-top:6px;}
+.today-next-time{font-size:14px;font-weight:700;line-height:1.4;font-variant-numeric:tabular-nums;}
+.today-next-time span{color:var(--subtle);}
+.today-next-title{margin:0;font-size:24px;font-weight:700;line-height:1.35;overflow-wrap:anywhere;}
+.today-next-sub{margin:0;font-size:14px;color:var(--muted);}
+.today-next-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;}
+.today-next-empty{margin:0;}
+.today-v2.today-v3 .daily-study-guide{display:block;margin:0;}
+.today-v2.today-v3 .daily-study-guide>section{padding:0;border:0;}
+.today-v3 .daily-study-guide h4{margin:14px 0 0;font-size:13px;font-weight:600;color:var(--subtle);}
+.today-v2.today-v3 .daily-study-course{gap:4px;padding:10px 0;border-bottom:1px solid var(--line);}
+.today-v3 .daily-study-course>strong{font-size:15px;}
+.today-v3 .daily-study-course>span{font-size:13px;color:var(--muted);}
+
+/* 今日時間表：一天時間尺 */
+.today-agenda-tools{display:flex;flex-wrap:wrap;gap:8px;}
+.day-ruler{display:flex;flex-direction:column;gap:8px;margin-bottom:8px;}
+.day-ruler[hidden]{display:none;}
+.day-ruler-band{position:relative;height:48px;border-radius:6px;overflow:hidden;background:repeating-linear-gradient(135deg,transparent 0 7px,var(--line) 7px 8px);}
+.day-ruler-block{--bar:var(--accent);--on-bar:var(--accent-ink);position:absolute;top:0;bottom:0;box-sizing:border-box;display:flex;align-items:center;justify-content:center;padding:0 4px;overflow:hidden;font-size:12px;font-weight:500;background:var(--bar);color:var(--on-bar);}
+.day-ruler-block>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.day-ruler-block.is-class{--bar:var(--class-bar);--on-bar:var(--bg);}
+.day-ruler-block.is-warn{--bar:var(--warn-bar);--on-bar:var(--bg);}
+.day-ruler-block.is-task{--bar:var(--task-bar);--on-bar:var(--bg);}
+.day-ruler-block.is-subtle{--bar:var(--subtle);background:var(--surface-2);border-top:3px solid var(--bar);color:var(--ink);}
+:root[data-theme=white] .day-ruler-block:is(.is-class,.is-task){--on-bar:var(--ink);}
+:root[data-theme=white] .day-ruler-block.is-warn,:root[data-theme=mist] .day-ruler-block:is(.is-class,.is-task,.is-warn){--on-bar:var(--accent-ink);}
+.day-ruler-block.is-past{background:var(--surface-2);border-top:3px solid var(--bar);color:var(--ink);}
+.day-ruler-gap{position:absolute;top:0;bottom:0;display:flex;align-items:center;justify-content:center;pointer-events:none;}
+.day-ruler-gap>span{padding:2px 8px;background:var(--bg);font-size:12px;color:var(--muted);white-space:nowrap;}
+.day-ruler-now{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--ink);}
+.day-ruler-ticks{position:relative;height:18px;font-size:13px;color:var(--subtle);font-variant-numeric:tabular-nums;}
+.day-ruler-ticks>span{position:absolute;top:0;transform:translateX(-50%);}
+.day-ruler-ticks>span:first-child{transform:none;}
+.day-ruler-ticks>span:last-child{transform:translateX(-100%);}
+
+/* 今日時間表：清單（時間｜3px 類型色條｜標題＋說明｜動作） */
+.today-v3 .home-agenda{min-width:0;}
+.today-v2.today-v3 #today-agenda{display:block;gap:0;margin:0;padding:0;}
+.today-v2.today-v3 #today-agenda>li:not(.now-line):not(.bt-empty-item):not(.agenda-blank){display:grid;grid-template-columns:116px minmax(0,1fr);gap:16px;padding:14px 0;border-bottom:1px solid var(--line);}
+.today-v2.today-v3 #today-agenda>li.is-past{opacity:.6;}
+.today-v2.today-v3 #today-agenda>li>time{padding:0;text-align:left;font-size:15px;font-weight:400;line-height:1.4;color:var(--ink);}
+.agenda-time-end{color:var(--subtle);}
+.today-v2.today-v3 #today-agenda .bt-event{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:16px;align-items:center;padding:0 0 0 16px;border:0;border-left:3px solid var(--accent);border-radius:0;background:transparent;}
+.today-v2.today-v3 #today-agenda .bt-event:is(.bt-class){border-left-color:var(--class-bar);}
+.today-v2.today-v3 #today-agenda .bt-event:is(.bt-exam,.bt-meeting){border-left-color:var(--warn-bar);}
+.today-v2.today-v3 #today-agenda .bt-event:is(.bt-assignment,.bt-report){border-left-color:var(--task-bar);}
+.today-v2.today-v3 #today-agenda .bt-event:is(.bt-rest,.bt-flex){border-left-color:var(--subtle);}
+.today-v2.today-v3 #today-agenda .bt-event>*{grid-column:1;}
+.today-v2.today-v3 #today-agenda .bt-event>strong{order:1;font-size:16px;font-weight:700;}
+.today-v2.today-v3 #today-agenda .bt-event>.bt-event-head{order:2;margin:2px 0 0;font-size:13px;color:var(--muted);}
+.today-v2.today-v3 #today-agenda .bt-event>.event-note{order:3;margin:2px 0 0;font-size:13px;color:var(--muted);}
+.today-v2.today-v3 #today-agenda .bt-event>.bt-hours{order:4;}
+.today-v2.today-v3 #today-agenda .bt-event>:is(.agenda-row-actions,.planner-inline){grid-column:2;grid-row:1 / span 5;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end;margin:0;}
+.agenda-next-tag{order:0;display:block;font-size:12px;font-weight:700;color:var(--accent);margin-bottom:2px;}
+.today-v2.today-v3 #today-agenda>li.agenda-blank{display:grid;grid-template-columns:116px minmax(0,1fr);gap:16px;align-items:center;min-height:40px;padding:0;border-bottom:1px dashed var(--line);font-size:13px;letter-spacing:.04em;color:var(--subtle);}
+.today-v2.today-v3 #today-agenda>li.agenda-blank::before{content:'';}
+.today-v2.today-v3 #today-agenda>li.now-line{display:grid;grid-template-columns:116px minmax(0,1fr);gap:10px;align-items:center;min-height:28px;margin:0;padding:0;font-size:12px;font-weight:700;color:var(--ink);}
+.today-v2.today-v3 #today-agenda>li.now-line::after{height:2px;background:var(--ink);}
+
+/* 手機：標題與左右鍵同一行、數字在下一行；上下堆疊；時間尺每 4 小時一個刻度 */
+@media (max-width:760px){
+  .today-v3 .today-title-block{order:1;flex:1 1 auto;}
+  .today-v3 .day-controls{order:2;margin-left:auto;}
+  .today-v3 .today-stats{order:3;flex:1 1 100%;gap:12px 28px;}
+  .today-v3 .urgency-bar{margin:-12px 0 24px;}
+  .today-top{gap:36px;margin-bottom:36px;}
+  .today-v3 .today-aside{gap:32px;}
+  .today-v2.today-v3 .home-priority,.today-v3 .today-aside{flex-basis:100%;}
+  .today-next-title{font-size:20px;}
+  .day-ruler-ticks>span.is-odd{display:none;}
+  .today-v2.today-v3 #today-agenda>li:not(.now-line):not(.bt-empty-item):not(.agenda-blank),.today-v2.today-v3 #today-agenda>li.agenda-blank,.today-v2.today-v3 #today-agenda>li.now-line{grid-template-columns:84px minmax(0,1fr);gap:12px;}
+  .today-v2.today-v3 #today-agenda>li>time{font-size:14px;}
+  .today-v2.today-v3 #today-agenda .bt-event{grid-template-columns:minmax(0,1fr);padding-left:12px;}
+  .today-v2.today-v3 #today-agenda .bt-event>:is(.agenda-row-actions,.planner-inline){grid-column:1;grid-row:auto;order:5;justify-content:flex-start;margin-top:10px;}
+}
+
+/* Design v3：讀書計畫（design-handoff study-plan） */
+.study-v2.study-v3 .study-head{margin-bottom:20px;padding-bottom:24px;}
+.study-v2.study-v3 .study-head-copy{display:flex;flex-direction:column;gap:6px;min-width:0;}
+.study-v2.study-v3 .study-head .bt-page-kicker{margin:0;}
+
+/* 排程折疊與規則說明：安靜收在頁首線下，無卡片框 */
+.study-v2.study-v3 .planner-details{border:0;border-radius:0;background:transparent;padding:0;margin:0 0 48px;}
+.study-v2.study-v3 .planner-details>summary{width:max-content;max-width:100%;min-height:32px;display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500;color:var(--muted);cursor:pointer;}
+.study-v2.study-v3 .planner-details>summary:hover{color:var(--ink);}
+.study-v2.study-v3 .plan-rules{margin:4px 0 0;font-size:13px;color:var(--muted);}
+.study-v2.study-v3 .plan-rules>summary{min-height:32px;font-weight:500;color:var(--muted);}
+.study-v2.study-v3 .plan-rules>summary:hover{color:var(--ink);}
+.study-v2.study-v3 .plan-rules>p{margin:6px 0 12px;max-width:72ch;line-height:1.65;}
+
+/* 三步驟：左側 28px accent 圓圈數字，右側標題 17px bold 與步驟內容 */
+.study-v2.study-v3 .plan-steps{counter-reset:plan-step;margin:0;padding:0;}
+.study-v2.study-v3 .plan-step{counter-increment:plan-step;display:grid;grid-template-columns:28px minmax(0,1fr);column-gap:16px;row-gap:16px;padding:28px 0;border-bottom:1px solid var(--line);}
+.study-v2.study-v3 .plan-step>*{grid-column:2;min-width:0;}
+.study-v2.study-v3 .plan-step-head{grid-column:1 / -1;display:grid;grid-template-columns:28px minmax(0,1fr) auto;column-gap:16px;align-items:center;margin:0;}
+.study-v2.study-v3 .plan-step-head::before{content:counter(plan-step);grid-column:1;grid-row:1;display:grid;place-items:center;width:28px;height:28px;border:1px solid var(--accent);border-radius:50%;color:var(--accent);font-size:14px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;}
+.study-v2.study-v3 .plan-step-head>h3{grid-column:2;margin:0;font-size:17px;font-weight:700;line-height:28px;color:var(--ink);}
+.study-v2.study-v3 .plan-step-head>p{grid-column:3;margin:0;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;}
+.study-v2.study-v3 .plan-step-head>button{grid-column:3;margin:-8px 0;}
+
+/* 第 1 步：選要讀什麼 */
+.study-v2.study-v3 .plan-scope-actions{margin:0;gap:8px;}
+.study-v2.study-v3 .plan-scope-list{display:flex;flex-direction:column;gap:20px;padding:0;margin:0;}
+.study-v2.study-v3 .plan-scope-course{border:0;border-radius:0;padding:0;margin:0;min-width:0;}
+.study-v2.study-v3 .plan-scope-course>legend{display:block;width:100%;padding:0 0 6px;margin:0;font-size:13px;font-weight:400;color:var(--muted);border-bottom:1px solid var(--line);}
+.study-v2.study-v3 .plan-scope-chapter{display:grid;grid-template-columns:20px minmax(0,1fr) auto 80px;align-items:center;gap:12px;min-height:52px;padding:0;border-radius:0;border-bottom:1px solid var(--line);color:var(--ink);cursor:pointer;}
+.study-v2.study-v3 .plan-scope-chapter:hover{background:var(--surface-2);}
+.study-v2.study-v3 .plan-scope-chapter.is-done{color:var(--muted);cursor:default;}
+.study-v2.study-v3 .plan-scope-chapter.is-done:hover{background:transparent;}
+.study-v2.study-v3 .plan-scope-chapter input{width:20px;height:20px;margin:0;accent-color:var(--accent);}
+.study-v2.study-v3 .plan-scope-title{font-size:15px;line-height:1.45;overflow-wrap:anywhere;}
+.study-v2.study-v3 .plan-grade{border:0;border-radius:0;padding:0;background:transparent;font-size:13px;line-height:1.4;white-space:nowrap;}
+.study-v2.study-v3 .plan-scope-left{font-size:13px;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums;}
+
+/* 第 2 步：什麼時候讀 */
+.study-v2.study-v3 .plan-time-summary{display:block;margin:0;font-size:15px;line-height:1.8;color:var(--muted);font-variant-numeric:tabular-nums;}
+.study-v2.study-v3 #plan-time-text strong{color:var(--ink);font-weight:700;}
+.study-v2.study-v3 #plan-time-fields{margin:4px 0 0;gap:16px;}
+.study-v2.study-v3 .planner-fields :is(input,select){height:44px;min-height:44px;color:var(--ink);font-size:14px;}
+
+/* 第 3 步：預覽並加入 */
+.study-v2.study-v3 .plan-preview-actions{display:flex;flex-wrap:wrap;gap:8px;margin:0;align-items:center;}
+.study-v2.study-v3 .plan-preview-actions:has(#plan-confirm:not([hidden])) #plan-generate{background:transparent;border-color:var(--line-strong);color:var(--ink);font-weight:400;}
+.study-v2.study-v3 #plan-clear-week{margin-left:auto;order:10;}
+.study-v2.study-v3 #plan-ai-tools-menu{border-radius:12px;}
+.study-v2.study-v3 #plan-ai-tools-menu button{min-height:44px;white-space:normal;}
+.study-v2.study-v3 #plan-generate-hint,.study-v2.study-v3 #plan-ai-status{margin:0;font-size:13px;color:var(--muted);}
+.study-v2.study-v3 .plan-week-hours{margin:0;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;}
+.study-v2.study-v3 #plan-preview:not([hidden]){margin-top:4px;}
+.study-v2.study-v3 #plan-preview .plan-day{border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;padding:12px 0 0;margin:12px 0 0;}
+
+/* 空課程導引（無課程時） */
+.study-v2.study-v3 .study-demo:not([hidden]){padding:24px 0;margin:0;border:0;border-top:1px solid var(--line-strong);border-radius:0;background:transparent;}
+
+/* 各課進度：區塊標題 + 五欄表格清單 + 無教材合併列 */
+.study-v2.study-v3 #study-statistics{display:block;margin:0;}
+.study-v2.study-v3 #study-statistics .bt-section-head{margin-bottom:0;flex-wrap:wrap;}
+.study-v2.study-v3 #study-statistics .bt-section-meta{color:var(--muted);}
+.study-v2.study-v3 #study-live{display:flex;flex-direction:column;margin:0;border-top:0;}
+.study-v2.study-v3 .study-table-header,.study-v2.study-v3 .study-health-card.study-table-row{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,2fr) minmax(0,1.4fr) minmax(0,1.6fr) minmax(0,1fr);grid-template-areas:none;gap:clamp(12px,2vw,24px);align-items:center;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;}
+.study-v2.study-v3 .study-table-header{padding:12px 0;font-size:13px;color:var(--muted);letter-spacing:.04em;}
+.study-v2.study-v3 .study-table-header .is-right{text-align:right;}
+.study-v2.study-v3 .study-health-card.study-table-row{min-height:64px;padding:10px 0;font-size:14px;color:var(--ink);font-variant-numeric:tabular-nums;}
+.study-v2.study-v3 .study-cell{min-width:0;}
+.study-v2.study-v3 .study-cell-course h3{margin:0;font-size:16px;font-weight:700;line-height:1.4;}
+.study-v2.study-v3 .study-cell-course .study-health-title{min-height:44px;display:inline-flex;align-items:center;padding:0;border:0;background:transparent;color:var(--ink);font-size:16px;font-weight:700;line-height:1.4;text-align:left;text-decoration:none;}
+.study-v2.study-v3 .study-cell-course .study-health-title:hover,.study-v2.study-v3 .study-cell-course .study-health-title:focus-visible{color:var(--accent);text-decoration:none;}
+.study-v2.study-v3 .study-course-sub{margin:-6px 0 6px;font-size:12px;color:var(--muted);line-height:1.4;overflow-wrap:anywhere;}
+.study-v2.study-v3 .study-progress-wrap{display:flex;align-items:center;gap:12px;min-width:0;}
+.study-v2.study-v3 .study-progress-wrap progress{flex:1 1 auto;min-width:48px;width:100%;height:4px;appearance:none;-webkit-appearance:none;border:0;border-radius:2px;background:var(--surface-3);overflow:hidden;}
+.study-v2.study-v3 .study-progress-wrap progress::-webkit-progress-bar{background:var(--surface-3);border-radius:2px;}
+.study-v2.study-v3 .study-progress-wrap progress::-webkit-progress-value{background:var(--accent);border-radius:2px;}
+.study-v2.study-v3 .study-progress-wrap progress::-moz-progress-bar{background:var(--accent);border-radius:2px;}
+.study-v2.study-v3 .study-progress-num{flex:none;font-size:14px;color:var(--ink);font-variant-numeric:tabular-nums;}
+.study-v2.study-v3 .study-progress-total{color:var(--muted);}
+.study-v2.study-v3 .study-cell-mastery .is-warn{color:var(--warn-ink);}
+.study-v2.study-v3 .study-cell-review{color:var(--muted);}
+.study-v2.study-v3 .study-cell-focus{text-align:right;}
+.study-v2.study-v3 .study-focus-val{display:inline-flex;flex-direction:column;align-items:flex-end;gap:2px;}
+.study-v2.study-v3 .study-focus-week{font-size:14px;color:var(--ink);font-variant-numeric:tabular-nums;}
+.study-v2.study-v3 .study-focus-unit,.study-v2.study-v3 .study-focus-all{font-size:12px;color:var(--muted);}
+
+/* 無教材課程合併列 */
+.study-v2.study-v3 .study-empty-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;min-height:64px;padding:10px 0;border-bottom:1px solid var(--line);}
+.study-v2.study-v3 .study-empty-courses{display:inline-flex;flex-wrap:wrap;align-items:center;font-size:15px;color:var(--muted);}
+.study-v2.study-v3 .study-empty-courses .study-health-title{min-height:44px;display:inline-flex;align-items:center;padding:0;border:0;background:transparent;color:var(--muted);font-size:15px;font-weight:400;line-height:1.4;text-decoration:none;}
+.study-v2.study-v3 .study-empty-courses .study-health-title:hover,.study-v2.study-v3 .study-empty-courses .study-health-title:focus-visible{color:var(--ink);text-decoration:none;}
+.study-v2.study-v3 .study-empty-sep{color:var(--muted);line-height:1.4;}
+.study-v2.study-v3 .study-empty-hint{font-size:13px;color:var(--muted);}
+.study-v2.study-v3 .study-import-link{margin-left:auto;color:var(--accent);font-size:14px;padding:0 10px;}
+.study-v2.study-v3 .study-import-link:hover:not(:disabled){color:var(--ink);background:transparent;}
+
+/* 手機（<= 760px）：步驟單欄展開、各課進度改堆疊鍵值列，390px 無橫向溢出 */
+@media (max-width:760px){
+  .study-v2.study-v3 .study-head{margin-bottom:16px;padding-bottom:20px;}
+  .study-v2.study-v3 .planner-details{margin-bottom:36px;}
+  .study-v2.study-v3 .planner-details>summary,.study-v2.study-v3 .plan-rules>summary{min-height:44px;}
+  .study-v2.study-v3 .plan-step{grid-template-columns:minmax(0,1fr);row-gap:12px;padding:20px 0;}
+  .study-v2.study-v3 .plan-step>*{grid-column:1;}
+  .study-v2.study-v3 .plan-step-head{grid-template-columns:28px minmax(0,1fr) auto;column-gap:12px;}
+  .study-v2.study-v3 .plan-scope-chapter{grid-template-columns:20px minmax(0,1fr) auto;gap:4px 10px;padding:10px 0;}
+  .study-v2.study-v3 .plan-scope-left{grid-column:2 / -1;text-align:left;width:auto;}
+  .study-v2.study-v3 .planner-fields{grid-template-columns:minmax(0,1fr);}
+  .study-v2.study-v3 .plan-preview-actions>button,.study-v2.study-v3 #plan-ai-tools-toggle{max-width:100%;}
+  .study-v2.study-v3 #plan-clear-week{margin-left:0;}
+  .study-v2.study-v3 .study-table-header{display:none;}
+  .study-v2.study-v3 .study-health-card.study-table-row{display:flex;flex-direction:column;align-items:stretch;gap:10px;min-height:0;padding:16px 0;}
+  .study-v2.study-v3 .study-cell:not(.study-cell-course){display:grid;grid-template-columns:92px minmax(0,1fr);gap:12px;align-items:center;text-align:left;}
+  .study-v2.study-v3 .study-cell:not(.study-cell-course)::before{content:attr(data-label);font-size:13px;color:var(--muted);}
+  .study-v2.study-v3 .study-focus-val{align-items:flex-start;}
+  .study-v2.study-v3 .study-empty-row{flex-direction:column;align-items:flex-start;gap:4px;min-height:0;padding:16px 0;}
+  .study-v2.study-v3 .study-import-link{margin-left:0;padding-left:0;}
+}
+
+/* Design v3：行事曆（design-handoff calendar-week）；月曆沿用共通元件，排程與 TIMETABLE_HOUR 不變 */
+.calendar-v3 .calendar-toolbar{margin:0;}
+.calendar-v3 .calendar-head{gap:16px 20px;margin-bottom:24px;padding-bottom:24px;}
+.calendar-v3 .calendar-title{display:flex;flex-direction:column;gap:6px;min-width:0;}
+.calendar-v2.calendar-v3 .calendar-heading{margin:0;font-size:14px;font-weight:500;color:var(--muted);}
+.calendar-v2.calendar-v3 .calendar-title .bt-page-title{margin:0;font-size:28px;font-weight:700;line-height:1.3;}
+.calendar-v3 .calendar-nav{display:flex;align-items:center;gap:8px;}
+.calendar-v3 .calendar-nav[hidden],.calendar-v3 [data-cal-only][hidden]{display:none!important;}
+.calendar-v3 .calendar-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;}
+.calendar-v3 .calendar-actions>.planner-inline{display:flex;flex-wrap:wrap;gap:8px;margin:0;}
+.calendar-v3 .calendar-actions .bt-views>button{flex:0 0 auto;}
+.calendar-v3 #week-more-toggle::after,.calendar-v3 #calendar-tools-toggle::after{content:'';width:7px;height:7px;margin:-3px 2px 0 4px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;transform:rotate(45deg);}
+
+/* 第二列：完整工作表｜只看固定課表＋類型圖例 */
+.calendar-v2.calendar-v3 .weekly-toolbar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px 16px;margin:0 0 16px;}
+.calendar-v2.calendar-v3 .weekly-toolbar .bt-segmented>button{min-height:34px;height:34px;}
+.week-legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:12px;color:var(--muted);}
+.week-legend>span{display:inline-flex;align-items:center;gap:6px;}
+.week-legend>span::before{content:'';width:10px;height:10px;border-radius:2px;background:var(--accent);}
+.week-legend>.is-class::before{background:var(--class-bar);}
+.week-legend>.is-warn::before{background:var(--warn-bar);}
+.week-legend>.is-task::before{background:var(--task-bar);}
+
+/* 欄首：「週一 14」，今天日期為 30px 圓形 accent 底 */
+.calendar-v2.calendar-v3 .weekly-grid .tt-heading{flex-direction:row;justify-content:flex-start;align-items:center;gap:8px;padding:10px;border-bottom:1px solid var(--line-strong);color:var(--muted);background:transparent;box-shadow:none;}
+.calendar-v3 .weekly-grid .tt-heading>strong{font-size:13px;font-weight:400;}
+.calendar-v3 .weekly-grid .tt-heading>.tt-date{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;font-size:15px;font-weight:700;color:inherit;font-variant-numeric:tabular-nums;}
+.calendar-v2.calendar-v3 .weekly-grid .tt-heading.is-today{color:var(--ink);background:transparent;box-shadow:none;}
+.calendar-v3 .weekly-grid .tt-heading.is-today>.tt-date{background:var(--accent);color:var(--accent-ink);}
+.calendar-v3 .weekly-grid .tt-corner{border-bottom:1px solid var(--line-strong);color:transparent;}
+.calendar-v3 .weekly-grid.is-single-day .tt-heading{justify-content:center;}
+
+/* 期限列：小區塊、名稱一行＋「作業截止 23:55」，不截斷 */
+.calendar-v3 .wk-outside-corner{font-size:12px;color:var(--subtle);padding:10px 0;border-bottom:1px solid var(--line-strong);}
+.calendar-v3 .wk-outside{padding:6px 4px;border-right:0;border-left:1px solid var(--line);border-bottom:1px solid var(--line-strong);}
+.calendar-v3 .wk-outside>small{display:none;}
+.calendar-v2.calendar-v3 .wk-outside .wk-event{position:relative;display:grid;grid-template-columns:8px minmax(0,1fr);column-gap:6px;row-gap:0;margin:0 0 4px;padding:6px 8px;border:0;border-radius:6px;background:var(--surface-2);font-size:13px;line-height:1.35;overflow:visible;}
+.calendar-v3 .wk-outside .wk-event::before{content:'';grid-column:1;grid-row:1;width:8px;height:8px;margin-top:5px;border-radius:50%;background:var(--accent);}
+.calendar-v3 .wk-outside .wk-event:is(.bt-exam,.bt-meeting)::before{background:var(--warn-bar);}
+.calendar-v3 .wk-outside .wk-event:is(.bt-assignment,.bt-report)::before{background:var(--task-bar);}
+.calendar-v3 .wk-outside .wk-event.bt-class::before{background:var(--class-bar);}
+.calendar-v3 .wk-outside .wk-event>strong{grid-column:2;grid-row:1;font-size:13px;font-weight:700;white-space:normal;overflow-wrap:anywhere;}
+.calendar-v3 .wk-outside .wk-event>.wk-event-head{grid-column:2;grid-row:2;display:flex;flex-wrap:wrap;justify-content:flex-start;gap:0 4px;}
+.calendar-v3 .wk-outside .wk-event-head>small:first-child{overflow:visible;white-space:normal;}
+.calendar-v3 .wk-outside .wk-event :is(span,small){font-size:12px;color:var(--muted);}
+
+/* 時間格：週末淡底；事項 --surface-2 底、左 3px 類型色、6px 圓角；已過 55% */
+.calendar-v2.calendar-v3 .weekly-grid .tt-day{border-right:0;border-left:1px solid var(--line);}
+.calendar-v2.calendar-v3 .weekly-grid .tt-day.weekend,.calendar-v3 .wk-outside.weekend{background-color:var(--surface);}
+:root[data-theme=white] .calendar-v2.calendar-v3 .weekly-grid .tt-day.weekend,:root[data-theme=white] .calendar-v3 .wk-outside.weekend{background-color:var(--surface-2);}
+:root[data-theme=mist] .calendar-v2.calendar-v3 .weekly-grid .tt-day.weekend,:root[data-theme=mist] .calendar-v3 .wk-outside.weekend{background-color:color-mix(in srgb,var(--surface-2) 70%,var(--bg));}
+.calendar-v3 .weekly-grid .tt-scale{border-right:0;font-size:13px;color:var(--subtle);}
+.calendar-v2.calendar-v3 .weekly-grid .tt-day .wk-event{border:0;border-left:3px solid var(--accent);border-radius:6px;background:var(--surface-2);}
+.calendar-v2.calendar-v3 .weekly-grid .tt-day .wk-event.bt-class{border-left-color:var(--class-bar);}
+.calendar-v2.calendar-v3 .weekly-grid .tt-day .wk-event:is(.bt-exam,.bt-meeting){border-left-color:var(--warn-bar);}
+.calendar-v2.calendar-v3 .weekly-grid .tt-day .wk-event:is(.bt-assignment,.bt-report){border-left-color:var(--task-bar);}
+.calendar-v2.calendar-v3 .weekly-grid .tt-day .wk-event.bt-rest{border-left-color:var(--subtle);}
+.calendar-v2.calendar-v3 .weekly-grid .tt-day .wk-event.bt-flex{border:1px dashed var(--accent);background:transparent;}
+.calendar-v2.calendar-v3 .weekly-grid .tt-day .wk-event.wk-preview{border:2px dashed var(--accent);background:var(--accent-soft);}
+.calendar-v3 .weekly-grid .wk-event.is-past{opacity:.55;}
+.calendar-v3 .weekly-grid .wk-event.is-dragging{opacity:.92;}
+.calendar-v3 .wk-event>strong{order:-1;font-size:13px;font-weight:700;}
+
+/* 現在時間：2px --ink 橫線，左側時間標籤加底色 */
+.calendar-v2.calendar-v3 .wk-now{border-top-color:var(--ink);color:var(--ink);}
+.calendar-v3 .wk-now-dot{background:var(--ink);}
+.calendar-v3 .wk-now-label{padding:1px 6px;border-radius:4px;background:var(--bg);font-weight:700;color:var(--ink);}
+
+@media (max-width:760px){
+  .calendar-v3 .calendar-head{gap:12px;}
+  .calendar-v2.calendar-v3 .calendar-title .bt-page-title{font-size:22px;}
+  .calendar-v3 .calendar-actions{width:100%;margin-left:0;}
+  .calendar-v3 .calendar-actions>.planner-inline{flex:1 1 100%;}
+  .calendar-v3 .calendar-actions>.planner-inline>*{flex:1 1 0;min-width:0;}
+  .calendar-v3 .calendar-actions .bt-views{flex:1 1 100%;}
+  .calendar-v3 .calendar-actions .bt-views>button{flex:1 1 0;}
+  .calendar-v3 .week-legend{display:none;}
+}
+
+/* 淺色品牌圖示：viewBox 放寬後時鐘縮小約 22%，顯示放大到 31px，負 margin 維持 26px 佔位與對齊 */
+.bt-header .bt-brand-icon[src*="brand-light.svg"]{width:31px;height:31px;margin:-2.5px;border-radius:0;}
+
+/* 按鈕只在頂列、頁首動作與分段切換固定單行；其他按鈕（如長章名）照常換行，避免 390px 溢出 */
+:is(.bt-header,.bt-page-actions,.bt-segmented,.bt-section-head,.today-next-actions,.agenda-row-actions) button{white-space:nowrap;}
+
+.study-empty-code{font-size:13px;color:var(--muted);}

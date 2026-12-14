@@ -599,3 +599,50 @@ html:is([data-theme="white"],[data-theme="mist"],[data-theme="paper"],[data-them
 .study-tools-dialog .mock-sticky-actions{background:var(--surface);border-top:1px solid var(--line);}
 .study-tools-dialog .is-chalkboard-svg{border-radius:var(--r-control,6px);}
 .mock-return-bar:not([hidden]){border:0;border-left:3px solid var(--accent);border-radius:0;background:var(--accent-soft);}
+
+/* Design v3：教材與學習總覽（design-handoff materials）；課程頁與閱讀頁不變 */
+#learning-overview{display:block;padding:0;min-height:0;}
+#learning-overview>.learning-home-sidebar{display:none;}
+#learning-overview>.learning-overview-main{max-width:var(--content-max,1152px);margin:0 auto;padding:40px 28px 72px;box-sizing:border-box;}
+#learning-overview .learning-heading.bt-page-head{justify-content:flex-start;align-items:flex-end;margin-bottom:32px;}
+#learning-overview .learning-heading h1.bt-page-title{font-size:28px;margin:0;}
+#learning-overview .learning-heading p.bt-page-kicker{margin:0 0 2px;}
+.learning-total{color:var(--muted);font-weight:500;font-variant-numeric:tabular-nums;}
+.learning-resume{display:flex;flex-wrap:wrap;align-items:center;gap:16px 24px;padding:20px 24px;margin:0 0 32px;border:1px solid var(--line-strong);border-radius:6px;}
+.learning-resume[hidden]{display:none;}
+.learning-resume-text{flex:1 1 280px;min-width:0;}
+.learning-resume-label{margin:0 0 4px;font-size:13px;color:var(--muted);}
+.learning-resume-title{margin:0;font-size:20px;font-weight:700;line-height:1.35;overflow-wrap:anywhere;}
+.learning-resume .lc-sub,.learning-course-row .lc-sub{margin:2px 0 0;font-size:13px;color:var(--muted);}
+#learning-overview .learning-tools{margin:0 0 24px;}
+#learning-overview .learning-course-grid{display:block;margin-top:0;}
+.lc-head,#learning-overview .learning-course-card.learning-course-row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.2fr) minmax(0,1fr) minmax(0,1.4fr) 44px;gap:24px;align-items:center;}
+.lc-head{padding:0 8px 10px;border-bottom:1px solid var(--line-strong);font-size:13px;color:var(--muted);}
+#learning-overview .learning-course-card.learning-course-row{min-height:0;padding:18px 8px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;box-shadow:none;}
+#learning-overview .learning-course-card.learning-course-row:hover{background:var(--surface-2);border-color:var(--line);}
+.learning-course-row .lc-name h2{margin:0;font-size:22px;font-weight:700;line-height:1.3;}
+.learning-course-row .lc-slots{margin:0;font-size:14px;line-height:1.5;color:var(--ink);font-variant-numeric:tabular-nums;}
+.learning-course-row .lc-count{margin:0 0 6px;font-size:14px;color:var(--muted);}
+.learning-course-row .lc-count strong{color:var(--ink);font-size:16px;}
+.learning-course-row .lc-total{color:var(--subtle);}
+.learning-course-row progress{display:block;width:100%;height:4px;}
+.learning-course-row .lc-add{min-height:44px;padding:0;border:0;background:transparent;color:var(--accent);justify-content:flex-start;}
+.learning-course-row .lc-add:hover{color:var(--ink);background:transparent;}
+.learning-course-row .lc-next{display:flex;gap:8px;align-items:flex-start;min-width:0;}
+.lc-dot{flex:none;width:8px;height:8px;margin-top:6px;border-radius:50%;background:var(--warn-bar);}
+.lc-dot.is-task{background:var(--task-bar);}
+.learning-course-row .lc-next-title{margin:0;font-size:14px;font-weight:600;color:var(--ink);overflow-wrap:anywhere;}
+.learning-course-row .lc-sub.is-urgent{color:var(--warn-ink);}
+.learning-course-row .learning-more-btn{width:44px;height:44px;min-height:44px;padding:0;border:0;background:transparent;color:var(--muted);}
+.learning-course-row .learning-more-btn:hover{color:var(--ink);background:var(--surface-3);}
+@media (max-width:760px){
+  #learning-overview>.learning-overview-main{padding:20px 16px 48px;}
+  #learning-overview .learning-heading.bt-page-head{margin-bottom:24px;}
+  #learning-overview .learning-heading h1.bt-page-title{font-size:24px;}
+  .learning-resume{padding:16px;}
+  .lc-head{display:none;}
+  #learning-overview .learning-course-card.learning-course-row{grid-template-columns:minmax(0,1fr) 44px;gap:8px 12px;align-items:start;padding:16px 4px;}
+  .learning-course-row>*:not(.learning-more-btn){grid-column:1;}
+  .learning-course-row>.learning-more-btn{grid-column:2;grid-row:1;}
+  .learning-course-row .lc-name h2{font-size:19px;}
+}
