@@ -1,6 +1,6 @@
-# Google 登入與跨裝置同步準備
+# Google 登入與跨裝置同步
 
-狀態：使用者 Supabase 專案已建立、schema.sql 成功執行，Site URL／redirect URL 已設定。開發分支已載入同步客戶端；Google provider 仍未啟用，缺 Google Cloud Web OAuth client 設定。正式 main 尚未部署這批行事曆與同步接線。
+狀態（2026-12-15）：Google 登入與 Supabase 同步已在正式網站（main → GitHub Pages）上線。Supabase Google provider 已啟用，Site URL 與 redirect 只保留 https://barry3687.github.io/blanktime/ 。單機真實 Google 登入、Supabase 讀寫與同電腦雙客戶端同步已驗收；手機實機與第二個 Google 帳號仍待正式驗收。最新驗證狀態以根目錄 README 為準；下方「接上正式網站前」與 Google Cloud 設定兩段為早期過程紀錄。
 
 ## 已確認的產品需求
 
@@ -28,7 +28,7 @@ blanktime_documents 存 course、progress、mastery、timer、schedule 五類資
 
 倒數同步共同的 end 時間戳，依伺服器時鐘校準，不每秒寫入資料庫。視覺／音效設定可以各裝置不同；須同步的是計時狀態與紀錄。完成結算沿用原版 session ID，以版本寫入防止兩台各記一次。關閉頁面後不保證播音或推播。
 
-## 接上正式網站前仍需完成
+## 接上正式網站前的待辦（歷史紀錄，大多已完成）
 
 - Google OAuth 真實登入、回傳及登出；學習模組與番茄鐘的帳號隔離快取。
 - 已完成儲存適配、同步狀態與訪客資料預覽合併接線，仍需正式帳號驗收。
@@ -48,9 +48,9 @@ blanktime_documents 存 course、progress、mastery、timer、schedule 五類資
 
 node scripts/cloud-app.test.cjs 實際載入 storage.js、cloud/client.js 與 cloud-app.js，模擬身份與 RPC，驗證進度重設期間的多次儲存事件、離線佇列、遠端重設衝突、首次拉取失敗後恢復，以及帳號切換後的延遲回覆。沒有建立任何正式測試帳號或繞過 Google 登入。
 
-Google Cloud 專案 Blanktime 已建立。Google Auth Platform 目前停在品牌設定第一步（應用程式名稱已填，待使用者選擇支援聯絡信箱），尚未建立 OAuth client 或取得 client secret，也尚未啟用 Supabase Google provider。
+（早期紀錄）Google Cloud 專案 Blanktime 已建立。當時 Google Auth Platform 停在品牌設定第一步（應用程式名稱已填，待使用者選擇支援聯絡信箱），尚未建立 OAuth client 或取得 client secret，也尚未啟用 Supabase Google provider。
 
-最新進度：Supabase Google provider 已由使用者完成憑證設定，管理頁與公開 Auth settings API 均確認 enabled=true。正式 Site URL 及 redirect allow-list 仍為 GitHub Pages。真實登入測試尚未執行，已準備本機專用測試伺服器與精確 localhost 回傳網址，新增允許清單前等待使用者確認。
+（早期紀錄）之後 Supabase Google provider 已由使用者完成憑證設定，管理頁與公開 Auth settings API 均確認 enabled=true。正式 Site URL 及 redirect allow-list 仍為 GitHub Pages。真實登入測試尚未執行，已準備本機專用測試伺服器與精確 localhost 回傳網址，新增允許清單前等待使用者確認。
 
 ## 最新實際驗收（2026-11-26）
 
