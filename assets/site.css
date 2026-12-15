@@ -1084,10 +1084,11 @@ html.focus-pseudo-fullscreen .focus-fullscreen-btn{background:var(--surface);box
 .bt-header nav button[aria-pressed="true"]::after {
   content: none;
 }
+/* 頂列分頁選取：沿用原本 Worm 框（accent 細框＋淡底），切換時先伸長再收合 */
 .bt-header nav.has-worm > .bt-worm {
-  border: 0;
+  border: 1px solid var(--accent);
   border-radius: 6px;
-  background: var(--surface-2);
+  background: var(--accent-soft);
   z-index: 0;
 }
 .bt-header nav.has-worm > button {
@@ -1098,7 +1099,7 @@ html.focus-pseudo-fullscreen .focus-fullscreen-btn{background:var(--surface);box
 .bt-header nav.has-worm > button[aria-pressed="true"]:hover {
   background: transparent;
   color: var(--ink);
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .bt-header .bt-header-tools {
@@ -1419,7 +1420,7 @@ html.focus-pseudo-fullscreen .focus-fullscreen-btn{background:var(--surface);box
 .day-ruler-ticks>span:last-child{transform:translateX(-100%);}
 
 /* 今日時間表：清單（時間｜3px 類型色條｜標題＋說明｜動作） */
-.today-v3 .home-agenda{min-width:0;}
+.today-v3 .home-agenda{min-width:0;margin-bottom:48px;}
 .today-v2.today-v3 #today-agenda{display:block;gap:0;margin:0;padding:0;}
 .today-v2.today-v3 #today-agenda>li:not(.now-line):not(.bt-empty-item):not(.agenda-blank){display:grid;grid-template-columns:116px minmax(0,1fr);gap:16px;padding:14px 0;border-bottom:1px solid var(--line);}
 .today-v2.today-v3 #today-agenda>li.is-past{opacity:.6;}
@@ -1449,6 +1450,7 @@ html.focus-pseudo-fullscreen .focus-fullscreen-btn{background:var(--surface);box
   .today-v3 .today-stats{order:3;flex:1 1 100%;gap:12px 28px;}
   .today-v3 .urgency-bar{margin:-12px 0 24px;}
   .today-top{gap:36px;margin-bottom:36px;}
+  .today-v3 .home-agenda{margin-bottom:36px;}
   .today-v3 .today-aside{gap:32px;}
   .today-v2.today-v3 .home-priority,.today-v3 .today-aside{flex-basis:100%;}
   .today-next-title{font-size:20px;}

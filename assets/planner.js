@@ -202,6 +202,12 @@
       dot.addEventListener('blur',()=>{if(!$('matrix-hover').classList.contains('is-menu'))hideMatrixList();});
       plot.append(dot);
     }
+    // A label must not run under the start of another label on the same row: trim it
+    // to end just before that neighbour (title ellipsizes, the due text stays visible).
+    const dots=[...plot.querySelectorAll('.bt-dot')],box=d=>({x:d.offsetLeft,y:d.offsetTop,w:d.offsetWidth,h:d.offsetHeight});
+    for(const a of dots){const A=box(a);let limit=A.w;
+      for(const b of dots){if(a===b)continue;const B=box(b);if(B.x>A.x&&B.x<A.x+limit&&A.y<B.y+B.h&&B.y<A.y+A.h)limit=Math.max(40,B.x-A.x-6);}
+      if(limit<A.w)a.style.width=limit+'px';}
   }
   // Items under (x,y), top-most label first; ids put the picked label's items in front.
   function hitsAt(x,y){const seen=new Set();return matrixHits.filter(h=>x>=h.x&&x<=h.x+h.w&&y>=h.y&&y<=h.y+h.h).sort((a,b)=>b.z-a.z).flatMap(h=>h.ids).filter(id=>!seen.has(id)&&seen.add(id)).map(id=>matrixInfo.get(id));}
