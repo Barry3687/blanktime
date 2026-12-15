@@ -152,7 +152,9 @@
   addEventListener('keydown', markInput, true);
   const userActed = () => performance.now() - lastInput < 1000;
 
-  function attachWorm(group, activeSelector) {
+  // opts.duration／opts.overshoot：頂列分頁用較長時間並在停下前彈過一點，其他分頁群組維持原本 250ms。
+  function attachWorm(group, activeSelector, opts = {}) {
+    const duration = opts.duration || DURATION, overshoot = opts.overshoot || 0;
     if (!group || group.querySelector(':scope>.bt-worm')) return;
     const line = document.createElement('span');
     line.className = 'bt-worm';
@@ -187,11 +189,14 @@
         // 中段：前緣已到新分頁、後緣仍在原處（框拉長），之後後緣才收過去。
         const left = Math.min(from.x, next.x), right = Math.max(from.x + from.w, next.x + next.w);
         const top = Math.min(from.y, next.y), bottom = Math.max(from.y + from.h, next.y + next.h);
-        anim = line.animate([
+        const frames = [
           Object.assign(frame(from), { easing: EASE }),
-          Object.assign(frame({ x: left, y: top, w: right - left, h: bottom - top }), { offset: 0.45, easing: EASE }),
-          frame(next)
-        ], { duration: DURATION });
+          Object.assign(frame({ x: left, y: top, w: right - left, h: bottom - top }), { offset: 0.45, easing: EASE })
+        ];
+        // 過衝：沿移動方向多彈出 overshoot px，再回到新分頁。
+        if (overshoot) frames.push(Object.assign(frame({ x: next.x + Math.sign(next.x - from.x) * overshoot, y: next.y, w: next.w, h: next.h }), { offset: 0.8, easing: 'ease-in-out' }));
+        frames.push(frame(next));
+        anim = line.animate(frames, { duration });
         anim.onfinish = () => { anim = null; };
       }
       last = next;
@@ -227,7 +232,7 @@
   }
 
   function init() {
-    attachWorm(document.querySelector('nav[aria-label="主要頁面"]'), 'button[data-page][aria-pressed="true"]');
+    attachWorm(document.querySelector('nav[aria-label="主要頁面"]'), 'button[data-page][aria-pressed="true"]', { duration: 420, overshoot: 5 });
     for (const group of document.querySelectorAll('.hub-tabs[role="tablist"],.settings-tabs[role="tablist"]')) attachWorm(group, '[role="tab"][aria-selected="true"]');
     for (const group of document.querySelectorAll('.learning-recent')) attachWorm(group, 'button[aria-current="true"]');
     attachWorm(document.getElementById('learning-chapter-nav'), 'button[aria-current="true"]');

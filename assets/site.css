@@ -1084,12 +1084,17 @@ html.focus-pseudo-fullscreen .focus-fullscreen-btn{background:var(--surface);box
 .bt-header nav button[aria-pressed="true"]::after {
   content: none;
 }
-/* 頂列分頁選取：沿用原本 Worm 框（accent 細框＋淡底），切換時先伸長再收合 */
+/* 頂列分頁選取：Worm 框（accent 1.5px 框＋加深底＋同色光暈），切換時伸長、過衝再收合（assets/app.js） */
 .bt-header nav.has-worm > .bt-worm {
-  border: 1px solid var(--accent);
+  border: 1.5px solid var(--accent);
   border-radius: 6px;
-  background: var(--accent-soft);
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 45%, transparent);
   z-index: 0;
+}
+:root:is([data-theme=white],[data-theme=mist]) .bt-header nav.has-worm > .bt-worm {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 30%, transparent);
 }
 .bt-header nav.has-worm > button {
   position: relative;
