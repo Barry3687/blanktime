@@ -1670,3 +1670,15 @@ html.focus-pseudo-fullscreen .focus-fullscreen-btn{background:var(--surface);box
 :is(.bt-header,.bt-page-actions,.bt-segmented,.bt-section-head,.today-next-actions,.agenda-row-actions) button{white-space:nowrap;}
 
 .study-empty-code{font-size:13px;color:var(--muted);}
+/* 時間尺留白標籤：空檔窄時改短字、再窄就不顯示，不蓋到相鄰色塊。 */
+.day-ruler-gap{container-type:inline-size;overflow:hidden;}
+.day-ruler-gap>span{max-width:100%;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;}
+.day-ruler-gap>.day-ruler-gap-short{display:none;}
+@container (max-width:100px){.day-ruler-gap>.day-ruler-gap-full{display:none}.day-ruler-gap>.day-ruler-gap-short{display:block;padding:2px 4px}}
+@container (max-width:36px){.day-ruler-gap>.day-ruler-gap-short{display:none}}
+/* 週表卡片：類型字不被狀態與時間擠掉，放不下時狀態與時間換到下一行；全天／期限卡的文字可換行不超出欄框。 */
+.calendar-v3 .weekly-grid .tt-day .wk-event-head{flex-wrap:wrap;row-gap:2px;}
+.calendar-v3 .weekly-grid .tt-day .wk-event-head>small:first-child{flex-shrink:0;max-width:100%;}
+.calendar-v3 .weekly-grid .tt-day .wk-event-head>.wk-event-meta{flex-shrink:1;justify-content:flex-start;}
+.calendar-v3 .wk-outside .wk-event-head>.wk-event-meta{flex-shrink:1;min-width:0;justify-content:flex-start;}
+.calendar-v3 .wk-outside .wk-event-time{overflow-wrap:anywhere;}

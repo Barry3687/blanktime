@@ -318,7 +318,7 @@
     const band=el('div',undefined,'day-ruler-band');band.setAttribute('aria-hidden','true');
     for(const x of timed){const past=isToday&&x.t<=minute,b=el('div',undefined,'day-ruler-block is-'+rulerKind(x.e.type)+(past?' is-past':''));Object.assign(b.style,{left:pct(x.s),width:((x.t-x.s)/span*100).toFixed(3)+'%'});b.title=x.e.start+'–'+x.e.end+' '+x.e.title;b.append(el('span',x.e.title));band.append(b);}
     const widest=gaps.filter(([a,b])=>b-a>=120&&!(timed.length&&(a===from||b===to))).sort((p,q)=>(q[1]-q[0])-(p[1]-p[0]))[0];
-    if(widest){const g=el('div',undefined,'day-ruler-gap');Object.assign(g.style,{left:pct(widest[0]),width:((widest[1]-widest[0])/span*100).toFixed(3)+'%'});g.append(el('span','留白 '+duration(widest[1]-widest[0])));band.append(g);}
+    if(widest){const g=el('div',undefined,'day-ruler-gap');Object.assign(g.style,{left:pct(widest[0]),width:((widest[1]-widest[0])/span*100).toFixed(3)+'%'});g.title='留白 '+duration(widest[1]-widest[0]);g.append(el('span',g.title,'day-ruler-gap-full'),el('span','留白','day-ruler-gap-short'));band.append(g);}
     if(isToday&&minute>=from&&minute<=to){const n=el('div',undefined,'day-ruler-now');n.style.left=pct(minute);band.append(n);}
     const ticks=el('div',undefined,'day-ruler-ticks');ticks.setAttribute('aria-hidden','true');for(let m=from,i=0;m<=to;m+=120,i++){const h=Math.floor(m/60),t=el('span',String(h>24?h-24:h).padStart(2,'0'),i%2?'is-odd':'');t.style.left=pct(m);ticks.append(t);}
     host.replaceChildren(band,ticks);
