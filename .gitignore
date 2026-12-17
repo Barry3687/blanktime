@@ -7,3 +7,8 @@ private/
 .DS_Store
 
 .claude/settings.local.json
+
+# 本機私人與簡報素材（不提交）
+CLAUDE.local.md
+screenshot/
+design-handoff/

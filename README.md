@@ -1,6 +1,24 @@
 # 留白日程 · Blanktime
 
-線上網站：https://barry3687.github.io/blanktime/
+線上網站：https://barry3687.github.io/blanktime/  
+Demo 影片：https://youtu.be/PpvAv0sBklg
+
+![「今天」頁：日期與三組數字、今日時間表與空檔留白（暮光紫藤主題）](docs/screenshots/today.png)
+
+<table>
+  <tr>
+    <td width="40%"><img src="docs/screenshots/calendar-week.png" alt="每週工作表：固定課表、期限與讀書時段"></td>
+    <td width="40%"><img src="docs/screenshots/lesson.png" alt="逐觀念閱讀頁：MathJax 與黑底白線 SVG 圖解"></td>
+    <td width="20%"><img src="docs/screenshots/mobile-today.png" alt="手機版「今天」頁（文具白主題）"></td>
+  </tr>
+  <tr>
+    <td>每週工作表</td>
+    <td>逐觀念閱讀</td>
+    <td>手機版（文具白）</td>
+  </tr>
+</table>
+
+截圖內容皆為示範資料（標「範例」）。
 
 > 老師您好：精簡版說明（是什麼、AI 怎麼用、5 分鐘試用）請見 [給老師的說明.md](給老師的說明.md)。
 
