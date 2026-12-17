@@ -33,7 +33,8 @@ function findChrome() {
 }
 
 async function reachable(url) {
-  try { await fetch(url); return true; } catch { return false; }
+  // Read the body to the end: an unread body left open when the Python server closes the socket can trip an undici assert and crash the runner.
+  try { const response = await fetch(url); await response.arrayBuffer(); return true; } catch { return false; }
 }
 
 async function waitFor(check, label, ms = 15000) {
